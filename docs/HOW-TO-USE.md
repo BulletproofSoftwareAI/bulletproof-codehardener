@@ -26,9 +26,12 @@ never there).
 curl -X POST http://localhost:4000/api/v1/projects \
   -H 'Content-Type: application/json' \
   -H "Authorization: ApiKey $CODEHARDENER_API_KEY" \
-  -d '{"name":"my-app","repositoryUrl":"https://github.com/org/my-app"}'
+  -d '{"name":"my-app","repositoryUrl":"https://github.com/org/my-app","consent":"denied"}'
 # -> { "success": true, "data": { "id": "<projectId>", ... } }
 ```
+
+`consent` is required (`granted` or `denied`): your answer on sending the project to
+the optional AI stages.
 
 ### Start a scan
 
@@ -37,11 +40,11 @@ curl -X POST http://localhost:4000/api/v1/scans \
   -H 'Content-Type: application/json' \
   -H "Authorization: ApiKey $CODEHARDENER_API_KEY" \
   -d '{"projectId":"<projectId>","repositoryUrl":"https://github.com/org/my-app","scanType":"standard","branch":"main"}'
-# -> { "success": true, "data": { "id": "<scanId>", "status": "pending", ... } }
+# -> { "success": true, "data": { "id": "<scanId>", "status": "queued", ... } }
 ```
 
-`scanType` accepts any profile id (`quick`, `standard`, `comprehensive`, `api`,
-`supply_chain`, `compliance`, `pre_commit`, …). `standard` is the recommended
+`scanType` accepts `auto`, `quick`, `standard`, `comprehensive`, `security`, `api`,
+`performance`, `frontend`, `supply-chain`, `ai-security`, `full` or `deep`. `standard` is the recommended
 default for source trees.
 
 ### Poll scan status
@@ -49,7 +52,7 @@ default for source trees.
 ```bash
 curl http://localhost:4000/api/v1/scans/<scanId> \
   -H "Authorization: ApiKey $CODEHARDENER_API_KEY"
-# data.status transitions: pending -> running -> completed
+# data.status transitions: pending -> queued -> running -> completed (or failed / cancelled)
 # data.score, data.findingsCount populate on completion
 ```
 
@@ -67,7 +70,7 @@ Each finding includes `severity`, `title`, `description`, `filePath`,
 ### Reports, attestation, SBOM
 
 ```bash
-# Markdown / SARIF / JSON report
+# Markdown / SARIF / GitLab SAST report (format=markdown|sarif|gitlab-sast)
 curl 'http://localhost:4000/api/v1/scans/<scanId>/report?format=markdown' \
   -H "Authorization: ApiKey $CODEHARDENER_API_KEY" -o report.md
 curl 'http://localhost:4000/api/v1/scans/<scanId>/report?format=sarif' \
@@ -99,14 +102,14 @@ the rule lives (`source`). See `docs/architecture.md`, "Attestation".
 | `POST /api/v1/scans/:id/cancel` | Cancel a running scan |
 | `POST /api/v1/scans/:id/retry` | Retry a scan |
 | `GET /api/v1/scans/:id/findings` | Findings for a scan |
-| `GET /api/v1/scans/:id/report` | Report (`format=markdown\|sarif\|json`) |
+| `GET /api/v1/scans/:id/report` | Report (`format=markdown\|sarif\|gitlab-sast`) |
 | `GET /api/v1/scans/:id/attestation` | In-toto attestation |
 | `GET /api/v1/findings/:id` | A single finding |
 | `GET /api/v1/findings/:id/patches` | Suggested patches |
 | `POST /api/v1/findings/bulk-status` | Bulk-update finding status |
 | `GET /api/v1/attestations/:id/verify` | Verify an attestation |
-| `GET /api/v1/health` | Liveness |
-| `GET /api/v1/ready` | Readiness (checks DB) |
+| `GET /health` | Liveness (no `/api/v1` prefix) |
+| `GET /ready` | Readiness (checks DB; no `/api/v1` prefix) |
 
 The full contract is defined in `backend/openapi.yaml`.
 
@@ -138,11 +141,15 @@ Add to `.cursor/mcp.json`:
   "mcpServers": {
     "codehardener": {
       "url": "http://localhost:4000/mcp/sse",
-      "transport": "sse"
+      "transport": "sse",
+      "headers": { "Authorization": "Bearer <accessToken>" }
     }
   }
 }
 ```
+
+Every `/mcp` route requires sign-in. Use a JWT from `POST /api/v1/auth/login` (it expires
+after `JWT_ACCESS_EXPIRES_IN`, 15m by default); API keys are refused on `/mcp` (403).
 
 ### Available MCP tools
 

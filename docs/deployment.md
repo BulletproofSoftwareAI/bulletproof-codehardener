@@ -16,7 +16,7 @@ cp .env.example .env
 
 Required settings (`docker compose` does not start until each has a value):
 - `DB_PASSWORD` — the Postgres password every service uses
-- `JWT_SECRET` — Random string, 32+ characters
+- `JWT_SECRET` — Random string, 32+ characters (Compose has a default for this one, but it is a published placeholder the backend refuses, so the backend does not start without your value)
 - `INTERNAL_API_KEY` — Generate with `openssl rand -hex 32`
 - `N8N_PASSWORD`, `DD_SECRET_KEY`, `DD_AES_KEY` — Generate each with `openssl rand -hex 32` (the `DD_*` two are required even with DefectDojo off)
 - `N8N_API_KEY` — any placeholder for the first start; see the README Quick Start
@@ -70,19 +70,22 @@ docker compose --profile defectdojo up -d
 
 ### DefectDojo
 
-To disable DefectDojo (reduces resource usage):
+To disable DefectDojo (reduces resource usage), leave the value empty (in 0.2.2 any non-empty value, `false` included, turns it on):
 ```env
-DEFECTDOJO_ENABLED=false
+DEFECTDOJO_ENABLED=
 ```
+`docker-compose.yml` replaces an empty value with its default `false`, which also reads as on; with that file, set the backend's `DEFECTDOJO_ENABLED` to `""` in it instead.
 
 ### n8n
 
-To disable n8n (backend uses local BullMQ worker instead):
+In the shipped `docker-compose.yml` the scan worker (`scanner` service) does not receive `N8N_ENABLED`, so scans run in the local pipeline whatever it is set to. Elsewhere, to disable n8n (the worker then runs scans in its local pipeline), leave the value empty (in 0.2.2 any non-empty value, `false` included, turns it on):
 ```env
-N8N_ENABLED=false
+N8N_ENABLED=
 ```
 
 ## Environment Variables
+
+`docker-compose.yml` passes the backend only the variables named in its `environment:` block. `JWT_ACCESS_EXPIRES_IN`, `JWT_REFRESH_EXPIRES_IN` and the `GITHUB_*` variables below are not among them, so setting those in `.env` has no effect with that file.
 
 ### Core
 | Variable | Default | Description |
@@ -94,7 +97,7 @@ N8N_ENABLED=false
 | `DB_NAME` | codehardener | Database name |
 | `REDIS_HOST` | redis | Redis host |
 | `REDIS_PORT` | 6379 | Redis port |
-| `BACKEND_PORT` | 4000 | API server port |
+| `BACKEND_PORT` | 4000 | Host port the API is published on (the backend listens on `PORT`, 4000) |
 | `NODE_ENV` | development (backend default); `docker-compose.yml` and `docker-compose.prod.yml` set production | Environment |
 | `LOG_LEVEL` | info | Log level |
 
@@ -108,13 +111,13 @@ N8N_ENABLED=false
 ### Integrations
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `DEFECTDOJO_ENABLED` | true | Enable DefectDojo |
+| `DEFECTDOJO_ENABLED` | empty (off); `docker-compose.yml` passes `false`, which reads as on | Enable DefectDojo |
 | `DEFECTDOJO_URL` | http://defectdojo:8080 | DefectDojo URL |
 | `DEFECTDOJO_API_KEY` | — | DefectDojo API token |
-| `N8N_ENABLED` | true | Enable n8n delegation |
+| `N8N_ENABLED` | empty (off); `docker-compose.yml` passes `false` to the backend, which reads as on, and nothing to the scanner | Enable n8n delegation |
 | `N8N_URL` | http://n8n:5678 | n8n URL |
 | `N8N_WEBHOOK_BASE` | http://n8n:5678/webhook | n8n webhook base |
-| `INTERNAL_API_KEY` | dev-internal-key-... | n8n ↔ backend auth |
+| `INTERNAL_API_KEY` | — | n8n ↔ backend auth (required) |
 
 ### GitHub
 | Variable | Default | Description |
@@ -166,8 +169,7 @@ prevention fails, and a dedicated user is the only control here that bounds it.
 A separate Claude authentication (the subscription is tied to a user account), a second `~/.claude`,
 launchd running as that user, and file-permission plumbing for the bridge token, the HMAC key and
 the audit path. Note `REQ-SB-SEC-021` measured that `CLAUDE_CONFIG_DIR` isolation is **not** a
-substitute: it yields a clean config surface but loses OAuth
-(`docs/analysis/req-sb-sec-021-config-dir-evaluation-2026-08-11.md`).
+substitute: it yields a clean config surface but loses OAuth.
 
 ## Resource Requirements
 
@@ -189,17 +191,17 @@ Total minimum: ~4 cores, 4GB RAM.
 | `postgres_data` | Database files |
 | `redis_data` | Redis persistence |
 | `n8n_data` | n8n workflows and credentials |
-| `defectdojo_media` | DD uploads and reports |
 | `scan_results` | Scanner output artifacts |
 
 ## Troubleshooting
 
 ### Init container fails
 Check logs: `docker compose logs init`
-Common cause: Postgres not ready. The init container retries, but if it exits too early, run `docker compose restart init`.
+Compose starts `init` only once Postgres is healthy, and `init` does not retry (`restart: "no"`). After fixing the cause shown in the log, run `docker compose restart init`.
 
 ### n8n workflows not imported
-Run manually: `make workflows-import`
+`make workflows-import` sends n8n's basic-auth user and password, which current n8n answers with 401. Import each file with your n8n API key instead:
+`jq 'del(.active,.tags)' n8n-workflows/<file>.json | curl -s -X POST http://localhost:5678/api/v1/workflows -H "X-N8N-API-KEY: <key>" -H "Content-Type: application/json" -d @-`
 
 ### DefectDojo slow to start
 DefectDojo takes 2-3 minutes on first boot (migrations). Check: `docker compose logs defectdojo`

@@ -1,8 +1,8 @@
 # Code Hardener API Reference
 
-**Version:** 1.0.0
-**Base URL:** `https://api.codehardener.dev` (production) | `http://localhost:4000` (development)
-**Last Updated:** December 2025
+**Version:** 0.2.2
+**Base URL:** `http://localhost:4000/api/v1` (self-hosted; replace `http://localhost:4000` with your backend's address). Health routes (`/health`, `/ready`, `/live`) sit at the root, without `/api/v1`.
+**Last Updated:** November 2026
 
 ---
 
@@ -22,6 +22,7 @@
    - [Webhooks](#webhooks)
    - [Reports](#reports)
    - [Badges](#badges)
+   - [Other Endpoint Groups](#other-endpoint-groups)
 4. [Error Codes](#error-codes)
 5. [Rate Limits](#rate-limits)
 6. [SDK Examples](#sdk-examples)
@@ -58,6 +59,10 @@ Vercel and Replit stubs need `scans:write` and `scans:read`. Each also needs the
 `POST /scans` requires `projectId` (422 without it): the Action's `project-id` input, the GitLab template's
 `CODEHARDENER_PROJECT_ID` variable, the Netlify `projectId` input or `CODEHARDENER_PROJECT_ID`, the Vercel
 `CODEHARDENER_PROJECT_ID`, and the Replit `context.projectId`. The backend clones the project's own repository URL.
+
+**Using with conductor-dev.** The conductor-dev plugin (from 1.2.12) calls this REST API at
+`http://localhost:4000` with the key in `CODEHARDENER_API_KEY`. Give that key `projects:read`,
+`projects:write`, `scans:read`, `scans:write`, `findings:read`, `reports:read` and `reports:write`.
 
 **A key reaches only the routes its permissions cover** (backend/src/middleware/api-key-permissions.ts). Every
 other route answers `403` to an API key, whatever permissions it holds: `"This endpoint is not available to API
@@ -100,10 +105,23 @@ ignored and `HEAD` counts as `GET`.
 
 ### Success Response
 
+Every response carries `success`. The payload is in `data`:
+
 ```json
 {
-  "data": { ... },
-  "pagination": {
+  "success": true,
+  "data": { ... }
+}
+```
+
+Paged lists come in two shapes. Projects, scans, findings, attestations and reports put the items in `data` and the
+paging in a top-level `meta`:
+
+```json
+{
+  "success": true,
+  "data": [ ... ],
+  "meta": {
     "page": 1,
     "limit": 20,
     "total": 100,
@@ -112,22 +130,43 @@ ignored and `HEAD` counts as `GET`.
 }
 ```
 
+Policies, webhooks, API keys and badges nest both inside `data`:
+
+```json
+{
+  "success": true,
+  "data": {
+    "data": [ ... ],
+    "pagination": {
+      "page": 1,
+      "limit": 20,
+      "total": 100,
+      "totalPages": 5
+    }
+  }
+}
+```
+
 ### Error Response
 
 ```json
 {
+  "success": false,
   "error": {
     "code": "VALIDATION_ERROR",
-    "message": "Invalid request body",
+    "message": "Validation failed",
     "details": [
       {
-        "field": "email",
-        "message": "Invalid email address"
+        "code": "invalid_format",
+        "path": ["email"],
+        "message": "Invalid email format"
       }
     ]
   }
 }
 ```
+
+For `VALIDATION_ERROR`, `details` is the list of Zod validation issues (`code`, `path`, `message`).
 
 ---
 
@@ -149,9 +188,11 @@ GET /health
 
 ```json
 {
-  "status": "ok",
-  "timestamp": "2025-12-23T10:00:00.000Z",
-  "version": "1.0.0"
+  "success": true,
+  "data": {
+    "status": "healthy",
+    "timestamp": "2025-12-23T10:00:00.000Z"
+  }
 }
 ```
 
@@ -160,18 +201,28 @@ GET /health
 Check if all dependencies are ready.
 
 ```
-GET /health/ready
+GET /ready
 ```
 
 **Response:**
 
 ```json
 {
-  "status": "ready",
-  "database": "connected",
-  "timestamp": "2025-12-23T10:00:00.000Z"
+  "success": true,
+  "data": {
+    "status": "healthy",
+    "version": "0.2.2",
+    "uptime": 3600.5,
+    "timestamp": "2025-12-23T10:00:00.000Z",
+    "checks": {
+      "database": "connected"
+    },
+    "responseTime": "2.31ms"
+  }
 }
 ```
+
+When the database is not connected the route answers `503` with error code `SERVICE_DEGRADED`.
 
 ---
 
@@ -182,7 +233,7 @@ GET /health/ready
 Create a new user account.
 
 ```
-POST /auth/register
+POST /api/v1/auth/register
 ```
 
 **Request Body:**
@@ -191,12 +242,12 @@ POST /auth/register
 |-------|------|----------|-------------|
 | email | string | Yes | Valid email address |
 | password | string | Yes | Minimum 8 characters |
-| name | string | Yes | User's display name (1-100 chars) |
+| name | string | No | User's display name (1-100 chars) |
 
 **Example:**
 
 ```bash
-curl -X POST https://api.codehardener.dev/auth/register \
+curl -X POST http://localhost:4000/api/v1/auth/register \
   -H "Content-Type: application/json" \
   -d '{
     "email": "user@example.com",
@@ -209,13 +260,20 @@ curl -X POST https://api.codehardener.dev/auth/register \
 
 ```json
 {
-  "user": {
-    "id": "uuid",
-    "email": "user@example.com",
-    "name": "John Doe"
-  },
-  "accessToken": "eyJhbGci...",
-  "refreshToken": "eyJhbGci..."
+  "success": true,
+  "data": {
+    "user": {
+      "id": "uuid",
+      "email": "user@example.com",
+      "name": "John Doe",
+      "createdAt": "2025-12-23T10:00:00.000Z"
+    },
+    "tokens": {
+      "accessToken": "eyJhbGci...",
+      "refreshToken": "eyJhbGci...",
+      "expiresIn": 900
+    }
+  }
 }
 ```
 
@@ -226,7 +284,7 @@ curl -X POST https://api.codehardener.dev/auth/register \
 Authenticate and receive tokens.
 
 ```
-POST /auth/login
+POST /api/v1/auth/login
 ```
 
 **Request Body:**
@@ -239,7 +297,7 @@ POST /auth/login
 **Example:**
 
 ```bash
-curl -X POST https://api.codehardener.dev/auth/login \
+curl -X POST http://localhost:4000/api/v1/auth/login \
   -H "Content-Type: application/json" \
   -d '{
     "email": "user@example.com",
@@ -251,13 +309,20 @@ curl -X POST https://api.codehardener.dev/auth/login \
 
 ```json
 {
-  "user": {
-    "id": "uuid",
-    "email": "user@example.com",
-    "name": "John Doe"
-  },
-  "accessToken": "eyJhbGci...",
-  "refreshToken": "eyJhbGci..."
+  "success": true,
+  "data": {
+    "user": {
+      "id": "uuid",
+      "email": "user@example.com",
+      "name": "John Doe",
+      "createdAt": "2025-12-23T10:00:00.000Z"
+    },
+    "tokens": {
+      "accessToken": "eyJhbGci...",
+      "refreshToken": "eyJhbGci...",
+      "expiresIn": 900
+    }
+  }
 }
 ```
 
@@ -268,7 +333,7 @@ curl -X POST https://api.codehardener.dev/auth/login \
 Get new access token using refresh token.
 
 ```
-POST /auth/refresh
+POST /api/v1/auth/refresh
 ```
 
 **Request Body:**
@@ -281,57 +346,14 @@ POST /auth/refresh
 
 ```json
 {
-  "accessToken": "eyJhbGci...",
-  "refreshToken": "eyJhbGci..."
-}
-```
-
----
-
-### Forgot Password
-
-Request password reset email.
-
-```
-POST /auth/forgot-password
-```
-
-**Request Body:**
-
-| Field | Type | Required | Description |
-|-------|------|----------|-------------|
-| email | string | Yes | Registered email |
-
-**Response (200):**
-
-```json
-{
-  "message": "If an account exists, a reset email has been sent"
-}
-```
-
----
-
-### Reset Password
-
-Reset password using token.
-
-```
-POST /auth/reset-password
-```
-
-**Request Body:**
-
-| Field | Type | Required | Description |
-|-------|------|----------|-------------|
-| token | string | Yes | Reset token from email |
-| password | string | Yes | New password (min 8 chars) |
-
-**Response (200):**
-
-```json
-{
-  "message": "Password has been reset successfully"
+  "success": true,
+  "data": {
+    "tokens": {
+      "accessToken": "eyJhbGci...",
+      "refreshToken": "eyJhbGci...",
+      "expiresIn": 900
+    }
+  }
 }
 ```
 
@@ -342,7 +364,7 @@ POST /auth/reset-password
 Change password for authenticated user.
 
 ```
-POST /auth/change-password
+POST /api/v1/auth/change-password
 ```
 
 **Headers:** `Authorization: Bearer <token>`
@@ -358,7 +380,10 @@ POST /auth/change-password
 
 ```json
 {
-  "message": "Password changed successfully"
+  "success": true,
+  "data": {
+    "message": "Password changed successfully"
+  }
 }
 ```
 
@@ -369,7 +394,7 @@ POST /auth/change-password
 Get authenticated user's profile.
 
 ```
-GET /auth/me
+GET /api/v1/auth/me
 ```
 
 **Headers:** `Authorization: Bearer <token>`
@@ -378,10 +403,15 @@ GET /auth/me
 
 ```json
 {
-  "id": "uuid",
-  "email": "user@example.com",
-  "name": "John Doe",
-  "createdAt": "2025-12-23T10:00:00.000Z"
+  "success": true,
+  "data": {
+    "user": {
+      "id": "uuid",
+      "email": "user@example.com",
+      "name": "John Doe",
+      "createdAt": "2025-12-23T10:00:00.000Z"
+    }
+  }
 }
 ```
 
@@ -392,7 +422,7 @@ GET /auth/me
 Invalidate current tokens.
 
 ```
-POST /auth/logout
+POST /api/v1/auth/logout
 ```
 
 **Headers:** `Authorization: Bearer <token>`
@@ -401,7 +431,10 @@ POST /auth/logout
 
 ```json
 {
-  "message": "Logged out successfully"
+  "success": true,
+  "data": {
+    "message": "Logged out successfully"
+  }
 }
 ```
 
@@ -414,7 +447,7 @@ POST /auth/logout
 Get all projects for the authenticated user.
 
 ```
-GET /projects
+GET /api/v1/projects
 ```
 
 **Headers:** `Authorization: Bearer <token>`
@@ -425,12 +458,11 @@ GET /projects
 |-----------|------|---------|-------------|
 | page | integer | 1 | Page number |
 | limit | integer | 20 | Items per page (max 100) |
-| search | string | - | Search by name or description |
 
 **Example:**
 
 ```bash
-curl -X GET "https://api.codehardener.dev/projects?page=1&limit=10" \
+curl -X GET "http://localhost:4000/api/v1/projects?page=1&limit=10" \
   -H "Authorization: Bearer <token>"
 ```
 
@@ -438,19 +470,24 @@ curl -X GET "https://api.codehardener.dev/projects?page=1&limit=10" \
 
 ```json
 {
+  "success": true,
   "data": [
     {
       "id": "uuid",
       "name": "My Project",
       "description": "Project description",
       "repositoryUrl": "https://github.com/user/repo",
+      "defaultBranch": "main",
       "createdAt": "2025-12-23T10:00:00.000Z",
       "updatedAt": "2025-12-23T10:00:00.000Z",
       "scanCount": 5,
-      "lastScanAt": "2025-12-23T09:00:00.000Z"
+      "openFindings": 3,
+      "lastScanAt": "2025-12-23T09:00:00.000Z",
+      "lastScore": 850,
+      "lastQualityLevel": "good"
     }
   ],
-  "pagination": {
+  "meta": {
     "page": 1,
     "limit": 10,
     "total": 25,
@@ -459,6 +496,8 @@ curl -X GET "https://api.codehardener.dev/projects?page=1&limit=10" \
 }
 ```
 
+Each project carries the same fields as [Get Project](#get-project).
+
 ---
 
 ### Create Project
@@ -466,7 +505,7 @@ curl -X GET "https://api.codehardener.dev/projects?page=1&limit=10" \
 Create a new project.
 
 ```
-POST /projects
+POST /api/v1/projects
 ```
 
 **Headers:** `Authorization: Bearer <token>`
@@ -476,20 +515,25 @@ POST /projects
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | name | string | Yes | Project name (1-100 chars) |
+| consent | string | Yes | LLM egress-consent decision: `granted` or `denied`. No default; omitting it answers `400 CONSENT_REQUIRED`. |
 | description | string | No | Description (max 500 chars) |
 | repositoryUrl | string | No | Git repository URL |
-| settings | object | No | Custom project settings |
+| defaultBranch | string | No | Default branch (default `main`) |
+| targetUrl | string | No | Target URL for DAST scans |
+| containerImage | string | No | Container image to scan (max 500 chars) |
+| openapiSpecPath | string | No | OpenAPI spec path or URL (max 500 chars) |
 
 **Example:**
 
 ```bash
-curl -X POST https://api.codehardener.dev/projects \
+curl -X POST http://localhost:4000/api/v1/projects \
   -H "Authorization: Bearer <token>" \
   -H "Content-Type: application/json" \
   -d '{
     "name": "My API Project",
     "description": "Backend API for mobile app",
-    "repositoryUrl": "https://github.com/user/api"
+    "repositoryUrl": "https://github.com/user/api",
+    "consent": "denied"
   }'
 ```
 
@@ -497,13 +541,21 @@ curl -X POST https://api.codehardener.dev/projects \
 
 ```json
 {
-  "id": "uuid",
-  "name": "My API Project",
-  "description": "Backend API for mobile app",
-  "repositoryUrl": "https://github.com/user/api",
-  "settings": {},
-  "createdAt": "2025-12-23T10:00:00.000Z",
-  "updatedAt": "2025-12-23T10:00:00.000Z"
+  "success": true,
+  "data": {
+    "id": "uuid",
+    "name": "My API Project",
+    "description": "Backend API for mobile app",
+    "repositoryUrl": "https://github.com/user/api",
+    "defaultBranch": "main",
+    "llmAnalysisConsent": "denied",
+    "pythonTestExtras": null,
+    "pytestTimeoutSeconds": null,
+    "scanCount": 0,
+    "openFindings": 0,
+    "createdAt": "2025-12-23T10:00:00.000Z",
+    "updatedAt": "2025-12-23T10:00:00.000Z"
+  }
 }
 ```
 
@@ -514,7 +566,7 @@ curl -X POST https://api.codehardener.dev/projects \
 Get a specific project by ID.
 
 ```
-GET /projects/:id
+GET /api/v1/projects/:id
 ```
 
 **Headers:** `Authorization: Bearer <token>`
@@ -523,21 +575,41 @@ GET /projects/:id
 
 ```json
 {
-  "id": "uuid",
-  "name": "My Project",
-  "description": "Project description",
-  "repositoryUrl": "https://github.com/user/repo",
-  "settings": {},
-  "createdAt": "2025-12-23T10:00:00.000Z",
-  "updatedAt": "2025-12-23T10:00:00.000Z",
-  "statistics": {
-    "totalScans": 10,
+  "success": true,
+  "data": {
+    "id": "uuid",
+    "name": "My Project",
+    "description": "Project description",
+    "repositoryUrl": "https://github.com/user/repo",
+    "repositoryProvider": null,
+    "defaultBranch": "main",
+    "lastScanId": "uuid",
     "lastScanAt": "2025-12-23T09:00:00.000Z",
+    "lastScore": 850,
+    "lastQualityLevel": "good",
+    "lastScoreCoverage": { ... },
+    "lastScoreNotice": null,
+    "targetUrl": null,
+    "containerImage": null,
+    "openapiSpecPath": null,
+    "pythonTestExtras": ["docs"],
+    "pytestTimeoutSeconds": 900,
+    "authConfigured": false,
+    "registryCredentialsId": null,
+    "llmAnalysisConsent": "granted",
+    "scanCount": 10,
     "openFindings": 5,
-    "securityScore": 85
+    "createdAt": "2025-12-23T10:00:00.000Z",
+    "updatedAt": "2025-12-23T10:00:00.000Z",
+    "recentScans": [
+      { "id": "uuid", "status": "completed", "score": 850, "createdAt": "2025-12-23T09:00:00.000Z" }
+    ]
   }
 }
 ```
+
+`lastScore` is `null` and `lastQualityLevel` is `"unknown"` for a project with no completed scan. `recentScans` holds
+the five most recent scans.
 
 ---
 
@@ -546,7 +618,7 @@ GET /projects/:id
 Update a project's details.
 
 ```
-PATCH /projects/:id
+PATCH /api/v1/projects/:id
 ```
 
 **Headers:** `Authorization: Bearer <token>`
@@ -557,21 +629,32 @@ PATCH /projects/:id
 |-------|------|----------|-------------|
 | name | string | No | Project name (1-100 chars) |
 | description | string | No | Description (max 500 chars) |
-| repositoryUrl | string | No | Git repository URL (null to remove) |
-| settings | object | No | Custom project settings |
+| repositoryUrl | string | No | Git repository URL |
+| defaultBranch | string | No | Default branch |
+| targetUrl | string | No | Target URL for DAST scans (null to remove) |
+| containerImage | string | No | Container image to scan, max 500 chars (null to remove) |
+| openapiSpecPath | string | No | OpenAPI spec path or URL, max 500 chars (null to remove) |
+| pythonTestExtras | string[] | No | Extras a Python test run (pytest, mutmut, hypothesis) installs besides `test`, `tests`, `testing`, `dev`. At most 8 names, each a PEP 508 name of 1-64 characters (letters, digits, and `.` `_` `-` inside). `null` or `[]` restores the default (none). |
+| pytestTimeoutSeconds | integer | No | pytest's step limit in whole seconds, 60-1800. `null` restores the default (600). |
 
 **Response (200):**
 
 ```json
 {
-  "id": "uuid",
-  "name": "Updated Project",
-  "description": "Updated description",
-  "repositoryUrl": null,
-  "settings": {},
-  "updatedAt": "2025-12-23T11:00:00.000Z"
+  "success": true,
+  "data": {
+    "id": "uuid",
+    "name": "Updated Project",
+    "description": "Updated description",
+    "repositoryUrl": "https://github.com/user/repo",
+    "pythonTestExtras": ["docs"],
+    "pytestTimeoutSeconds": 900,
+    "updatedAt": "2025-12-23T11:00:00.000Z"
+  }
 }
 ```
+
+The response carries the full project, as in [Get Project](#get-project).
 
 ---
 
@@ -580,7 +663,7 @@ PATCH /projects/:id
 Delete a project and all associated data.
 
 ```
-DELETE /projects/:id
+DELETE /api/v1/projects/:id
 ```
 
 **Headers:** `Authorization: Bearer <token>`
@@ -596,7 +679,7 @@ DELETE /projects/:id
 Get all scans for the authenticated user.
 
 ```
-GET /scans
+GET /api/v1/scans
 ```
 
 **Headers:** `Authorization: Bearer <token>`
@@ -608,27 +691,37 @@ GET /scans
 | page | integer | 1 | Page number |
 | limit | integer | 20 | Items per page (max 100) |
 | projectId | uuid | - | Filter by project |
-| status | string | - | Filter: pending, running, completed, failed |
-| scanType | string | - | Filter: sast, dast, sca, secrets, container, iac, custom |
+| status | string | - | Filter: pending, queued, running, completed, failed, cancelled |
 
 **Response (200):**
 
 ```json
 {
+  "success": true,
   "data": [
     {
       "id": "uuid",
       "projectId": "uuid",
       "projectName": "My Project",
       "status": "completed",
-      "scanType": "sast",
+      "scanType": "standard",
+      "score": 850,
+      "qualityLevel": "good",
       "createdAt": "2025-12-23T10:00:00.000Z",
       "startedAt": "2025-12-23T10:00:05.000Z",
       "completedAt": "2025-12-23T10:05:00.000Z",
-      "findingsCount": 12
+      "findingsCount": {
+        "critical": 0,
+        "high": 2,
+        "medium": 5,
+        "low": 3,
+        "info": 2
+      },
+      "openActionable": 10,
+      "openInformational": 2
     }
   ],
-  "pagination": {
+  "meta": {
     "page": 1,
     "limit": 20,
     "total": 50,
@@ -644,7 +737,7 @@ GET /scans
 Start a new security scan.
 
 ```
-POST /scans
+POST /api/v1/scans
 ```
 
 **Headers:** `Authorization: Bearer <token>`
@@ -654,33 +747,29 @@ POST /scans
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | projectId | uuid | Yes | Project to scan |
-| scanType | string | Yes | Type: sast, dast, sca, secrets, container, iac, custom |
-| config | object | No | Scanner-specific configuration |
+| scanType | string | No | Scan profile (alias: `profile`; default `standard`) |
+| branch | string | No | Git branch to scan |
+| commitSha | string | No | Commit to scan, 7-40 hex characters (alias: `commit`) |
+| scanners | string[] | No | Specific scanners to run |
+| targetUrlOverride | string | No | DAST target URL for this scan only |
+| containerImageOverride | string | No | Container image for this scan only |
+| openapiSpecOverride | string | No | OpenAPI spec for this scan only |
+| options | object | No | `depth` (`shallow`/`full`), `excludePatterns` (string[]), `failThreshold`, `timeout`, `parallel` |
 
-**Scan Types:**
-
-| Type | Description |
-|------|-------------|
-| sast | Static Application Security Testing |
-| dast | Dynamic Application Security Testing |
-| sca | Software Composition Analysis |
-| secrets | Secret/credential detection |
-| container | Container image scanning |
-| iac | Infrastructure as Code scanning |
-| custom | Custom scanner configuration |
+**Scan Profiles:** `auto`, `quick`, `standard`, `comprehensive`, `security`, `api`, `performance`, `frontend`,
+`supply-chain`, `ai-security`, `full`, `deep`. Any other value answers `422 VALIDATION_ERROR`.
 
 **Example:**
 
 ```bash
-curl -X POST https://api.codehardener.dev/scans \
+curl -X POST http://localhost:4000/api/v1/scans \
   -H "Authorization: Bearer <token>" \
   -H "Content-Type: application/json" \
   -d '{
     "projectId": "uuid",
-    "scanType": "sast",
-    "config": {
-      "languages": ["python", "javascript"],
-      "excludePaths": ["node_modules", "vendor"]
+    "scanType": "standard",
+    "options": {
+      "excludePatterns": ["node_modules", "vendor"]
     }
   }'
 ```
@@ -689,15 +778,16 @@ curl -X POST https://api.codehardener.dev/scans \
 
 ```json
 {
-  "id": "uuid",
-  "projectId": "uuid",
-  "status": "pending",
-  "scanType": "sast",
-  "config": {
-    "languages": ["python", "javascript"],
-    "excludePaths": ["node_modules", "vendor"]
-  },
-  "createdAt": "2025-12-23T10:00:00.000Z"
+  "success": true,
+  "data": {
+    "id": "uuid",
+    "projectId": "uuid",
+    "status": "queued",
+    "scanType": "standard",
+    "branch": "main",
+    "triggeredBy": "api",
+    "createdAt": "2025-12-23T10:00:00.000Z"
+  }
 }
 ```
 
@@ -708,7 +798,7 @@ curl -X POST https://api.codehardener.dev/scans \
 Get scan details and results.
 
 ```
-GET /scans/:id
+GET /api/v1/scans/:id
 ```
 
 **Headers:** `Authorization: Bearer <token>`
@@ -717,26 +807,36 @@ GET /scans/:id
 
 ```json
 {
-  "id": "uuid",
-  "projectId": "uuid",
-  "projectName": "My Project",
-  "status": "completed",
-  "scanType": "sast",
-  "config": {},
-  "results": {
-    "summary": {
+  "success": true,
+  "data": {
+    "id": "uuid",
+    "projectId": "uuid",
+    "projectName": "My Project",
+    "status": "completed",
+    "scanType": "standard",
+    "score": 850,
+    "qualityLevel": "good",
+    "coverage": { ... },
+    "findingsCount": {
       "critical": 2,
       "high": 5,
       "medium": 10,
       "low": 8,
       "info": 3
     },
+    "openActionable": 25,
+    "openInformational": 3,
+    "toolsExecuted": 15,
     "duration": 295000,
-    "filesScanned": 150
-  },
-  "createdAt": "2025-12-23T10:00:00.000Z",
-  "startedAt": "2025-12-23T10:00:05.000Z",
-  "completedAt": "2025-12-23T10:05:00.000Z"
+    "branch": "main",
+    "commit": null,
+    "errorMessage": null,
+    "filesScanned": [ ... ],
+    "scannerResults": [ ... ],
+    "createdAt": "2025-12-23T10:00:00.000Z",
+    "startedAt": "2025-12-23T10:00:05.000Z",
+    "completedAt": "2025-12-23T10:05:00.000Z"
+  }
 }
 ```
 
@@ -744,10 +844,10 @@ GET /scans/:id
 
 ### Cancel Scan
 
-Cancel a running or pending scan.
+Cancel a pending, queued or running scan.
 
 ```
-POST /scans/:id/cancel
+POST /api/v1/scans/:id/cancel
 ```
 
 **Headers:** `Authorization: Bearer <token>`
@@ -756,11 +856,17 @@ POST /scans/:id/cancel
 
 ```json
 {
-  "id": "uuid",
-  "status": "cancelled",
-  "cancelledAt": "2025-12-23T10:02:00.000Z"
+  "success": true,
+  "data": {
+    "id": "uuid",
+    "projectId": "uuid",
+    "status": "cancelled",
+    "createdAt": "2025-12-23T10:00:00.000Z"
+  }
 }
 ```
+
+The response carries the full scan, as in [Get Scan](#get-scan).
 
 ---
 
@@ -771,7 +877,7 @@ POST /scans/:id/cancel
 Get security findings across projects.
 
 ```
-GET /findings
+GET /api/v1/findings
 ```
 
 **Headers:** `Authorization: Bearer <token>`
@@ -781,41 +887,52 @@ GET /findings
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
 | page | integer | 1 | Page number |
-| limit | integer | 20 | Items per page (max 100) |
+| limit | integer | 50 | Items per page (max 200) |
 | projectId | uuid | - | Filter by project |
 | scanId | uuid | - | Filter by scan |
 | severity | string | - | Filter: critical, high, medium, low, info |
-| status | string | - | Filter: open, acknowledged, resolved, false_positive |
+| status | string | - | Filter: open, fixed, ignored, false_positive, deferred |
 | search | string | - | Search in title/description |
 
 **Response (200):**
 
 ```json
 {
+  "success": true,
   "data": [
     {
       "id": "uuid",
       "scanId": "uuid",
-      "projectId": "uuid",
-      "projectName": "My Project",
       "title": "SQL Injection Vulnerability",
       "description": "User input is concatenated into SQL query...",
       "severity": "critical",
       "status": "open",
-      "location": "src/api/users.ts",
+      "filePath": "src/api/users.ts",
       "lineNumber": 42,
-      "codeSnippet": "const query = `SELECT * FROM users WHERE id = ${userId}`",
-      "cweId": "CWE-89",
-      "cveId": null,
+      "scanner": "opengrep",
+      "cwe": "CWE-89",
+      "cve": null,
       "remediation": "Use parameterized queries instead...",
+      "project": {
+        "id": "uuid",
+        "name": "My Project"
+      },
       "createdAt": "2025-12-23T10:00:00.000Z"
     }
   ],
-  "pagination": {
+  "meta": {
     "page": 1,
-    "limit": 20,
+    "limit": 50,
     "total": 100,
-    "totalPages": 5
+    "totalPages": 2
+  },
+  "summary": {
+    "critical": 1,
+    "high": 10,
+    "medium": 40,
+    "low": 39,
+    "info": 10,
+    "total": 100
   }
 }
 ```
@@ -827,7 +944,7 @@ GET /findings
 Get a specific finding with full details.
 
 ```
-GET /findings/:id
+GET /api/v1/findings/:id
 ```
 
 **Headers:** `Authorization: Bearer <token>`
@@ -836,27 +953,32 @@ GET /findings/:id
 
 ```json
 {
-  "id": "uuid",
-  "scanId": "uuid",
-  "projectId": "uuid",
-  "projectName": "My Project",
-  "title": "SQL Injection Vulnerability",
-  "description": "User input is concatenated into SQL query without proper sanitization.",
-  "severity": "critical",
-  "status": "open",
-  "location": "src/api/users.ts",
-  "lineNumber": 42,
-  "codeSnippet": "const query = `SELECT * FROM users WHERE id = ${userId}`",
-  "cweId": "CWE-89",
-  "cveId": null,
-  "remediation": "Use parameterized queries: db.query('SELECT * FROM users WHERE id = $1', [userId])",
-  "metadata": {
+  "success": true,
+  "data": {
+    "id": "uuid",
+    "scanId": "uuid",
+    "projectId": "uuid",
+    "projectName": "My Project",
+    "title": "SQL Injection Vulnerability",
+    "description": "User input is concatenated into SQL query without proper sanitization.",
+    "severity": "critical",
+    "status": "open",
+    "filePath": "src/api/users.ts",
+    "lineNumber": 42,
+    "columnNumber": 15,
+    "codeSnippet": "const query = `SELECT * FROM users WHERE id = ${userId}`",
+    "cwe": "CWE-89",
+    "ruleId": "javascript.express.security.audit.db-sqli",
     "scanner": "opengrep",
-    "ruleId": "javascript.express.security.audit.db-sqli"
-  },
-  "notes": null,
-  "createdAt": "2025-12-23T10:00:00.000Z",
-  "updatedAt": "2025-12-23T10:00:00.000Z"
+    "fixAvailable": true,
+    "fixDescription": "Use parameterized queries: db.query('SELECT * FROM users WHERE id = $1', [userId])",
+    "references": [],
+    "metadata": { ... },
+    "dismissedAt": null,
+    "dismissedReason": null,
+    "dismissedComment": null,
+    "createdAt": "2025-12-23T10:00:00.000Z"
+  }
 }
 ```
 
@@ -864,10 +986,10 @@ GET /findings/:id
 
 ### Update Finding
 
-Update finding status or add notes.
+Update finding status, with an optional reason and comment.
 
 ```
-PATCH /findings/:id
+PATCH /api/v1/findings/:id
 ```
 
 **Headers:** `Authorization: Bearer <token>`
@@ -876,17 +998,26 @@ PATCH /findings/:id
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| status | string | No | Status: open, acknowledged, resolved, false_positive |
-| notes | string | No | Notes about the finding (max 2000 chars) |
+| status | string | No | Status: open, fixed, ignored, false_positive, deferred |
+| reason | string | No | Reason for dismissal (max 500 chars) |
+| comment | string | No | Comment about the finding (max 2000 chars) |
+
+`reason` and `comment` are recorded only when `status` is a dismissed status (fixed, ignored, false_positive, deferred).
 
 **Response (200):**
 
+The updated finding row, as stored (snake_case column names).
+
 ```json
 {
-  "id": "uuid",
-  "status": "acknowledged",
-  "notes": "Investigating with security team",
-  "updatedAt": "2025-12-23T11:00:00.000Z"
+  "success": true,
+  "data": {
+    "id": "uuid",
+    "status": "deferred",
+    "dismissed_at": "2025-12-23T11:00:00.000Z",
+    "dismissed_reason": "Scheduled for next sprint",
+    "dismissed_comment": "Investigating with security team"
+  }
 }
 ```
 
@@ -897,7 +1028,7 @@ PATCH /findings/:id
 Update multiple findings at once.
 
 ```
-POST /findings/bulk-update
+POST /api/v1/findings/bulk-status
 ```
 
 **Headers:** `Authorization: Bearer <token>`
@@ -906,15 +1037,19 @@ POST /findings/bulk-update
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| findingIds | array | Yes | Array of finding UUIDs (1-100) |
-| status | string | Yes | New status for all findings |
+| ids | array | Yes | Array of finding UUIDs |
+| status | string | Yes | New status for all findings (open, fixed, ignored, false_positive, deferred) |
+| reason | string | No | Reason for dismissal (max 500 chars) |
+| comment | string | No | Comment (max 2000 chars) |
 
 **Response (200):**
 
 ```json
 {
-  "updated": 15,
-  "status": "resolved"
+  "success": true,
+  "data": {
+    "updated": 15
+  }
 }
 ```
 
@@ -936,16 +1071,11 @@ GET /api/v1/findings/:id/patches
 |-----------|------|----------|-------------|
 | id | uuid | Yes | Finding ID (must be a valid UUID) |
 
-**Query Parameters:**
-
-| Parameter | Type | Default | Description |
-|-----------|------|---------|-------------|
-| status | string | - | Filter by patch status: proposed, accepted, rejected |
-
 **Response (200):**
 
 ```json
 {
+  "success": true,
   "data": [
     {
       "id": "uuid",
@@ -964,13 +1094,14 @@ GET /api/v1/findings/:id/patches
 
 **Response (404):**
 
-Finding not found or finding has no patches.
+Finding not found or not owned by you. A finding that exists but has no patches answers `200` with `"data": []`.
 
 ```json
 {
+  "success": false,
   "error": {
     "code": "NOT_FOUND",
-    "message": "Finding with id 'invalid-uuid' not found"
+    "message": "Finding not found"
   }
 }
 ```
@@ -981,13 +1112,15 @@ Invalid UUID format for finding ID.
 
 ```json
 {
+  "success": false,
   "error": {
     "code": "VALIDATION_ERROR",
-    "message": "Invalid finding ID format",
+    "message": "Validation failed",
     "details": [
       {
-        "field": "id",
-        "message": "Must be a valid UUID"
+        "code": "invalid_format",
+        "path": ["id"],
+        "message": "Invalid GUID"
       }
     ]
   }
@@ -1008,7 +1141,7 @@ Invalid UUID format for finding ID.
 Get cryptographic attestations.
 
 ```
-GET /attestations
+GET /api/v1/attestations
 ```
 
 **Headers:** `Authorization: Bearer <token>`
@@ -1019,26 +1152,35 @@ GET /attestations
 |-----------|------|---------|-------------|
 | page | integer | 1 | Page number |
 | limit | integer | 20 | Items per page (max 100) |
-| projectId | uuid | - | Filter by project |
-| type | string | - | Filter: vex, sbom, slsa, in-toto, custom |
+| scanId | uuid | - | Filter by scan |
 
 **Response (200):**
 
 ```json
 {
+  "success": true,
   "data": [
     {
       "id": "uuid",
+      "scanId": "uuid",
       "projectId": "uuid",
       "projectName": "My Project",
-      "scanId": "uuid",
-      "type": "sbom",
-      "format": "spdx",
-      "digest": "sha256:abc123...",
+      "score": 850,
+      "attestationType": "in-toto",
+      "predicateType": "https://bulletproofsoftware.ai/codehardener/scan/v3",
+      "subjectName": "my-project",
+      "subjectDigest": "abc123...",
+      "predicate": { ... },
+      "signature": "***SIGNED***",
+      "signatureAlgorithm": "ed25519-local",
+      "hasCertificate": true,
+      "rekorLogId": null,
+      "isSigned": true,
+      "isVerifiable": true,
       "createdAt": "2025-12-23T10:00:00.000Z"
     }
   ],
-  "pagination": {
+  "meta": {
     "page": 1,
     "limit": 20,
     "total": 10,
@@ -1051,10 +1193,11 @@ GET /attestations
 
 ### Create Attestation
 
-Create a new attestation.
+Create a signed attestation for a completed scan. The attestation is generated from the scan; the request names only
+the scan.
 
 ```
-POST /attestations
+POST /api/v1/attestations
 ```
 
 **Headers:** `Authorization: Bearer <token>`
@@ -1063,27 +1206,27 @@ POST /attestations
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| projectId | uuid | Yes | Associated project |
-| scanId | uuid | No | Associated scan |
-| type | string | Yes | Type: vex, sbom, slsa, in-toto, custom |
-| format | string | Yes | Format: json, spdx, cyclonedx, predicate |
-| content | object | Yes | Attestation content |
-| metadata | object | No | Additional metadata |
+| scanId | uuid | Yes | Completed scan to attest |
 
 **Response (201):**
 
 ```json
 {
-  "id": "uuid",
-  "projectId": "uuid",
-  "scanId": "uuid",
-  "type": "sbom",
-  "format": "spdx",
-  "digest": "sha256:abc123...",
-  "content": { ... },
-  "createdAt": "2025-12-23T10:00:00.000Z"
+  "success": true,
+  "data": {
+    "id": "uuid",
+    "scanId": "uuid",
+    "isSigned": true,
+    "signatureAlgorithm": "ed25519-local",
+    "rekorLogId": null,
+    "transparencyLogUrl": null,
+    "createdAt": "2025-12-23T10:00:00.000Z"
+  }
 }
 ```
+
+If the scan already has a signed attestation the route answers `200` with
+`{"id": "uuid", "message": "Attestation already exists for this scan"}` in `data`.
 
 ---
 
@@ -1092,7 +1235,7 @@ POST /attestations
 Get attestation with full content.
 
 ```
-GET /attestations/:id
+GET /api/v1/attestations/:id
 ```
 
 **Headers:** `Authorization: Bearer <token>`
@@ -1101,35 +1244,31 @@ GET /attestations/:id
 
 ```json
 {
-  "id": "uuid",
-  "projectId": "uuid",
-  "projectName": "My Project",
-  "scanId": "uuid",
-  "type": "sbom",
-  "format": "spdx",
-  "digest": "sha256:abc123...",
-  "content": {
-    "spdxVersion": "SPDX-2.3",
-    "packages": [...]
-  },
-  "metadata": {},
-  "createdAt": "2025-12-23T10:00:00.000Z"
+  "success": true,
+  "data": {
+    "id": "uuid",
+    "scanId": "uuid",
+    "projectId": "uuid",
+    "projectName": "My Project",
+    "score": 850,
+    "attestationType": "in-toto",
+    "predicateType": "https://bulletproofsoftware.ai/codehardener/scan/v3",
+    "subjectName": "my-project",
+    "subjectDigest": "abc123...",
+    "predicate": { ... },
+    "signature": "***SIGNED***",
+    "signatureAlgorithm": "ed25519-local",
+    "hasCertificate": true,
+    "rekorLogId": null,
+    "rekorLogIndex": null,
+    "transparencyLogUrl": null,
+    "signedAt": "2025-12-23T10:00:00.000Z",
+    "createdAt": "2025-12-23T10:00:00.000Z",
+    "isSigned": true,
+    "isVerifiable": true
+  }
 }
 ```
-
----
-
-### Delete Attestation
-
-Delete an attestation.
-
-```
-DELETE /attestations/:id
-```
-
-**Headers:** `Authorization: Bearer <token>`
-
-**Response (204):** No content
 
 ---
 
@@ -1138,7 +1277,7 @@ DELETE /attestations/:id
 Verify attestation integrity.
 
 ```
-POST /attestations/:id/verify
+GET /api/v1/attestations/:id/verify
 ```
 
 **Headers:** `Authorization: Bearer <token>`
@@ -1147,11 +1286,22 @@ POST /attestations/:id/verify
 
 ```json
 {
-  "valid": true,
-  "digest": "sha256:abc123...",
-  "verifiedAt": "2025-12-23T10:00:00.000Z"
+  "success": true,
+  "data": {
+    "valid": true,
+    "message": "Signature verified successfully",
+    "error": null,
+    "unsigned": false,
+    "canVerify": true,
+    "signatureAlgorithm": "ed25519-local",
+    "rekorLogId": null,
+    "transparencyLogUrl": null
+  }
 }
 ```
+
+An attestation without a signature and certificate answers `200` with `"valid": false`, `"unsigned": true` and
+`"canVerify": false`.
 
 ---
 
@@ -1165,7 +1315,7 @@ Every route in this section needs a signed-in session (`Authorization: Bearer <t
 Get all API keys for the user.
 
 ```
-GET /api-keys
+GET /api/v1/api-keys
 ```
 
 **Headers:** `Authorization: Bearer <token>`
@@ -1182,23 +1332,26 @@ GET /api-keys
 
 ```json
 {
-  "data": [
-    {
-      "id": "uuid",
-      "name": "CI/CD Pipeline",
-      "keyPrefix": "ah_a1b2c3d",
-      "permissions": ["scans:write", "findings:read"],
-      "isActive": true,
-      "lastUsedAt": "2025-12-23T09:00:00.000Z",
-      "expiresAt": null,
-      "createdAt": "2025-12-23T08:00:00.000Z"
+  "success": true,
+  "data": {
+    "data": [
+      {
+        "id": "uuid",
+        "name": "CI/CD Pipeline",
+        "keyPrefix": "ah_a1b2c3d",
+        "permissions": ["scans:write", "findings:read"],
+        "isActive": true,
+        "lastUsedAt": "2025-12-23T09:00:00.000Z",
+        "expiresAt": null,
+        "createdAt": "2025-12-23T08:00:00.000Z"
+      }
+    ],
+    "pagination": {
+      "page": 1,
+      "limit": 20,
+      "total": 3,
+      "totalPages": 1
     }
-  ],
-  "pagination": {
-    "page": 1,
-    "limit": 20,
-    "total": 3,
-    "totalPages": 1
   }
 }
 ```
@@ -1210,7 +1363,7 @@ GET /api-keys
 Get list of available API key permissions.
 
 ```
-GET /api-keys/permissions
+GET /api/v1/api-keys/permissions
 ```
 
 **Headers:** `Authorization: Bearer <token>`
@@ -1219,29 +1372,32 @@ GET /api-keys/permissions
 
 ```json
 {
-  "permissions": [
-    "projects:read",
-    "projects:write",
-    "projects:delete",
-    "scans:read",
-    "scans:write",
-    "findings:read",
-    "findings:write",
-    "attestations:read",
-    "attestations:write",
-    "attestations:delete",
-    "policies:read",
-    "policies:write",
-    "policies:delete",
-    "webhooks:read",
-    "webhooks:write",
-    "webhooks:delete",
-    "reports:read",
-    "reports:write",
-    "badges:read",
-    "dashboard:read",
-    "admin"
-  ]
+  "success": true,
+  "data": {
+    "permissions": [
+      "projects:read",
+      "projects:write",
+      "projects:delete",
+      "scans:read",
+      "scans:write",
+      "findings:read",
+      "findings:write",
+      "attestations:read",
+      "attestations:write",
+      "attestations:delete",
+      "policies:read",
+      "policies:write",
+      "policies:delete",
+      "webhooks:read",
+      "webhooks:write",
+      "webhooks:delete",
+      "reports:read",
+      "reports:write",
+      "badges:read",
+      "dashboard:read",
+      "admin"
+    ]
+  }
 }
 ```
 
@@ -1252,7 +1408,7 @@ GET /api-keys/permissions
 Create a new API key.
 
 ```
-POST /api-keys
+POST /api/v1/api-keys
 ```
 
 **Headers:** `Authorization: Bearer <token>`
@@ -1268,7 +1424,7 @@ POST /api-keys
 **Example:**
 
 ```bash
-curl -X POST https://api.codehardener.dev/api-keys \
+curl -X POST http://localhost:4000/api/v1/api-keys \
   -H "Authorization: Bearer <token>" \
   -H "Content-Type: application/json" \
   -d '{
@@ -1282,13 +1438,16 @@ curl -X POST https://api.codehardener.dev/api-keys \
 
 ```json
 {
-  "id": "uuid",
-  "name": "CI/CD Pipeline",
-  "key": "ah_a1b2c3d4_<48 hex characters>",
-  "keyPrefix": "ah_a1b2c3d",
-  "permissions": ["scans:write", "findings:read"],
-  "expiresAt": "2026-12-31T23:59:59.000Z",
-  "createdAt": "2025-12-23T10:00:00.000Z"
+  "success": true,
+  "data": {
+    "id": "uuid",
+    "name": "CI/CD Pipeline",
+    "key": "ah_a1b2c3d4_<48 hex characters>",
+    "keyPrefix": "ah_a1b2c3d",
+    "permissions": ["scans:write", "findings:read"],
+    "expiresAt": "2026-12-31T23:59:59.000Z",
+    "createdAt": "2025-12-23T10:00:00.000Z"
+  }
 }
 ```
 
@@ -1305,7 +1464,7 @@ same id and returns the new key once (the old one gets 401). Both returned 500 b
 `028_api_keys_updated_at.sql` added the `api_keys.updated_at` column they write.
 
 ```
-PATCH /api-keys/:id
+PATCH /api/v1/api-keys/:id
 ```
 
 **Headers:** `Authorization: Bearer <token>`
@@ -1322,11 +1481,14 @@ PATCH /api-keys/:id
 
 ```json
 {
-  "id": "uuid",
-  "name": "Updated Name",
-  "permissions": ["scans:write", "findings:read", "reports:read"],
-  "isActive": true,
-  "updatedAt": "2025-12-23T11:00:00.000Z"
+  "success": true,
+  "data": {
+    "id": "uuid",
+    "name": "Updated Name",
+    "permissions": ["scans:write", "findings:read", "reports:read"],
+    "isActive": true,
+    "updatedAt": "2025-12-23T11:00:00.000Z"
+  }
 }
 ```
 
@@ -1337,12 +1499,12 @@ PATCH /api-keys/:id
 Permanently delete an API key.
 
 ```
-DELETE /api-keys/:id
+DELETE /api/v1/api-keys/:id
 ```
 
 **Headers:** `Authorization: Bearer <token>`
 
-**Response (200):** `{ "message": "API key deleted successfully" }`
+**Response (200):** `{ "success": true, "data": { "message": "API key deleted successfully" } }`
 
 ---
 
@@ -1353,7 +1515,7 @@ DELETE /api-keys/:id
 Get security policies.
 
 ```
-GET /policies
+GET /api/v1/policies
 ```
 
 **Headers:** `Authorization: Bearer <token>`
@@ -1364,30 +1526,36 @@ GET /policies
 |-----------|------|---------|-------------|
 | page | integer | 1 | Page number |
 | limit | integer | 20 | Items per page (max 100) |
-| projectId | uuid | - | Filter by project |
-| isGlobal | boolean | - | Filter global/project policies |
 
 **Response (200):**
 
+Policy rows are returned as stored (snake_case column names).
+
 ```json
 {
-  "data": [
-    {
-      "id": "uuid",
-      "name": "Block Critical Vulnerabilities",
-      "description": "Block deployment if critical vulnerabilities found",
-      "projectId": null,
-      "isGlobal": true,
-      "isActive": true,
-      "rulesCount": 3,
-      "createdAt": "2025-12-23T10:00:00.000Z"
+  "success": true,
+  "data": {
+    "data": [
+      {
+        "id": "uuid",
+        "user_id": "uuid",
+        "name": "Block Critical Vulnerabilities",
+        "description": "Block deployment if critical vulnerabilities found",
+        "policy_type": "json",
+        "severity_threshold": "critical",
+        "auto_fail": true,
+        "is_default": true,
+        "rule_count": "3",
+        "created_at": "2025-12-23T10:00:00.000Z",
+        "updated_at": "2025-12-23T10:00:00.000Z"
+      }
+    ],
+    "pagination": {
+      "page": 1,
+      "limit": 20,
+      "total": 5,
+      "totalPages": 1
     }
-  ],
-  "pagination": {
-    "page": 1,
-    "limit": 20,
-    "total": 5,
-    "totalPages": 1
   }
 }
 ```
@@ -1399,7 +1567,7 @@ GET /policies
 Create a security policy with rules.
 
 ```
-POST /policies
+POST /api/v1/policies
 ```
 
 **Headers:** `Authorization: Bearer <token>`
@@ -1408,37 +1576,40 @@ POST /policies
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| name | string | Yes | Policy name (1-100 chars) |
-| description | string | No | Description (max 500 chars) |
-| projectId | uuid | No | Attach to specific project |
-| isGlobal | boolean | No | Apply to all projects (default: false) |
-| rules | array | Yes | Array of policy rules |
+| name | string | Yes | Policy name (1-255 chars) |
+| description | string | No | Description (max 1000 chars) |
+| policyType | string | No | `yaml`, `rego` or `json` (default: `json`) |
+| severityThreshold | string | No | `critical`, `high`, `medium` or `low` (default: `high`) |
+| autoFail | boolean | No | Fail automatically when the policy is violated (default: false) |
+| isDefault | boolean | No | Make this the default policy (default: false; clears any other default) |
+| rules | array | No | Array of policy rules |
 
 **Rule Object:**
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| name | string | Yes | Rule name |
-| condition | object | Yes | Rule condition (JSON logic) |
-| action | string | Yes | Action: block, warn, allow |
-| severity | string | No | Filter severity |
+| ruleType | string | Yes | Rule type |
+| condition | object | Yes | Rule condition |
+| action | string | No | Action: block, warn, ignore (default: warn) |
+| message | string | No | Message shown when the rule matches |
 
 **Example:**
 
 ```bash
-curl -X POST https://api.codehardener.dev/policies \
+curl -X POST http://localhost:4000/api/v1/policies \
   -H "Authorization: Bearer <token>" \
   -H "Content-Type: application/json" \
   -d '{
     "name": "Block Critical Vulnerabilities",
     "description": "Block if critical findings exist",
-    "isGlobal": true,
+    "severityThreshold": "critical",
+    "autoFail": true,
     "rules": [
       {
-        "name": "No Critical",
+        "ruleType": "severity",
         "condition": {"findings.critical": {"$eq": 0}},
         "action": "block",
-        "severity": "critical"
+        "message": "No critical findings allowed"
       }
     ]
   }'
@@ -1446,24 +1617,24 @@ curl -X POST https://api.codehardener.dev/policies \
 
 **Response (201):**
 
+The created policy row (snake_case). Rules are stored separately; read them with [Get Policy](#get-policy).
+
 ```json
 {
-  "id": "uuid",
-  "name": "Block Critical Vulnerabilities",
-  "description": "Block if critical findings exist",
-  "projectId": null,
-  "isGlobal": true,
-  "isActive": true,
-  "rules": [
-    {
-      "id": "uuid",
-      "name": "No Critical",
-      "condition": {"findings.critical": {"$eq": 0}},
-      "action": "block",
-      "severity": "critical"
-    }
-  ],
-  "createdAt": "2025-12-23T10:00:00.000Z"
+  "success": true,
+  "data": {
+    "id": "uuid",
+    "user_id": "uuid",
+    "name": "Block Critical Vulnerabilities",
+    "description": "Block if critical findings exist",
+    "policy_type": "json",
+    "severity_threshold": "critical",
+    "auto_fail": true,
+    "is_default": false,
+    "policy_content": "[{\"ruleType\":\"severity\", ...}]",
+    "created_at": "2025-12-23T10:00:00.000Z",
+    "updated_at": "2025-12-23T10:00:00.000Z"
+  }
 }
 ```
 
@@ -1474,7 +1645,7 @@ curl -X POST https://api.codehardener.dev/policies \
 Get policy with all rules.
 
 ```
-GET /policies/:id
+GET /api/v1/policies/:id
 ```
 
 **Headers:** `Authorization: Bearer <token>`
@@ -1483,15 +1654,19 @@ GET /policies/:id
 
 ```json
 {
-  "id": "uuid",
-  "name": "Block Critical Vulnerabilities",
-  "description": "Block if critical findings exist",
-  "projectId": null,
-  "isGlobal": true,
-  "isActive": true,
-  "rules": [...],
-  "createdAt": "2025-12-23T10:00:00.000Z",
-  "updatedAt": "2025-12-23T10:00:00.000Z"
+  "success": true,
+  "data": {
+    "id": "uuid",
+    "name": "Block Critical Vulnerabilities",
+    "description": "Block if critical findings exist",
+    "policy_type": "json",
+    "severity_threshold": "critical",
+    "auto_fail": true,
+    "is_default": false,
+    "rules": [...],
+    "created_at": "2025-12-23T10:00:00.000Z",
+    "updated_at": "2025-12-23T10:00:00.000Z"
+  }
 }
 ```
 
@@ -1502,7 +1677,7 @@ GET /policies/:id
 Update policy and rules.
 
 ```
-PATCH /policies/:id
+PATCH /api/v1/policies/:id
 ```
 
 **Headers:** `Authorization: Bearer <token>`
@@ -1513,10 +1688,12 @@ PATCH /policies/:id
 |-------|------|----------|-------------|
 | name | string | No | Policy name |
 | description | string | No | Description |
-| isActive | boolean | No | Enable/disable policy |
+| severityThreshold | string | No | `critical`, `high`, `medium` or `low` |
+| autoFail | boolean | No | Fail automatically when the policy is violated |
+| isDefault | boolean | No | Make this the default policy |
 | rules | array | No | Updated rules (replaces all) |
 
-**Response (200):** Updated policy object
+**Response (200):** Updated policy row (snake_case, without rules)
 
 ---
 
@@ -1525,7 +1702,7 @@ PATCH /policies/:id
 Delete a policy.
 
 ```
-DELETE /policies/:id
+DELETE /api/v1/policies/:id
 ```
 
 **Headers:** `Authorization: Bearer <token>`
@@ -1541,7 +1718,7 @@ DELETE /policies/:id
 Get configured webhooks.
 
 ```
-GET /webhooks
+GET /api/v1/webhooks
 ```
 
 **Headers:** `Authorization: Bearer <token>`
@@ -1558,22 +1735,28 @@ GET /webhooks
 
 ```json
 {
-  "data": [
-    {
-      "id": "uuid",
-      "name": "Slack Notifications",
-      "url": "https://hooks.slack.com/...",
-      "events": ["scan.completed", "finding.critical"],
-      "projectId": null,
-      "isActive": true,
-      "createdAt": "2025-12-23T10:00:00.000Z"
+  "success": true,
+  "data": {
+    "data": [
+      {
+        "id": "uuid",
+        "name": "Slack Notifications",
+        "url": "https://hooks.slack.com/...",
+        "events": ["scan.completed", "finding.created"],
+        "projectId": null,
+        "projectName": null,
+        "isActive": true,
+        "lastDeliveryAt": "2025-12-23T10:00:01.000Z",
+        "lastDeliverySuccess": true,
+        "createdAt": "2025-12-23T10:00:00.000Z"
+      }
+    ],
+    "pagination": {
+      "page": 1,
+      "limit": 20,
+      "total": 2,
+      "totalPages": 1
     }
-  ],
-  "pagination": {
-    "page": 1,
-    "limit": 20,
-    "total": 2,
-    "totalPages": 1
   }
 }
 ```
@@ -1585,7 +1768,7 @@ GET /webhooks
 Create a new webhook.
 
 ```
-POST /webhooks
+POST /api/v1/webhooks
 ```
 
 **Headers:** `Authorization: Bearer <token>`
@@ -1605,24 +1788,30 @@ POST /webhooks
 - `scan.started`
 - `scan.completed`
 - `scan.failed`
-- `finding.new`
-- `finding.critical`
+- `finding.created`
 - `finding.resolved`
 - `attestation.created`
 - `policy.violation`
+- `project.created`
+- `project.deleted`
+
+Any other event name answers `400`.
 
 **Response (201):**
 
 ```json
 {
-  "id": "uuid",
-  "name": "Slack Notifications",
-  "url": "https://hooks.slack.com/...",
-  "secret": "whsec_a1b2c3...",
-  "events": ["scan.completed", "finding.critical"],
-  "headers": {},
-  "isActive": true,
-  "createdAt": "2025-12-23T10:00:00.000Z"
+  "success": true,
+  "data": {
+    "id": "uuid",
+    "name": "Slack Notifications",
+    "url": "https://hooks.slack.com/...",
+    "secret": "whsec_a1b2c3...",
+    "events": ["scan.completed", "finding.created"],
+    "projectId": null,
+    "isActive": true,
+    "createdAt": "2025-12-23T10:00:00.000Z"
+  }
 }
 ```
 
@@ -1633,7 +1822,7 @@ POST /webhooks
 Get webhook details.
 
 ```
-GET /webhooks/:id
+GET /api/v1/webhooks/:id
 ```
 
 **Headers:** `Authorization: Bearer <token>`
@@ -1642,16 +1831,20 @@ GET /webhooks/:id
 
 ```json
 {
-  "id": "uuid",
-  "name": "Slack Notifications",
-  "url": "https://hooks.slack.com/...",
-  "secret": "whsec_a1b2c3...",
-  "events": ["scan.completed", "finding.critical"],
-  "headers": {},
-  "projectId": null,
-  "isActive": true,
-  "createdAt": "2025-12-23T10:00:00.000Z",
-  "updatedAt": "2025-12-23T10:00:00.000Z"
+  "success": true,
+  "data": {
+    "id": "uuid",
+    "name": "Slack Notifications",
+    "url": "https://hooks.slack.com/...",
+    "secret": "whsec_a1b2c3...",
+    "events": ["scan.completed", "finding.created"],
+    "headers": {},
+    "projectId": null,
+    "projectName": null,
+    "isActive": true,
+    "createdAt": "2025-12-23T10:00:00.000Z",
+    "updatedAt": "2025-12-23T10:00:00.000Z"
+  }
 }
 ```
 
@@ -1662,7 +1855,7 @@ GET /webhooks/:id
 Update webhook settings.
 
 ```
-PATCH /webhooks/:id
+PATCH /api/v1/webhooks/:id
 ```
 
 **Headers:** `Authorization: Bearer <token>`
@@ -1686,12 +1879,12 @@ PATCH /webhooks/:id
 Delete a webhook.
 
 ```
-DELETE /webhooks/:id
+DELETE /api/v1/webhooks/:id
 ```
 
 **Headers:** `Authorization: Bearer <token>`
 
-**Response (204):** No content
+**Response (200):** `{ "success": true, "data": { "message": "Webhook deleted successfully" } }`
 
 ---
 
@@ -1700,7 +1893,7 @@ DELETE /webhooks/:id
 Get delivery history for a webhook.
 
 ```
-GET /webhooks/:id/deliveries
+GET /api/v1/webhooks/:id/deliveries
 ```
 
 **Headers:** `Authorization: Bearer <token>`
@@ -1716,30 +1909,32 @@ GET /webhooks/:id/deliveries
 
 ```json
 {
-  "data": [
-    {
-      "id": "uuid",
-      "event": "scan.completed",
-      "payload": {...},
-      "responseStatus": 200,
-      "success": true,
-      "attempts": 1,
-      "createdAt": "2025-12-23T10:00:00.000Z",
-      "deliveredAt": "2025-12-23T10:00:01.000Z"
-    }
-  ],
-  "pagination": {...}
+  "success": true,
+  "data": {
+    "data": [
+      {
+        "id": "uuid",
+        "event": "scan.completed",
+        "responseStatus": 200,
+        "success": true,
+        "attempts": 1,
+        "createdAt": "2025-12-23T10:00:00.000Z",
+        "deliveredAt": "2025-12-23T10:00:01.000Z"
+      }
+    ],
+    "pagination": {...}
+  }
 }
 ```
 
 ---
 
-### Redeliver Webhook
+### Retry Webhook Delivery
 
-Retry a failed delivery.
+Retry a failed delivery. Retrying a successful delivery answers `400`.
 
 ```
-POST /webhooks/:id/deliveries/:deliveryId/redeliver
+POST /api/v1/webhooks/:id/deliveries/:deliveryId/retry
 ```
 
 **Headers:** `Authorization: Bearer <token>`
@@ -1748,9 +1943,10 @@ POST /webhooks/:id/deliveries/:deliveryId/redeliver
 
 ```json
 {
-  "id": "uuid",
-  "status": "redelivered",
-  "redeliveredAt": "2025-12-23T10:05:00.000Z"
+  "success": true,
+  "data": {
+    "message": "Delivery retry queued"
+  }
 }
 ```
 
@@ -1763,7 +1959,7 @@ POST /webhooks/:id/deliveries/:deliveryId/redeliver
 Get generated reports.
 
 ```
-GET /reports
+GET /api/v1/reports
 ```
 
 **Headers:** `Authorization: Bearer <token>`
@@ -1774,30 +1970,31 @@ GET /reports
 |-----------|------|---------|-------------|
 | page | integer | 1 | Page number |
 | limit | integer | 20 | Items per page (max 100) |
-| projectId | uuid | - | Filter by project |
-| type | string | - | Filter: security, compliance, summary, custom |
-| status | string | - | Filter: pending, generating, completed, failed |
 
 **Response (200):**
 
 ```json
 {
+  "success": true,
   "data": [
     {
       "id": "uuid",
-      "projectId": "uuid",
-      "projectName": "My Project",
-      "name": "Q4 Security Report",
-      "type": "security",
+      "title": "Q4 Security Report",
+      "description": null,
+      "reportType": "security_summary",
       "format": "pdf",
       "status": "completed",
-      "fileUrl": "/reports/download/uuid",
+      "fileUrl": "/reports/1766484000000-report.pdf",
       "fileSize": 245760,
-      "createdAt": "2025-12-23T10:00:00.000Z",
-      "completedAt": "2025-12-23T10:02:00.000Z"
+      "projectId": "uuid",
+      "projectName": "My Project",
+      "scanId": null,
+      "generatedAt": "2025-12-23T10:02:00.000Z",
+      "expiresAt": null,
+      "createdAt": "2025-12-23T10:00:00.000Z"
     }
   ],
-  "pagination": {...}
+  "meta": {...}
 }
 ```
 
@@ -1805,10 +2002,10 @@ GET /reports
 
 ### Create Report
 
-Generate a new report.
+Generate a new report. The report is generated during the request.
 
 ```
-POST /reports
+POST /api/v1/reports
 ```
 
 **Headers:** `Authorization: Bearer <token>`
@@ -1817,25 +2014,34 @@ POST /reports
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| name | string | Yes | Report name (1-100 chars) |
-| projectId | uuid | Yes | Project to report on |
-| type | string | Yes | Type: security, compliance, summary, custom |
-| format | string | Yes | Format: pdf, html, json, csv |
-| config | object | No | Report configuration |
-| scanIds | array | No | Specific scans to include |
-| dateRange | object | No | Date range filter |
+| title | string | Yes | Report title (1-255 chars) |
+| reportType | string | Yes | Type: security_summary, compliance, vulnerability, executive, scan_detail |
+| format | string | No | Format: pdf, html, json, csv, markdown, sarif, gitlab-sast (default: pdf) |
+| description | string | No | Description (max 1000 chars) |
+| projectId | uuid | No | Project to report on |
+| scanId | uuid | No | Scan to report on |
 
 **Response (201):**
 
 ```json
 {
-  "id": "uuid",
-  "projectId": "uuid",
-  "name": "Q4 Security Report",
-  "type": "security",
-  "format": "pdf",
-  "status": "pending",
-  "createdAt": "2025-12-23T10:00:00.000Z"
+  "success": true,
+  "data": {
+    "id": "uuid",
+    "title": "Q4 Security Report",
+    "description": null,
+    "reportType": "security_summary",
+    "format": "pdf",
+    "status": "completed",
+    "fileUrl": "/reports/1766484000000-report.pdf",
+    "fileSize": 245760,
+    "projectId": "uuid",
+    "projectName": null,
+    "scanId": null,
+    "generatedAt": "2025-12-23T10:00:00.000Z",
+    "expiresAt": null,
+    "createdAt": "2025-12-23T10:00:00.000Z"
+  }
 }
 ```
 
@@ -1846,7 +2052,7 @@ POST /reports
 Get report details.
 
 ```
-GET /reports/:id
+GET /api/v1/reports/:id
 ```
 
 **Headers:** `Authorization: Bearer <token>`
@@ -1855,20 +2061,35 @@ GET /reports/:id
 
 ```json
 {
-  "id": "uuid",
-  "projectId": "uuid",
-  "projectName": "My Project",
-  "name": "Q4 Security Report",
-  "type": "security",
-  "format": "pdf",
-  "status": "completed",
-  "config": {},
-  "fileUrl": "/reports/download/uuid",
-  "fileSize": 245760,
-  "createdAt": "2025-12-23T10:00:00.000Z",
-  "completedAt": "2025-12-23T10:02:00.000Z"
+  "success": true,
+  "data": {
+    "id": "uuid",
+    "title": "Q4 Security Report",
+    "description": null,
+    "reportType": "scan_detail",
+    "format": "pdf",
+    "status": "completed",
+    "fileUrl": "/reports/1766484000000-report.pdf",
+    "fileSize": 245760,
+    "projectId": "uuid",
+    "projectName": "My Project",
+    "scanId": "uuid",
+    "generatedAt": "2025-12-23T10:02:00.000Z",
+    "expiresAt": null,
+    "createdAt": "2025-12-23T10:00:00.000Z",
+    "findingsSummary": {
+      "total": "28",
+      "critical": "2",
+      "high": "5",
+      "medium": "10",
+      "low": "8",
+      "info": "3"
+    }
+  }
 }
 ```
+
+`findingsSummary` is present only when the report has a `scanId`.
 
 ---
 
@@ -1877,7 +2098,7 @@ GET /reports/:id
 Download generated report file.
 
 ```
-GET /reports/:id/download
+GET /api/v1/reports/:id/download
 ```
 
 **Headers:** `Authorization: Bearer <token>`
@@ -1891,7 +2112,7 @@ GET /reports/:id/download
 Delete a report.
 
 ```
-DELETE /reports/:id
+DELETE /api/v1/reports/:id
 ```
 
 **Headers:** `Authorization: Bearer <token>`
@@ -1907,7 +2128,7 @@ DELETE /reports/:id
 Get embeddable badge SVG (no authentication required).
 
 ```
-GET /badges/public/:token
+GET /api/v1/badges/public/:token
 ```
 
 **Response:** SVG image
@@ -1915,7 +2136,7 @@ GET /badges/public/:token
 **Example (Markdown):**
 
 ```markdown
-![Security Score](https://api.codehardener.dev/badges/public/abc123)
+![Security Score](http://localhost:4000/api/v1/badges/public/abc123)
 ```
 
 ---
@@ -1925,7 +2146,7 @@ GET /badges/public/:token
 Get configured badges.
 
 ```
-GET /badges
+GET /api/v1/badges
 ```
 
 **Headers:** `Authorization: Bearer <token>`
@@ -1942,23 +2163,28 @@ GET /badges
 
 ```json
 {
-  "data": [
-    {
-      "id": "uuid",
-      "projectId": "uuid",
-      "projectName": "My Project",
-      "type": "security-score",
-      "style": "flat",
-      "label": "security",
-      "token": "abc123...",
-      "isPublic": true,
-      "url": "https://api.codehardener.dev/badges/public/abc123",
-      "createdAt": "2025-12-23T10:00:00.000Z"
-    }
-  ],
-  "pagination": {...}
+  "success": true,
+  "data": {
+    "data": [
+      {
+        "id": "uuid",
+        "projectId": "uuid",
+        "projectName": "My Project",
+        "type": "security-score",
+        "style": "flat",
+        "label": "security",
+        "token": "abc123...",
+        "isPublic": true,
+        "url": "http://localhost:4000/api/v1/badges/public/abc123",
+        "createdAt": "2025-12-23T10:00:00.000Z"
+      }
+    ],
+    "pagination": {...}
+  }
 }
 ```
+
+`url` is built from the backend's `API_BASE_URL` setting (default `http://localhost:4000`).
 
 ---
 
@@ -1967,7 +2193,7 @@ GET /badges
 Create a new badge.
 
 ```
-POST /badges
+POST /api/v1/badges
 ```
 
 **Headers:** `Authorization: Bearer <token>`
@@ -1977,7 +2203,7 @@ POST /badges
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | projectId | uuid | Yes | Associated project |
-| type | string | Yes | Type: security-score, scan-status, findings-count, last-scan, custom |
+| type | string | Yes | Type: security-score, scan-status, findings-count, last-scan |
 | style | string | No | Style: flat, flat-square, plastic, for-the-badge (default: flat) |
 | label | string | No | Custom label (max 50 chars) |
 | config | object | No | Badge-specific configuration |
@@ -1986,25 +2212,27 @@ POST /badges
 
 | Type | Description |
 |------|-------------|
-| security-score | Overall security score (0-100) |
+| security-score | Percentage of the project's findings with status `fixed` (100% when there are none) |
 | scan-status | Latest scan status |
 | findings-count | Open findings of severity low and above (info findings are not counted) |
 | last-scan | Time since last scan |
-| custom | Custom badge configuration |
+
+Any other type renders as "unknown".
 
 **Response (201):**
 
 ```json
 {
-  "id": "uuid",
-  "projectId": "uuid",
-  "type": "security-score",
-  "style": "flat",
-  "label": "security",
-  "token": "abc123...",
-  "isPublic": true,
-  "url": "https://api.codehardener.dev/badges/public/abc123",
-  "createdAt": "2025-12-23T10:00:00.000Z"
+  "success": true,
+  "data": {
+    "id": "uuid",
+    "projectId": "uuid",
+    "type": "security-score",
+    "style": "flat",
+    "token": "abc123...",
+    "url": "http://localhost:4000/api/v1/badges/public/abc123",
+    "createdAt": "2025-12-23T10:00:00.000Z"
+  }
 }
 ```
 
@@ -2015,7 +2243,7 @@ POST /badges
 Update badge settings.
 
 ```
-PATCH /badges/:id
+PATCH /api/v1/badges/:id
 ```
 
 **Headers:** `Authorization: Bearer <token>`
@@ -2038,12 +2266,12 @@ PATCH /badges/:id
 Delete a badge.
 
 ```
-DELETE /badges/:id
+DELETE /api/v1/badges/:id
 ```
 
 **Headers:** `Authorization: Bearer <token>`
 
-**Response (204):** No content
+**Response (200):** `{ "success": true, "data": { "message": "Badge deleted successfully" } }`
 
 ---
 
@@ -2052,7 +2280,7 @@ DELETE /badges/:id
 Generate new token (invalidates old URL).
 
 ```
-POST /badges/:id/regenerate-token
+POST /api/v1/badges/:id/regenerate-token
 ```
 
 **Headers:** `Authorization: Bearer <token>`
@@ -2061,11 +2289,45 @@ POST /badges/:id/regenerate-token
 
 ```json
 {
-  "id": "uuid",
-  "token": "newtoken123...",
-  "url": "https://api.codehardener.dev/badges/public/newtoken123"
+  "success": true,
+  "data": {
+    "token": "newtoken123...",
+    "url": "http://localhost:4000/api/v1/badges/public/newtoken123"
+  }
 }
 ```
+
+---
+
+## Other Endpoint Groups
+
+These routes exist but are not documented in detail here. Paths are under `/api/v1` unless shown otherwise.
+
+- `GET /live` (no prefix): liveness probe, answers plain `OK`
+- `PATCH /auth/me`: update your own name or email
+- Projects: `GET /projects/:id/stats`, `PUT` and `DELETE /projects/:id/auth-config`
+- Scans: `POST /scans/:id/retry`, `GET /scans/:id/findings`, `/scans/:id/attestation`, `/scans/:id/dispositions`, `/scans/:id/report`, `POST /scans/recalculate-scores`
+- Findings: `GET /findings/stats`, `GET /findings/top`, `PATCH /findings/:id/status`
+- Attestations: `POST /attestations/:id/resign`, `GET /attestations/:id/bundle`
+- API keys: `GET /api-keys/:id`, `POST /api-keys/:id/regenerate`
+- Webhooks: `GET /webhooks/events`, `POST /webhooks/:id/regenerate-secret`, `POST /webhooks/:id/test`
+- Badges: `GET /badges/:id`, `GET /badges/:id/preview`
+- `/dashboard`: summary, trend, scanners and activity
+- `/mcp` (`GET /tools`, `POST /execute`, `GET /stream`), and the MCP transport at `/mcp` with no prefix (`GET /sse`, `POST /rpc`); see [mcp-tools.md](mcp-tools.md)
+- `/notifications`: notification settings and history
+- `/integrations`: third-party integrations
+- `/team`: team members and invitations
+- `/billing`: plans and subscriptions (public `/billing/plans` and `/billing/webhook`)
+- `/tools`: tool catalogue (mostly public)
+- `/prompts`: prompt analysis
+- `/test-generator`: test case generation and execution
+- `/tests`: test runs
+- `/github`: GitHub OAuth, connections and webhook receiver
+- `/sso`: single sign-on (mounted only when SSO is enabled)
+- `/gdpr`: data export, erasure and processing records
+- `/suppressions`: finding suppressions
+- `/registry-credentials`: container registry credentials
+- `/internal` (no `/api/v1` prefix): n8n workflow hooks, internal authentication only
 
 ---
 
@@ -2073,12 +2335,13 @@ POST /badges/:id/regenerate-token
 
 | Code | HTTP Status | Description |
 |------|-------------|-------------|
-| VALIDATION_ERROR | 400 | Invalid request body or parameters |
+| VALIDATION_ERROR | 422 | Invalid request body or parameters |
+| CONSENT_REQUIRED | 400 | Project creation without a `consent` decision |
 | UNAUTHORIZED | 401 | Missing or invalid authentication |
 | FORBIDDEN | 403 | Insufficient permissions |
 | NOT_FOUND | 404 | Resource not found |
 | CONFLICT | 409 | Resource already exists |
-| RATE_LIMITED | 429 | Too many requests |
+| RATE_LIMIT_EXCEEDED | 429 | Too many requests |
 | INTERNAL_ERROR | 500 | Server error |
 
 ---
@@ -2118,21 +2381,21 @@ RateLimit-Reset: 42
 
 ```bash
 # Authenticate
-TOKEN=$(curl -s -X POST https://api.codehardener.dev/auth/login \
+TOKEN=$(curl -s -X POST http://localhost:4000/api/v1/auth/login \
   -H "Content-Type: application/json" \
-  -d '{"email":"user@example.com","password":"password"}' | jq -r '.accessToken')
+  -d '{"email":"user@example.com","password":"password"}' | jq -r '.data.tokens.accessToken')
 
 # Create project
-curl -X POST https://api.codehardener.dev/projects \
+curl -X POST http://localhost:4000/api/v1/projects \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
-  -d '{"name":"My Project"}'
+  -d '{"name":"My Project","consent":"denied"}'
 ```
 
 ### JavaScript/TypeScript
 
 ```typescript
-const API_BASE = 'https://api.codehardener.dev';
+const API_BASE = 'http://localhost:4000/api/v1';
 
 async function createScan(projectId: string, scanType: string) {
   const response = await fetch(`${API_BASE}/scans`, {
@@ -2152,7 +2415,7 @@ async function createScan(projectId: string, scanType: string) {
 ```python
 import requests
 
-API_BASE = "https://api.codehardener.dev"
+API_BASE = "http://localhost:4000/api/v1"
 
 def list_findings(token: str, project_id: str = None):
     headers = {"Authorization": f"Bearer {token}"}
@@ -2167,6 +2430,7 @@ def list_findings(token: str, project_id: str = None):
 
 | Version | Date | Changes |
 |---------|------|---------|
+| 0.2.2 | November 2026 | Reference aligned with the 0.2.2 backend; project test-run settings `pythonTestExtras` and `pytestTimeoutSeconds` |
 | 1.0.0 | December 2025 | Initial API release |
 
 ---

@@ -99,7 +99,8 @@ in `repo-runner`, a container that has nothing worth taking and no way out.**
 ```
 codehardener network        repo_code network (internal: no route out)      repo_egress network
  postgres redis backend ──── scanner ──────────── repo-runner ── repo-egress ─────── package indexes
- n8n dashboard llm-runner      (client)   :7020     (agent)   :3128 (allow-list proxy)
+ n8n dashboard                 (client)   :7020     (agent)   :3128 (allow-list proxy)
+                               (llm-runner is on llm_runner, shared only with scanner)
 ```
 
 **repo-runner** (`backend/src/repo-runner/repo-runner-agent.ts`, started by `agent-main.ts`; the scanner image, started with a

@@ -2,6 +2,12 @@
 
 Research Date: February 21, 2026
 
+> **Status at 0.2.2:** this is the research note as written in February 2026; the plan below
+> was not adopted as written. What shipped: scancode-toolkit 32.0.2 is installed in the
+> default scanner image (its own hash-locked venv) and run by the `scancode` adapter in
+> several scan profiles. SCANOSS, ORT and the KEDA/gVisor/Firecracker orchestration are not
+> implemented.
+
 ## Executive Summary
 
 Four leading open-source tools for snippet-level license detection in code:
@@ -293,7 +299,7 @@ Four leading open-source tools for snippet-level license detection in code:
 
 ### MCP Server Implementation Strategy
 
-Based on the orchestration flow in your CLAUDE.md (Phase 1 research → Phase 2 architecture → Phase 3 implementation):
+Based on the phased plan in use at the time (Phase 1 research → Phase 2 architecture → Phase 3 implementation):
 
 1. **Research Phase Complete**: This analysis covers all four tools comprehensively
 2. **Architecture Phase Next**:

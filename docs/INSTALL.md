@@ -1,7 +1,7 @@
 # Installation
 
 Code Hardener runs as a set of Docker containers orchestrated by Docker Compose.
-The backend API and MCP server are TypeScript (Node 20); the dashboard is
+The backend API and MCP server are TypeScript (Node 22 in the images); the dashboard is
 Next.js.
 
 ## Prerequisites
@@ -102,14 +102,16 @@ variables you **must** change before any real use:
 
 | Variable | Purpose |
 |----------|---------|
-| `DB_PASSWORD` / `POSTGRES_PASSWORD` | Postgres password. Not length-checked: use 16+ random characters. In production the published placeholders are refused. |
+| `DB_PASSWORD` | Postgres password (Compose passes it to Postgres as `POSTGRES_PASSWORD`; a `POSTGRES_PASSWORD` in `.env` is ignored). Not length-checked: use 16+ random characters. In production the published placeholders are refused. |
 | `JWT_SECRET` | JWT signing key. Not length-checked: use 32+ random characters. In production the published placeholders and an empty value are refused. |
 | `INTERNAL_API_KEY` | Shared key for n8n → backend calls. |
 
-Optional integrations are toggled by `DEFECTDOJO_ENABLED` and `N8N_ENABLED`, each
-with their own URL / credential / secret variables (see `.env.example` for the
-full list, including DefectDojo `DD_*` and n8n `N8N_*` settings and OAuth
-credentials for GitHub / Google SSO).
+Optional integrations are toggled by `DEFECTDOJO_ENABLED` and `N8N_ENABLED` (off only
+when empty, e.g. `N8N_ENABLED=`: in 0.2.2 any non-empty value, `false` included, turns
+it on, and `docker-compose.yml` turns an empty value into `false`; see
+[deployment.md](deployment.md)), each with their own URL / credential / secret variables (see `.env.example` for
+the full list, including DefectDojo `DD_*` and n8n `N8N_*` settings and OAuth
+credentials for connecting GitHub repositories; there is no Google SSO).
 
 ## Running the backend directly (development)
 

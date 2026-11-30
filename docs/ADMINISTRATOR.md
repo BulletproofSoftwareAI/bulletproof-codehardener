@@ -13,9 +13,9 @@ A default Docker Compose deployment runs:
 |---------|------|--------------|
 | `backend` | Express API (`/api/v1`) + MCP SSE endpoint | 4000 (`BACKEND_PORT`) |
 | Scanner worker | BullMQ worker running the tools in a hardened container | — (internal) |
-| `postgres` | Primary datastore (projects, scans, findings, scores, attestations) | 5432 (internal) |
-| `redis` | Job queue + cache | 6379 (internal) |
-| `n8n` (optional) | Automation backbone | 5678 (`N8N_PORT`) |
+| `postgres` | Primary datastore (projects, scans, findings, scores, attestations) | 5432 (`DB_PORT`, bound to 127.0.0.1) |
+| `redis` | Job queue + cache | 6379 (`REDIS_PORT`, bound to 127.0.0.1) |
+| `n8n` | Automation backbone (started by default; scans run without it) | 5678 (`N8N_PORT`) |
 | `defectdojo` (optional) | Vulnerability-management analytics UI | 8083 (`DEFECTDOJO_PORT`) |
 | Dashboard | Next.js UI | 3001 (dev) |
 
@@ -26,14 +26,17 @@ chart is in `helm/` for Kubernetes deployments.
 ## Configuration
 
 All configuration is via environment variables loaded from `.env` (template:
-`.env.example`). Key groups:
+`.env.example`). Under `docker-compose.yml` the backend container receives only the
+variables named in its `environment:` block (`.env` is not copied into the image), so
+other `.env` entries, such as `JWT_ACCESS_EXPIRES_IN`, `JWT_REFRESH_EXPIRES_IN` and every
+`GITHUB_*`, have no effect there. Key groups:
 
 ### Core (required)
 
 | Variable | Notes |
 |----------|-------|
 | `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` | Postgres connection. The password's length is not checked (use 16+ random characters); in production the published placeholders are refused. |
-| `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | Postgres container init. |
+| `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | Postgres container init. `docker-compose.yml` does not read them from `.env`: it fixes user and database to `codehardener` and sets `POSTGRES_PASSWORD` from `DB_PASSWORD`. |
 | `REDIS_HOST`, `REDIS_PORT` | Redis connection. |
 | `JWT_SECRET` | JWT signing key. Not length-checked: use 32+ random characters. In production the published placeholders and an empty value are refused. |
 | `JWT_ACCESS_EXPIRES_IN`, `JWT_REFRESH_EXPIRES_IN` | Token lifetimes (defaults 15m and 7d). |
@@ -52,6 +55,10 @@ interpolates every service), and publishes no default for them. `DD_ADMIN_USER`,
 `DD_ADMIN_PASSWORD` and `DD_DATABASE_URL` in `.env.example` are not passed by
 `docker-compose.yml` (it builds the database URL from `DB_PASSWORD`).
 
+`DEFECTDOJO_ENABLED` is off only when empty (`DEFECTDOJO_ENABLED=`): in 0.2.2 any non-empty
+value, `false` included, turns it on. `docker-compose.yml` replaces an empty value with its
+default `false`, so its backend always has it on.
+
 ### n8n (optional — `N8N_ENABLED`)
 
 `N8N_URL`, `N8N_PORT`, `N8N_WEBHOOK_BASE`, `N8N_API_KEY`, `N8N_USER` and `N8N_PASSWORD`
@@ -59,25 +66,30 @@ interpolates every service), and publishes no default for them. `DD_ADMIN_USER`,
 required by `docker-compose.yml`, with no published default), and the `N8N_DB_*`
 Postgres-backing settings.
 
+`N8N_ENABLED` is off only when empty (`N8N_ENABLED=`): in 0.2.2 any non-empty value, `false`
+included, turns it on. In the shipped `docker-compose.yml` the scan worker (`scanner` service)
+does not receive `N8N_ENABLED`, so scans run in the local pipeline.
+
 ### SSO / OAuth (optional)
 
-`GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` and
 `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` (plus `GITHUB_CALLBACK_URL`,
-`GITHUB_TOKEN_ENCRYPTION_KEY`, `GITHUB_WEBHOOK_BASE_URL`).
+`GITHUB_TOKEN_ENCRYPTION_KEY`, `GITHUB_WEBHOOK_BASE_URL`), used to connect GitHub
+repositories, not for sign-in. There is no Google sign-in.
 
 > **Rotate every `change-me` / `change-this` placeholder before exposing the
 > stack.** The defaults in `.env.example` are for local bring-up only.
 
 ## Health and readiness
 
-The backend exposes two probes:
+The backend exposes three probes (no `/api/v1` prefix):
 
-- `GET /api/v1/health` — liveness; returns 200 while the process is up.
-- `GET /api/v1/ready` — readiness; verifies the database connection and reports
-  `status: healthy | degraded | unhealthy` with per-dependency checks and
-  response time.
+- `GET /health` — liveness; returns 200 while the process is up.
+- `GET /live` — liveness; returns plain-text `OK`.
+- `GET /ready` — readiness; verifies the database connection (the only dependency
+  checked) and reports `status: healthy` (200) or `degraded` (503, database
+  unreachable) with response time.
 
-Wire `GET /api/v1/ready` into your orchestrator's readiness probe and load
+Wire `GET /ready` into your orchestrator's readiness probe and load
 balancer health check.
 
 ## Running scans as an operator
@@ -101,12 +113,12 @@ scanner worker as BullMQ jobs. Operationally:
 
 ## Scanner container isolation
 
-The scanner worker runs tools inside a dedicated container (built from
-`backend/Dockerfile.scanner`) and enforces per-scan container isolation with
-timeouts and automatic cleanup of stale containers (see
-`backend/src/services/scanners/container-isolation.ts`). Container invocations
-use argument-array process spawning (no shell), so scan-target paths and
-container IDs cannot be interpreted as shell metacharacters.
+The scanner worker runs the tools as processes inside a dedicated container (built from
+`backend/Dockerfile.scanner`). The shipped compose stack gives it no Docker socket, and
+no production module uses the per-scan container mode in
+`backend/src/services/scanners/container-isolation.ts`. Tool invocations
+use argument-array process spawning (no shell), so scan-target paths cannot be
+interpreted as shell metacharacters.
 
 Both `backend/Dockerfile` and `backend/Dockerfile.scanner` drop to a non-root
 user (`nodejs` / `scanner`, UID 1001) for the runtime stage.
@@ -114,9 +126,12 @@ user (`nodejs` / `scanner`, UID 1001) for the runtime stage.
 ## n8n automation (optional)
 
 When `N8N_ENABLED=true`, n8n hosts the automation workflows in `n8n-workflows/`
-and templates in `n8n-templates/`. Import them with `make workflows-import`. The
-backend talks to n8n using `INTERNAL_API_KEY`; n8n calls back to the backend's
-`/api/v1/n8n-hooks` endpoints. See [n8n-workflows.md](n8n-workflows.md).
+and templates in `n8n-templates/`. `make workflows-import` sends n8n's basic-auth user and
+password, which current n8n answers with 401; import each file with your API key instead:
+`jq 'del(.active,.tags)' n8n-workflows/<file>.json | curl -s -X POST http://localhost:5678/api/v1/workflows -H "X-N8N-API-KEY: <key>" -H "Content-Type: application/json" -d @-`.
+The backend calls n8n webhooks with `X-N8N-API-KEY: N8N_API_KEY`; n8n calls back to the
+backend's `/internal` endpoints (e.g. `/internal/findings/import`) with
+`X-Internal-API-Key: INTERNAL_API_KEY`. See [n8n-workflows.md](n8n-workflows.md).
 
 ## Backups and data
 

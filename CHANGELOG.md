@@ -406,12 +406,12 @@ and lets the operator choose. Guide: `docs/AI-TRANSPORTS.md`.
 - **The install caps for Python projects are counted**: 12 requirements files, 20 project
   directories.
 - **dotenv-linter reports an error when it is not installed.** Its install step in
-  `Dockerfile.scanner` is best-effort, and in the image built for this release
-  (linux/arm64) it failed, so the binary is not there. The adapter then reported a
+  `Dockerfile.scanner` is best-effort, and in an early 0.2.2 image (linux/arm64,
+  2026-11-15) it failed, so the binary was not there. The adapter then reported a
   successful run with no findings and nine checks performed. It now fails with
   "dotenv-linter is not installed in this scanner image, so the N .env file(s) found were
-  NOT linted". The missing binaries themselves (dotenv-linter, PHPStan) are a known issue
-  in the README.
+  NOT linted". dotenv-linter 4.0.0 now installs on both arches (see "dotenv-linter was
+  missing from arm64 images" above); PHPStan's absence is a known issue in the README.
 - **`GET /scans/:id/attestation` returns the stored predicate** and its `predicateType`.
   It read a column that is always empty and returned `predicate: null` for every
   attestation.
@@ -784,8 +784,9 @@ and lets the operator choose. Guide: `docs/AI-TRANSPORTS.md`.
   newest stable release, bundles React `19.3.0-canary-278794d7-20261002`, built before the
   fix (React 19.3.1, published 2026-11-10). The dashboard uses the App Router. image-risk
   and `npm audit` do not report it, because the vulnerable code is vendored inside `next`.
-  It clears with a stable Next release that bundles the fixed React; 0.2.2 is not tagged
-  before that (operator ruling 2026-11-20). Until then, keep the dashboard on a loopback or
+  It clears with a stable Next release that bundles the fixed React. 0.2.2 ships without
+  that fix and does not publish a dashboard image; compose builds the dashboard locally
+  (owner ruling 2026-11-30). Until then, keep the dashboard on a loopback or
   otherwise trusted network: the default compose file binds it to `${BIND_ADDR:-127.0.0.1}`.
 
 ### Upgrade notes

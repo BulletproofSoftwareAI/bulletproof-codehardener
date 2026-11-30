@@ -58,7 +58,7 @@ Every Mitigation cell and every "Controls Implemented" line below states what th
 | Threat | Likelihood | Impact | Mitigation |
 |--------|------------|--------|------------|
 | Scan result manipulation | Low | Critical | Each attestation records a SHA-256 digest of the scan's findings, score and timestamp as they were when it was signed. Verifying an attestation checks its signature over the stored attestation; it does not compare the digest with the findings as they are now. No audit log, and a scan's results are not written in one transaction. |
-| Attestation forgery | Low | Critical | Attestations are signed with a local Ed25519 key (generated on first use under `SIGNING_KEYS_DIR`, default `/app/keys`). Sigstore (`cosign sign-blob`) is tried first but cannot succeed in the shipped images: the backend image has no `cosign`, and the scanner image's `cosign` (v3.1.3) rejects the arguments it is given (it requires `--bundle`). So every attestation is `ed25519-local`. |
+| Attestation forgery | Low | Critical | Attestations are signed with a local Ed25519 key (generated on first use under `SIGNING_KEYS_DIR`, default `/app/keys`). Sigstore (`cosign sign-blob`) is tried first but cannot succeed in the shipped images: the backend image has no `cosign`, and the scanner image's `cosign` (v3.1.4) rejects the arguments it is given (it requires `--bundle`). So every attestation is `ed25519-local`. |
 | Code modification during scan | Low | High | Not prevented. `/scan-target` is a read-write volume (`scan_targets:/scan-target`, not `:ro`, in both compose files), owned and writable by the scanner user, which clones the target into it. No checksum of the target's files is taken: the attestation digest covers the findings and score, not the target. Recorded: the commit sha that was checked out (`scans.commit_sha`); none for pre-staged contents. |
 | Database tampering | Low | Critical | Not mitigated by the database. Row-level security policies exist (migration `010b_row_level_security.sql`, with `FORCE` on six tables), but the backend connects as `codehardener`, which in `docker-compose.yml` is the PostgreSQL image's superuser and so bypasses every policy, and no request handler sets the `app.user_id` the policies read (`withRLS` has no caller). The `audit_log` table exists; nothing writes to it. |
 
@@ -193,11 +193,12 @@ Every Mitigation cell and every "Controls Implemented" line below states what th
 ```
 
 The scanner containers are on the `codehardener` network, a bridge network that is not
-`internal`: they have outbound network access. Measured: `docker compose config` of the shipped
-files gives the scanner service only the `codehardener` network, with `internal` unset, and
-the scanner image on an ordinary Docker bridge network reached registry.npmjs.org (libyear's
-npm leg, with the opt-in, checked two registry packages); §3.2. No shipped compose file gives
-the scanners `network_mode: none` or an internal network.
+`internal`: they have outbound network access. In `docker-compose.yml` the scanner is also on
+`llm_runner` (shared only with `llm-runner`, not `internal`) and `repo_code` (`internal`, shared
+only with `repo-runner` and `repo-egress`); `docker-compose.prod.yml` gives it `codehardener`
+alone. Measured: the scanner image on an ordinary Docker bridge network reached
+registry.npmjs.org (libyear's npm leg, with the opt-in, checked two registry packages); §3.2.
+No shipped compose file gives the scanner service `network_mode: none` or only internal networks.
 
 ### 3.2 Container Security
 
@@ -243,9 +244,10 @@ scanner image; FU20 evidence `logs/boundary20-*.log`):
 - user `scanner` (uid 1001, gid 65533), image entrypoint `/sbin/tini -s --`, and `init: true`;
 - `deploy.resources.limits`: 2400 processes and threads, 2 CPUs, 4 GiB of memory;
 - network `codehardener`, a bridge network that is not `internal`: the container has
-  outbound network access;
-- `/configs` read-only (the dev compose file also mounts `/host-code` and the bridge token
-  and HMAC key read-only); `/scan-target`, `/scan-results` and `/tmp` writable; `/app` not
+  outbound network access (in `docker-compose.yml` it is also on `llm_runner` and the
+  `internal` `repo_code`);
+- `/configs` read-only (the dev compose file also mounts `/host-code`, the bridge token
+  and HMAC key, and the repo-runner channel key read-only); `/scan-target`, `/scan-results` and `/tmp` writable; `/app` not
   writable by the `scanner` user;
 - no `cap_drop`, no `no-new-privileges`, no read-only root filesystem and no
   `network_mode: none` on the scanner service, and no Docker socket mounted into it.
@@ -408,7 +410,9 @@ Per client address (`backend/src/middleware/rateLimiter.ts`). Only `127.0.0.1`, 
 ### 8.3 LLM Assurance Egress (REQ-SB-073)
 
 The four LLM assurance stages (`llm-threatmodel`, `llm-vuln-scan`, `llm-triage`,
-`llm-patch`) are the only components that send scan-derived data to a third party.
+`llm-patch`) and LLM finding verification (`llm-verifier`) are the only components that
+send scan-derived data to a third party (`GATED_STAGES` in
+`backend/src/services/consent/consent-gate.ts`).
 They run **only** when the project sets `llm_analysis_enabled` (default false) —
 that flag gates every transport, not just one.
 
@@ -485,8 +489,9 @@ account named above, beyond this product's reach. A transcript containing your
 source-derived content **may** persist on the host; what this product controls is
 that it does not put one there.
 
-This section must match the transport implemented at
-`backend/src/services/scanners/llm-agent.ts:1658`; the pairing is pinned by
+This section must match the transport implemented in
+`backend/src/services/scanners/llm-agent.ts` (`runViaBridge` and the transport choice in
+`runBoundedAgent`); the pairing is pinned by
 `llm-disclosure.test.ts`.
 
 ### 8.4 The four consent disclosures (REQ-SB-SEC-035)
@@ -675,9 +680,13 @@ Data minimisation and privacy by design are not claimed: no review of what is co
 **§13.1, §13.3 and §13.4 are recommended hardening, NOT applied by the shipped compose
 files.** None of `docker-compose.yml`, `docker-compose.prod.yml`,
 `docker-compose.extended.yml` and `docker-compose.scanner-extended.yml` sets `cap_drop`,
-`read_only`, `no-new-privileges`, an `internal` network or a tmpfs scan volume on any
-service; the only network any of them defines is `codehardener`, an ordinary bridge that
-is not `internal` (§3.2 lists what the scanner container does have). An operator who wants these controls adds them to an
+`read_only`, `no-new-privileges`, an `internal` network or a tmpfs scan volume on the
+`scanner` service or the application services; the scanner's outbound network is
+`codehardener`, an ordinary bridge that is not `internal` (§3.2 lists what the scanner
+container does have). The exceptions are the opt-in isolation services in
+`docker-compose.yml`: `repo-runner`, `repo-egress` and `llm-runner` drop all capabilities
+(`repo-runner` adds back six), run read-only with `no-new-privileges`, and `repo-runner`
+uses tmpfs for `/scan-target` and `/tmp` on the `internal` network `repo_code`. An operator who wants these controls adds them to an
 override file and checks that the scanners still run.
 
 ### 13.1 Docker Compose Security (recommended hardening, NOT applied by the shipped compose files)
@@ -753,7 +762,10 @@ There is **no length or strength check** on any secret: use 32 or more random ch
 
 ### 13.3 Network Isolation (recommended hardening, NOT applied by the shipped compose files)
 
-The shipped compose files define one network, `codehardener`, which is not `internal`.
+`docker-compose.prod.yml` defines one network, `codehardener`, which is not `internal`.
+`docker-compose.yml` also defines `llm_runner` (scanner and llm-runner), `repo_code`
+(`internal`: scanner, repo-runner, repo-egress) and `repo_egress` (repo-egress alone); the
+application services and the scanner's outbound traffic stay on `codehardener`.
 
 ```yaml
 # recommended hardening -- NOT in the shipped compose files
@@ -770,7 +782,8 @@ networks:
 
 ### 13.4 Volume Security (recommended hardening, NOT applied by the shipped compose files)
 
-The shipped compose files have no `scan_uploads` volume and no tmpfs volume.
+The shipped compose files have no `scan_uploads` volume and no tmpfs volume (only the
+opt-in `repo-runner` mounts tmpfs, at `/scan-target` and `/tmp`).
 
 ```yaml
 # recommended hardening -- NOT in the shipped compose files
@@ -802,10 +815,10 @@ npm audit --production
 docker run --rm -v $(pwd):/src returntocorp/semgrep semgrep scan --config auto /src
 
 # 4. Container scan
-docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy image codehardener-backend:latest
+docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy image ghcr.io/bulletproofsoftwareai/codehardener-backend:0.2.2
 
 # 5. Check for hardcoded secrets in built images
-docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy image --security-checks secret codehardener-backend:latest
+docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy image --security-checks secret ghcr.io/bulletproofsoftwareai/codehardener-backend:0.2.2
 ```
 
 ---

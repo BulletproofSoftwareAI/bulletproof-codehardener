@@ -73,6 +73,21 @@ acceptable answer, silence is not.
 | [`NFR-SB-O001`](./NFR-SB-O001.md) | SEC-028 §4(d.2) model-only transmit exception — the `model` clause | **EXCEPTION GRANTED, RESIDUAL CLOSED — Product Owner, 2026-08-17** |
 | [`C7-inc-l-a-gate`](./C7-inc-l-a-gate.md) | INC-L(a)'s three disclosure artifacts, signed as a set | **GATE PASSED — Product Owner, 2026-08-11** |
 
+**Status at 0.2.2 (2026-11-30).** These records were signed in August 2026 for the host
+bridge: `scripts/claude-bridge.mjs` run by launchd on the operator's machine, bound to
+`127.0.0.1` and reached at `host.docker.internal:7010`, with `ANTHROPIC_API_KEY` pinned to
+`""` in `docker-compose.yml`. 0.2.2 changed that configuration. No AI transport is on by
+default; `LLM_TRANSPORT` chooses `api-key` or `runner`; the runner is the `llm-runner`
+container, where the same bridge binds `0.0.0.0` inside the container on the private
+`llm_runner` network, shared only with `scanner`
+([`docs/AI-TRANSPORTS.md`](../../AI-TRANSPORTS.md)). The host bridge is legacy and
+unsupported (CHANGELOG, 0.2.2, "Deprecated"). Under rule 1, the records whose premise is
+the host bridge (`NFR-SB-S002`, `REQ-SB-SEC-003`, `REQ-SB-SEC-022`, `REQ-SB-SEC-023`,
+`REQ-SB-002`, `REQ-SB-015`) describe that configuration and have not been re-signed for the
+container runner. Under rule 3, their `file:line` citations are as of signing and many
+have moved. Links in the records to `docs/analysis/`, `docs/completion-plan-*` and
+`docs/operator-decisions-*` point at working papers that are not in this repository.
+
 One record here (`NFR-SB-O001`) is a **signed exception to a control**, not an accepted risk: it
 records that the operator deliberately narrowed `REQ-SB-SEC-028` §4(d.2) by exactly one field so
 another requirement could close. It lives here because it needs the same things an acceptance needs —
