@@ -155,7 +155,7 @@ and lets the operator choose. Guide: `docs/AI-TRANSPORTS.md`.
     and GitLab SAST reports have a "Left out by default" section, and the dashboard shows
     the list on the scan page with the reason next to every dismissed finding.
   - The signed attestation carries the list. New attestations use predicate
-    `https://bulletproofsoftware.ai/codehardener/scan/v3`: per scanner or pipeline stage and rule, the count
+    `https://github.com/BulletproofSoftwareAI/bulletproof-codehardener/attestation/scan/v3`: per scanner or pipeline stage and rule, the count
     (or "not counted"), the unit and where the rule lives; the findings dismissed by a
     default rule, per rule; and any malformed entries that were dropped. The explanatory
     texts (`what`, `why`) and examples are not signed; they are on the scan. Attestations

@@ -22,13 +22,15 @@
  *
  * ── Size, measured on that fixture (the test "size" below re-measures it) ───
  * canonicalJson of the whole v3 predicate built from it:
- *   without `what`/`why` (what ships):     32,207 bytes
- *   with `why` added to each entry:        41,002 bytes
- *   with `what` and `why` added:           59,505 bytes
+ *   without `what`/`why` (what ships):     32,241 bytes
+ *   with `why` added to each entry:        41,036 bytes
+ *   with `what` and `why` added:           59,539 bytes
  * of which the `leftOut` section alone is 19,999 / 28,794 / 47,297 bytes, and the
- * v2 part of the predicate (analyzers, coverage, ...) is 12,197 bytes. (Before
+ * v2 part of the predicate (analyzers, coverage, ...) is 12,231 bytes. (Before
  * `countKind` was signed, 2026-11-15, review claim 9: 30,294 / 39,089 / 57,592,
- * section 18,105; the kind adds 1,894 bytes over the 98 entries.) `what` and
+ * section 18,105; the kind adds 1,894 bytes over the 98 entries. The predicate
+ * type moved to its GitHub URI on 2026-11-30, adding 34 bytes to each whole
+ * predicate and to the v2 part; the `leftOut` section is unchanged.) `what` and
  * `why` would more than double the section and `what` carries per-scan text, so
  * they are not carried (attestation.ts, AttestedLeftOutEntry).
  */
@@ -361,7 +363,7 @@ describe('readDefaultExclusionDismissals', () => {
 });
 
 describe('the v3 predicate built from the fixture — size', () => {
-  it('is 32,207 bytes without what/why (measured; see the header for the alternatives)', async () => {
+  it('is 32,241 bytes without what/why (measured; see the header for the alternatives)', async () => {
     const r = rows();
     const predicate = await predicateFrom(r);
     const shown = leftOutRowsOf(r);
@@ -388,13 +390,13 @@ describe('the v3 predicate built from the fixture — size', () => {
       v2Part: bytes(v2Part),
     };
     expect(measured).toEqual({
-      predicate: 32207,
-      predicateWithWhy: 41002,
-      predicateWithWhatAndWhy: 59505,
+      predicate: 32241,
+      predicateWithWhy: 41036,
+      predicateWithWhatAndWhy: 59539,
       leftOut: 19999,
       leftOutWithWhy: 28794,
       leftOutWithWhatAndWhy: 47297,
-      v2Part: 12197,
+      v2Part: 12231,
     });
   });
 });

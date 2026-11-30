@@ -880,7 +880,7 @@ describe('INC-E — the queue stops flattening executed and skipped into the pre
     mockCreateScanAttestation.mockResolvedValue({
       id: 'att-1', scanId: 'scan-1',
       subject: { name: 'n', digest: { sha256: 'd' } },
-      predicate: { type: 'https://bulletproofsoftware.ai/codehardener/scan/v2' },
+      predicate: { type: 'https://github.com/BulletproofSoftwareAI/bulletproof-codehardener/attestation/scan/v2' },
     });
 
     const worker = createScanWorker() as unknown as {
@@ -1103,7 +1103,7 @@ describe('v3 — the queue attests what the scan left out by default, from the r
     mockSignAttestation.mockResolvedValue(null);
     mockCreateScanAttestation.mockResolvedValue({
       id: 'att-1', scanId: 'scan-1', subject: { name: 'n', digest: { sha256: 'd' } },
-      predicate: { type: 'https://bulletproofsoftware.ai/codehardener/scan/v3' },
+      predicate: { type: 'https://github.com/BulletproofSoftwareAI/bulletproof-codehardener/attestation/scan/v3' },
     });
     const worker = createScanWorker() as unknown as { processor: (job: unknown) => Promise<unknown> };
     await worker.processor({ id: 'job-1', data: { scanId: 'scan-1', projectId: 'proj-1', branch: 'main', profile: 'standard' } });
@@ -1169,7 +1169,7 @@ describe('INC-E / REQ-SB-029 — the attestation bonus is not granted without co
     mockCreateScanAttestation.mockResolvedValue({
       id: 'att-1', scanId: 'scan-1',
       subject: { name: 'n', digest: { sha256: 'd' } },
-      predicate: { type: 'https://bulletproofsoftware.ai/codehardener/scan/v2' },
+      predicate: { type: 'https://github.com/BulletproofSoftwareAI/bulletproof-codehardener/attestation/scan/v2' },
     });
 
     const worker = createScanWorker() as unknown as {

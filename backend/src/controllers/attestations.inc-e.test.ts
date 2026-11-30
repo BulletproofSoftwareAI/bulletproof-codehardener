@@ -107,7 +107,7 @@ beforeEach(() => {
   mockCreateScanAttestation.mockResolvedValue({
     id: 'att-1', scanId: SCAN, projectId: PROJECT, timestamp: 'now',
     subject: { name: 'demo', digest: { sha256: 'd' } },
-    predicate: { type: 'https://bulletproofsoftware.ai/codehardener/scan/v2' },
+    predicate: { type: 'https://github.com/BulletproofSoftwareAI/bulletproof-codehardener/attestation/scan/v2' },
   });
 });
 

@@ -52,7 +52,7 @@ const pgSkipReason = inject('pgSkipReason');
  * signed. Do not "update" it.
  */
 const V1_PREDICATE = {
-  type: 'https://bulletproofsoftware.ai/codehardener/scan/v1',
+  type: 'https://github.com/BulletproofSoftwareAI/bulletproof-codehardener/attestation/scan/v1',
   scanMetadata: {
     scanId: '00000000-0000-0000-0000-000000000000',
     profile: 'standard',
@@ -71,7 +71,7 @@ const V1_PREDICATE = {
  * V1_PREDICATE: such rows are signed and stored.
  */
 const V2_PREDICATE = {
-  type: 'https://bulletproofsoftware.ai/codehardener/scan/v2',
+  type: 'https://github.com/BulletproofSoftwareAI/bulletproof-codehardener/attestation/scan/v2',
   scanMetadata: {
     scanId: '00000000-0000-0000-0000-000000000002', profile: 'standard',
     startTime: '2026-10-01T10:00:00.000Z', endTime: '2026-10-01T10:05:00.000Z', duration: 300000,

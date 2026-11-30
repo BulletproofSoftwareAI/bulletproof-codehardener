@@ -41,9 +41,9 @@ interface AttestationSubject {
   digest: { sha256: string };
 }
 
-export const PREDICATE_TYPE_V1 = 'https://bulletproofsoftware.ai/codehardener/scan/v1' as const;
-export const PREDICATE_TYPE_V2 = 'https://bulletproofsoftware.ai/codehardener/scan/v2' as const;
-export const PREDICATE_TYPE_V3 = 'https://bulletproofsoftware.ai/codehardener/scan/v3' as const;
+export const PREDICATE_TYPE_V1 = 'https://github.com/BulletproofSoftwareAI/bulletproof-codehardener/attestation/scan/v1' as const;
+export const PREDICATE_TYPE_V2 = 'https://github.com/BulletproofSoftwareAI/bulletproof-codehardener/attestation/scan/v2' as const;
+export const PREDICATE_TYPE_V3 = 'https://github.com/BulletproofSoftwareAI/bulletproof-codehardener/attestation/scan/v3' as const;
 
 /** Findings summary. Identical in v1 and v2 — carried over untouched. */
 interface AttestedFindings {
@@ -216,7 +216,7 @@ export interface AttestedConsent {
    * (`REQ-SB-SEC-036`) and the corrected disclosure text (`REQ-SB-073`) land,
    * the honest field becomes a consent-event id plus a disclosure version. By
    * the SAME gate that governs INC-E — versioned, not mutated in place — that is
-   * `https://bulletproofsoftware.ai/codehardener/scan/v3`, NOT an edit to v2. This increment
+   * `https://github.com/BulletproofSoftwareAI/bulletproof-codehardener/attestation/scan/v3`, NOT an edit to v2. This increment
    * deliberately pre-commits you to that bump; do not widen this union.
    *
    * ── STATUS AS OF MIGRATION 027 ─────────────────────────────────────────────
@@ -240,7 +240,7 @@ export interface AttestedConsent {
    * version closes (see 0.2.2 below).
    *
    * ── STATUS AS OF 0.2.2 ──────────────────────────────────────────────────────
-   * `https://bulletproofsoftware.ai/codehardener/scan/v3` was taken by the "left out by default"
+   * `https://github.com/BulletproofSoftwareAI/bulletproof-codehardener/attestation/scan/v3` was taken by the "left out by default"
    * section (owner's ruling 2026-11-15) and carries THIS block unchanged, with
    * the same meaning as in v2. The consent change described above is still not
    * made; it is now the next version after v3, not v3.
@@ -319,7 +319,7 @@ export interface ScanPredicateV2 {
  *  - `what` and `why`: measured on a realistic stored `scanners_executed` (a
  *    `full` scan, 69 analyzers, 98 entries; attested-left-out.test.ts), they
  *    raise the canonical size of the left-out section from 19,999 to 47,297
- *    bytes (the whole predicate from 32,207 to 59,505), and `what` interpolates
+ *    bytes (the whole predicate from 32,241 to 59,539), and `what` interpolates
  *    per-scan text (a tool's error message, a config value, a count). Both are served beside the same `scanner` and
  *    `rule`, for the same scan, by the scan API (`scannerResults[].evidence.leftOut`
  *    and `pipelineLeftOut` on `GET /scans/:id`) and by the reports' "Left out by

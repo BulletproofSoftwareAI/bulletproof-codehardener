@@ -28,7 +28,7 @@ const SCAN = '33333333-3333-3333-3333-333333333333';
 const OWNER = '11111111-1111-1111-1111-111111111111';
 
 const V3_PREDICATE = {
-  type: 'https://bulletproofsoftware.ai/codehardener/scan/v3',
+  type: 'https://github.com/BulletproofSoftwareAI/bulletproof-codehardener/attestation/scan/v3',
   score: 749,
   leftOut: {
     recorded: true,
@@ -63,11 +63,11 @@ describe('GET /scans/:id/attestation — the predicate', () => {
     const data = await call();
     expect(data.predicate).toEqual(V3_PREDICATE);
     expect(data.predicate.leftOut.entries[0].rule).toBe('trivy.secret-skip-node-modules');
-    expect(data.predicateType).toBe('https://bulletproofsoftware.ai/codehardener/scan/v3');
+    expect(data.predicateType).toBe('https://github.com/BulletproofSoftwareAI/bulletproof-codehardener/attestation/scan/v3');
   });
 
   it('falls back to the legacy predicate column for a row that has only that', async () => {
-    const legacy = { type: 'https://bulletproofsoftware.ai/codehardener/scan/v1', score: 800 };
+    const legacy = { type: 'https://github.com/BulletproofSoftwareAI/bulletproof-codehardener/attestation/scan/v1', score: 800 };
     mockRows({ id: 'att-2', scan_id: SCAN, attestation_json: null, predicate: legacy, predicate_type: null });
     const data = await call();
     expect(data.predicate).toEqual(legacy);

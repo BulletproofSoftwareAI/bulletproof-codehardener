@@ -287,7 +287,7 @@ export interface Attestation {
 
 /**
  * One rule that left something out of the scan, as SIGNED in a v3 attestation
- * predicate (`https://bulletproofsoftware.ai/codehardener/scan/v3`). Mirror of
+ * predicate (`https://github.com/BulletproofSoftwareAI/bulletproof-codehardener/attestation/scan/v3`). Mirror of
  * `AttestedLeftOutEntry` in backend/src/services/assurance/attestation.ts. The
  * signed entry has no `what`, `why` or `examples`: the scan page serves those.
  */

@@ -283,7 +283,7 @@ describe('attestation - createScanAttestation', () => {
     expect(attestation.subject.name).toBe('My Project');
     expect(attestation.subject.digest.sha256).toMatch(/^[0-9a-f]{64}$/);
     // Newly-minted attestations are v3 (0.2.2). v1 and v2 are read-only history.
-    expect(attestation.predicate.type).toBe('https://bulletproofsoftware.ai/codehardener/scan/v3');
+    expect(attestation.predicate.type).toBe('https://github.com/BulletproofSoftwareAI/bulletproof-codehardener/attestation/scan/v3');
   });
 
   it('includes scan metadata in predicate', async () => {
@@ -343,7 +343,7 @@ describe('attestation - verifyAttestation', () => {
         digest: { sha256: 'abc123' },
       },
       predicate: {
-        type: 'https://bulletproofsoftware.ai/codehardener/scan/v1',
+        type: 'https://github.com/BulletproofSoftwareAI/bulletproof-codehardener/attestation/scan/v1',
         scanMetadata: {
           scanId: 'scan-1',
           profile: 'standard',
@@ -374,7 +374,7 @@ describe('attestation - verifyAttestation', () => {
         digest: { sha256: 'abc123' },
       },
       predicate: {
-        type: 'https://bulletproofsoftware.ai/codehardener/scan/v1',
+        type: 'https://github.com/BulletproofSoftwareAI/bulletproof-codehardener/attestation/scan/v1',
         scanMetadata: {
           scanId: 'scan-1',
           profile: 'standard',
@@ -415,7 +415,7 @@ describe('attestation - storeAttestation', () => {
         digest: { sha256: 'deadbeef'.repeat(8) },
       },
       predicate: {
-        type: 'https://bulletproofsoftware.ai/codehardener/scan/v1',
+        type: 'https://github.com/BulletproofSoftwareAI/bulletproof-codehardener/attestation/scan/v1',
         scanMetadata: {
           scanId: 'scan-1',
           profile: 'standard',
@@ -450,7 +450,7 @@ describe('attestation - storeAttestation', () => {
         digest: { sha256: 'abc'.repeat(21) + 'a' },
       },
       predicate: {
-        type: 'https://bulletproofsoftware.ai/codehardener/scan/v1',
+        type: 'https://github.com/BulletproofSoftwareAI/bulletproof-codehardener/attestation/scan/v1',
         scanMetadata: {
           scanId: 'scan-2',
           profile: 'quick',
@@ -490,7 +490,7 @@ describe('attestation - getAttestationByScanId', () => {
         subject_name: 'My Project',
         subject_digest: 'deadbeef'.repeat(8),
         predicate: {
-          type: 'https://bulletproofsoftware.ai/codehardener/scan/v1',
+          type: 'https://github.com/BulletproofSoftwareAI/bulletproof-codehardener/attestation/scan/v1',
           scanMetadata: { scanId: 'scan-1', profile: 'standard', scannersUsed: [], startTime: '', endTime: '', duration: 0 },
           findings: { total: 0, bySeverity: { critical: 0, high: 0, medium: 0, low: 0, info: 0 } },
           score: 1000,
@@ -526,7 +526,7 @@ describe('attestation - generateAttestationBundle', () => {
         digest: { sha256: 'deadbeef'.repeat(8) },
       },
       predicate: {
-        type: 'https://bulletproofsoftware.ai/codehardener/scan/v1',
+        type: 'https://github.com/BulletproofSoftwareAI/bulletproof-codehardener/attestation/scan/v1',
         scanMetadata: {
           scanId: 'scan-1',
           profile: 'standard',
@@ -550,7 +550,7 @@ describe('attestation - generateAttestationBundle', () => {
     expect(bundle.mediaType).toBe('application/vnd.codehardener.attestation+json');
     expect(bundle.attestation._type).toBe('https://in-toto.io/Statement/v0.1');
     expect(bundle.attestation.subject).toEqual([attestation.subject]);
-    expect(bundle.attestation.predicateType).toBe('https://bulletproofsoftware.ai/codehardener/scan/v1');
+    expect(bundle.attestation.predicateType).toBe('https://github.com/BulletproofSoftwareAI/bulletproof-codehardener/attestation/scan/v1');
     expect(bundle.signatureAlgorithm).toBe('ed25519-local');
     expect(bundle.signatures).toHaveLength(1);
     expect(bundle.signatures[0].keyid).toBe('local-ed25519');
@@ -568,7 +568,7 @@ describe('attestation - generateAttestationBundle', () => {
         digest: { sha256: 'abc'.repeat(21) + 'a' },
       },
       predicate: {
-        type: 'https://bulletproofsoftware.ai/codehardener/scan/v1',
+        type: 'https://github.com/BulletproofSoftwareAI/bulletproof-codehardener/attestation/scan/v1',
         scanMetadata: {
           scanId: 'scan-1',
           profile: 'quick',
@@ -602,7 +602,7 @@ describe('attestation - generateAttestationBundle', () => {
         digest: { sha256: '1234'.repeat(16) },
       },
       predicate: {
-        type: 'https://bulletproofsoftware.ai/codehardener/scan/v1',
+        type: 'https://github.com/BulletproofSoftwareAI/bulletproof-codehardener/attestation/scan/v1',
         scanMetadata: {
           scanId: 'scan-1',
           profile: 'standard',
@@ -676,7 +676,7 @@ describe('INC-E predicate versioning — v1 stays parseable and stays verifiable
 
     const v3 = await createScanAttestation('scan-v3', 'proj-1', 'Test', makeScanResult());
     expect(predicateVersion(v3.predicate)).toBe('v3');
-    expect(PREDICATE_TYPE_V3).toBe('https://bulletproofsoftware.ai/codehardener/scan/v3');
+    expect(PREDICATE_TYPE_V3).toBe('https://github.com/BulletproofSoftwareAI/bulletproof-codehardener/attestation/scan/v3');
   });
 
   it('verifies a v2 attestation signed the 0.2.1 way (payload spelled out, not taken from the module)', async () => {
@@ -956,7 +956,7 @@ describe('INC-E — the v1 signing payload is a frozen carve-out', () => {
         projectId: 'p',
         timestamp: 't',
         subject: { name: 'n', digest: { sha256: 'z' } },
-        predicate: { type: 'https://bulletproofsoftware.ai/codehardener/scan/v99' },
+        predicate: { type: 'https://github.com/BulletproofSoftwareAI/bulletproof-codehardener/attestation/scan/v99' },
       } as unknown as ScanAttestation)
     ).toBeNull();
   });

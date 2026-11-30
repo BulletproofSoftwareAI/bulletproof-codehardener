@@ -184,7 +184,7 @@ CREATE TABLE finding_suppressions (
 CREATE TABLE attestations (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     scan_id UUID REFERENCES scans(id) ON DELETE CASCADE,
-    attestation_type VARCHAR(255) DEFAULT 'https://bulletproofsoftware.ai/codehardener/scan/v1',
+    attestation_type VARCHAR(255) DEFAULT 'https://github.com/BulletproofSoftwareAI/bulletproof-codehardener/attestation/scan/v1',
     subject_name VARCHAR(255),
     subject_digest VARCHAR(100),
     predicate JSONB,
