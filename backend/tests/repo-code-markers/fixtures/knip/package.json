@@ -1,0 +1,8 @@
+{
+ "name": "rcm",
+ "version": "1.0.0",
+ "private": true,
+ "devDependencies": {
+  "knip": "5.0.0"
+ }
+}

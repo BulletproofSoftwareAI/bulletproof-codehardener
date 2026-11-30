@@ -1,0 +1,12 @@
+    done in 65ms (2 files mutated, 0 ignored, 0 unmodified)
+.                                                                        [100%]
+=============================== warnings summary ===============================
+../../pyenv/lib/python3.12/site-packages/starlette/testclient.py:40
+  /tmp/tmp.PDAhOP/pyenv/lib/python3.12/site-packages/starlette/testclient.py:40: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.
+    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+1 passed, 1 warning in 0.02s
+Stopping early, because we could not find any test case for any mutant. It seems that the selected tests do not cover any code that we mutated.
+You can set debug=true to see the executed test names in the output above.
+You can use mutmut browse to check which parts of the source code we mutated.
+If some of the mutated code should be covered by the executed tests, consider opening an issue (with a MRE if possible).

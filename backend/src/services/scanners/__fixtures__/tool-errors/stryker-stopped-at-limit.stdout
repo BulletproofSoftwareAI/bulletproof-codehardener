@@ -1,0 +1,7 @@
+[32m14:10:03 (204) INFO ConfigReader[39m No config file specified. Running with command line arguments.
+[32m14:10:03 (204) INFO ConfigReader[39m Use `stryker init` command to generate your config file.
+[32m14:10:03 (204) INFO ProjectReader[39m Found 59 of 108 file(s) to be mutated.
+[32m14:10:04 (204) INFO Instrumenter[39m Instrumented 59 source file(s) with 3869 mutant(s)
+[32m14:10:04 (204) INFO ConcurrencyTokenProvider[39m Creating 2 test runner process(es).
+[32m14:10:04 (204) INFO DryRunExecutor[39m Starting initial test run (command test runner with "perTest" coverage analysis). This may take a while.
+[32m14:10:08 (204) INFO DryRunExecutor[39m Initial test run succeeded. Ran 1 tests in 3 seconds (net 3156 ms, overhead 0 ms).

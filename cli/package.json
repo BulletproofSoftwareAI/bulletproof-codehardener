@@ -1,0 +1,26 @@
+{
+  "name": "@codehardener/cli",
+  "version": "0.2.2",
+  "description": "Code Hardener CLI — security scanning from your terminal",
+  "type": "module",
+  "bin": {
+    "codehardener": "./dist/index.js",
+    "ch": "./dist/index.js"
+  },
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsx src/index.ts",
+    "test": "vitest run"
+  },
+  "keywords": ["security", "scanning", "cli", "vulnerability", "sast", "sca"],
+  "license": "Apache-2.0",
+  "dependencies": {
+    "commander": "^12.0.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.4.0",
+    "tsx": "^4.7.0",
+    "vitest": "^3.2.6",
+    "@types/node": "^20.0.0"
+  }
+}

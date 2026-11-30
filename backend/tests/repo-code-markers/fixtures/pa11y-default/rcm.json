@@ -1,0 +1,8 @@
+{
+ "module": "pa11y",
+ "fn": "runPa11y",
+ "kind": "neutralised",
+ "job": {
+  "targetUrl": "http://127.0.0.1:18111/"
+ }
+}

@@ -1,0 +1,121 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "codehardener.scanner.fullname" . }}
+  labels:
+    {{- include "codehardener.labels" . | nindent 4 }}
+    app.kubernetes.io/component: scanner
+spec:
+  {{- if not .Values.scanner.keda.enabled }}
+  replicas: {{ .Values.scanner.replicaCount }}
+  {{- end }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: scanner
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: scanner
+        app.kubernetes.io/instance: {{ .Release.Name }}
+        app.kubernetes.io/component: scanner
+    spec:
+      {{- with .Values.global.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      serviceAccountName: {{ .Values.serviceAccount.name }}
+      {{- if .Values.scanner.runtimeClassName }}
+      runtimeClassName: {{ .Values.scanner.runtimeClassName }}
+      {{- end }}
+      securityContext:
+        {{- toYaml .Values.scanner.podSecurityContext | nindent 8 }}
+      initContainers:
+        # An emptyDir is created owned by root. git refuses a work tree its user
+        # does not own ("detected dubious ownership"), and the worker never sets
+        # safe.directory (the spawn chokepoint refuses it), so /scan-target has
+        # to belong to the scanner user, as it does in the image and in the
+        # compose volume. This container does that one chown and nothing else:
+        # root with CAP_CHOWN only, on a read-only root filesystem.
+        - name: own-scan-volumes
+          image: "{{ .Values.global.imageRegistry }}{{ .Values.scanner.image.repository }}:{{ .Values.scanner.image.tag }}"
+          imagePullPolicy: {{ .Values.scanner.image.pullPolicy }}
+          # `args`, so the image ENTRYPOINT (tini) stays, as for the scanner itself.
+          args:
+            - chown
+            - "{{ .Values.scanner.podSecurityContext.runAsUser }}:{{ .Values.scanner.podSecurityContext.runAsGroup }}"
+            - /scan-target
+            - /scan-results
+          securityContext:
+            runAsUser: 0
+            runAsNonRoot: false
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+              add:
+                - CHOWN
+          volumeMounts:
+            - name: scan-workspace
+              mountPath: /scan-target
+            - name: scan-results
+              mountPath: /scan-results
+      containers:
+        - name: scanner
+          image: "{{ .Values.global.imageRegistry }}{{ .Values.scanner.image.repository }}:{{ .Values.scanner.image.tag }}"
+          imagePullPolicy: {{ .Values.scanner.image.pullPolicy }}
+          securityContext:
+            {{- toYaml .Values.scanner.securityContext | nindent 12 }}
+          env:
+            {{- range $key, $value := .Values.scanner.env }}
+            - name: {{ $key }}
+              value: {{ $value | quote }}
+            {{- end }}
+            # Off unless scanner.runRepoCode is true: steps that run the scanned
+            # repository's own code. This chart deploys no repo-runner, so with "1"
+            # those steps skip (repo_code_isolation_unavailable); see values.yaml.
+            - name: CODEHARDENER_RUN_REPO_CODE
+              value: {{ ternary "1" "0" (eq (toString .Values.scanner.runRepoCode) "true") | quote }}
+            {{- include "codehardener.datastoreEnv" . | nindent 12 }}
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: codehardener-secrets
+                  key: jwt-secret
+            - name: INTERNAL_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: codehardener-secrets
+                  key: internal-api-key
+          resources:
+            {{- toYaml .Values.scanner.resources | nindent 12 }}
+          # The root filesystem is read-only (values: scanner.securityContext), so
+          # each path the worker writes is mounted here.
+          volumeMounts:
+            - name: scan-workspace
+              mountPath: /scan-target
+            - name: scan-results
+              mountPath: /scan-results
+            - name: tmp
+              mountPath: /tmp
+            - name: var-tmp
+              mountPath: /var/tmp
+            - name: scanner-tools
+              mountPath: /opt/scanners
+              readOnly: true
+      volumes:
+        - name: scan-workspace
+          emptyDir:
+            sizeLimit: {{ .Values.scanner.volumes.scanTargetSizeLimit }}
+        - name: scan-results
+          emptyDir:
+            sizeLimit: {{ .Values.scanner.volumes.scanResultsSizeLimit }}
+        - name: tmp
+          emptyDir:
+            sizeLimit: {{ .Values.scanner.volumes.tmpSizeLimit }}
+        - name: var-tmp
+          emptyDir:
+            sizeLimit: {{ .Values.scanner.volumes.tmpSizeLimit }}
+        - name: scanner-tools
+          emptyDir: {}

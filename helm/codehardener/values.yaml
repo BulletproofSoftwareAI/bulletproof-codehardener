@@ -1,0 +1,336 @@
+# Code Hardener Helm Chart Values
+# Override these values in your environment-specific values file.
+
+global:
+  imageRegistry: ""
+  imagePullSecrets: []
+
+# ============================================================================
+# Backend API
+# ============================================================================
+backend:
+  replicaCount: 2
+  image:
+    repository: codehardener/backend
+    tag: latest
+    pullPolicy: IfNotPresent
+  service:
+    type: ClusterIP
+    port: 4000
+  resources:
+    requests:
+      cpu: 250m
+      memory: 256Mi
+    limits:
+      cpu: "1"
+      memory: 512Mi
+  env:
+    NODE_ENV: production
+    LOG_LEVEL: info
+    RATE_LIMIT_MAX_REQUESTS: "100"
+  envFrom:
+    - secretRef:
+        name: codehardener-secrets
+  autoscaling:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 10
+    targetCPUUtilizationPercentage: 70
+    targetMemoryUtilizationPercentage: 80
+  podDisruptionBudget:
+    enabled: true
+    minAvailable: 1
+
+# ============================================================================
+# Scanner Workers
+# ============================================================================
+scanner:
+  replicaCount: 1
+  image:
+    repository: codehardener/scanner
+    tag: latest
+    pullPolicy: IfNotPresent
+  resources:
+    requests:
+      cpu: 500m
+      memory: 1Gi
+    limits:
+      cpu: "2"
+      memory: 4Gi
+  env:
+    SCANNER_TIMEOUT_MS: "300000"
+    SCANNER_MAX_CONCURRENT: "3"
+    # Comma-separated hostnames (each also covers its subdomains) whose links the
+    # link check (lychee) must not request. Hostnames only. Empty = none.
+    LYCHEE_EXCLUDE_HOSTS: ""
+  # Scanners that run the scanned repository's own code (npm install and its
+  # lifecycle scripts, jest, pytest, stryker, mutmut, ...): rendered as
+  # CODEHARDENER_RUN_REPO_CODE ("1" when true, else "0"). Off, they report
+  # "skipped: runs repository code".
+  # NOT AVAILABLE IN THIS CHART IN 0.2.2: repository code runs only in the
+  # repo-runner container (docs/security/repo-code-isolation.md), which this chart
+  # does not deploy. true runs nothing: those scanners report "skipped: repository
+  # code runs only in the repo-runner, which is not available"
+  # (repo_code_isolation_unavailable). It is never run in the scanner pod instead.
+  runRepoCode: false
+  # Process cap: Kubernetes has no pod-level pid limit field. The cap is the kubelet's
+  # `podPidsLimit` (KubeletConfiguration, or the kubelet flag --pod-max-pids), set per
+  # node by the cluster operator. The compose files cap the scanner at 2400 by default
+  # (3.4x the largest measured peak of 5 full-profile scans at once, 705, README, measured when the
+  # scan worker ran 5 jobs; it now runs one scan at a time); give the nodes that run
+  # the scanner a podPidsLimit of at least that.
+  # KEDA autoscaling based on BullMQ queue depth.
+  #
+  # OFF by default, because as shipped it cannot see scan jobs. Every scan is
+  # enqueued with a BullMQ priority (addScanJob in
+  # backend/src/services/queue/scan.queue.ts: quick 1, standard 2, others 3), and
+  # BullMQ keeps prioritized jobs in the sorted set `bull:scans:prioritized`, not
+  # in the list `bull:scans:wait` (measured 2026-11-13, bullmq 5.81.2). KEDA's
+  # `redis` trigger reads a list length only, so the trigger below reads 0 while
+  # scans wait, and with minReplicaCount 0 the scanner would never start.
+  # With keda.enabled false the Deployment runs scanner.replicaCount pods.
+  # Enable it only together with a trigger that counts the prioritized set, or
+  # after removing the priority from addScanJob.
+  keda:
+    enabled: false
+    minReplicaCount: 0
+    maxReplicaCount: 20
+    pollingInterval: 15
+    cooldownPeriod: 300
+    triggers:
+      - type: redis
+        metadata:
+          # BullMQ's waiting list for the scan queue: `bull` is BullMQ's default key
+          # prefix and `scans` is the queue name (`new Queue('scans', ...)` in
+          # backend/src/services/queue/scan.queue.ts). Keep the two in step. It
+          # holds only jobs added WITHOUT a priority (see above).
+          listName: "bull:scans:wait"
+          listLength: "5"
+  # gVisor runtime class for sandbox isolation
+  runtimeClassName: gvisor
+  # Pod-level security context. 1001 is the image's `scanner` user and group
+  # (backend/Dockerfile.scanner: `adduser -S scanner -u 1001`); the image's
+  # /scan-target and /scan-results belong to it. fsGroup makes the writable
+  # volumes below group-writable for that user; the init container in
+  # templates/scanner-deployment.yaml makes /scan-target and /scan-results
+  # belong to it (git refuses a work tree owned by another user).
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 1001
+    runAsGroup: 1001
+    fsGroup: 1001
+  # Container-level security context. With a read-only root filesystem, every
+  # path the worker writes is a volume in templates/scanner-deployment.yaml:
+  # /scan-target (the checkout), /scan-results, /tmp (each tool's per-run home
+  # and TMPDIR) and /var/tmp.
+  securityContext:
+    readOnlyRootFilesystem: true
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop:
+        - ALL
+  # Size limits of the writable volumes (emptyDir).
+  volumes:
+    scanTargetSizeLimit: 2Gi
+    scanResultsSizeLimit: 1Gi
+    tmpSizeLimit: 2Gi
+
+# ============================================================================
+# Dashboard (Next.js)
+# ============================================================================
+dashboard:
+  replicaCount: 2
+  image:
+    repository: codehardener/dashboard
+    tag: latest
+    pullPolicy: IfNotPresent
+  # The dashboard image proxies /api/* to the host its build arg API_URL named
+  # (default http://backend:4000). This adds a Service with that name in the release
+  # namespace, pointing at the backend. One release per namespace can own the name.
+  backendAlias:
+    enabled: true
+    name: backend
+  service:
+    type: ClusterIP
+    port: 3000
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 256Mi
+  autoscaling:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 5
+    targetCPUUtilizationPercentage: 70
+
+# ============================================================================
+# n8n Workflow Engine
+# ============================================================================
+n8n:
+  enabled: true
+  replicaCount: 1
+  image:
+    repository: n8nio/n8n
+    tag: latest
+    pullPolicy: IfNotPresent
+  service:
+    type: ClusterIP
+    port: 5678
+  resources:
+    requests:
+      cpu: 250m
+      memory: 256Mi
+    limits:
+      cpu: "1"
+      memory: 1Gi
+  persistence:
+    enabled: true
+    size: 10Gi
+    storageClass: ""
+
+# ============================================================================
+# PostgreSQL (bundled, official image)
+# ============================================================================
+# One PostgreSQL instance for small installations, on the official image. (Until
+# 0.2.1 this was the Bitnami subchart; the images it pinned are no longer on
+# Docker Hub.) For a managed or replicated database set postgresql.enabled=false
+# and fill in externalDatabase below.
+postgresql:
+  enabled: true
+  image:
+    repository: postgres
+    tag: 16-alpine
+    pullPolicy: IfNotPresent
+  auth:
+    username: codehardener
+    database: codehardener
+    # Leave empty and the chart generates a password once and keeps it across
+    # upgrades (Secret <release>-codehardener-postgresql, key `password`).
+    # To supply your own:
+    #   kubectl create secret generic my-pg-secret --from-literal=password=...
+    #   --set postgresql.auth.existingSecret=my-pg-secret
+    # Use an alphanumeric password: it is placed in a connection URL as is.
+    existingSecret: ""
+    existingSecretPasswordKey: password
+  resources:
+    requests:
+      cpu: 250m
+      memory: 256Mi
+    limits:
+      cpu: "1"
+      memory: 1Gi
+  persistence:
+    enabled: true
+    size: 20Gi
+    storageClass: ""
+
+# ============================================================================
+# Redis (bundled, official image)
+# ============================================================================
+# One Redis instance with an append-only file. For a managed Redis set
+# redis.enabled=false and fill in externalRedis below.
+redis:
+  enabled: true
+  image:
+    repository: redis
+    tag: 7-alpine
+    pullPolicy: IfNotPresent
+  auth:
+    enabled: true
+    # Leave empty and the chart generates a password once and keeps it across
+    # upgrades (Secret <release>-codehardener-redis, key `redis-password`).
+    existingSecret: ""
+    existingSecretPasswordKey: redis-password
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 256Mi
+  persistence:
+    enabled: true
+    size: 5Gi
+    storageClass: ""
+
+# ============================================================================
+# Database schema
+# ============================================================================
+# A Job that runs after every install and upgrade and applies the schema
+# (files/init.sql, a copy of postgres/init.sql) when, and only when, the database
+# has no tables. It works against the bundled database and an external one. It
+# never changes an existing schema. Set enabled=false to manage the schema yourself.
+schema:
+  enabled: true
+  image:
+    repository: postgres
+    tag: 16-alpine
+    pullPolicy: IfNotPresent
+
+# ============================================================================
+# External datastores (used only when the bundled one is disabled)
+# ============================================================================
+# With postgresql.enabled=false / redis.enabled=false there is no bundled
+# Secret to read, so the host and a pre-existing Secret must be supplied here.
+# Rendering fails with an explicit message if they are missing, rather than
+# emitting a connection URL with no credential in it.
+externalDatabase:
+  host: ""
+  port: 5432
+  username: codehardener
+  database: codehardener
+  # Name of an existing Secret in the release namespace holding the password.
+  existingSecret: ""
+  existingSecretPasswordKey: password
+
+externalRedis:
+  host: ""
+  port: 6379
+  # Leave existingSecret empty only if the external Redis has no password;
+  # REDIS_URL is then rendered without credentials.
+  existingSecret: ""
+  existingSecretPasswordKey: redis-password
+
+# ============================================================================
+# Ingress
+# ============================================================================
+ingress:
+  enabled: true
+  className: nginx
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+    nginx.ingress.kubernetes.io/rate-limit: "100"
+    nginx.ingress.kubernetes.io/rate-limit-window: "1m"
+  hosts:
+    - host: api.example.com
+      paths:
+        - path: /
+          pathType: Prefix
+          service: backend
+    - host: app.example.com
+      paths:
+        - path: /
+          pathType: Prefix
+          service: dashboard
+  tls:
+    - secretName: codehardener-tls
+      hosts:
+        - api.example.com
+        - app.example.com
+
+# ============================================================================
+# Network Policies
+# ============================================================================
+networkPolicy:
+  enabled: true
+
+# ============================================================================
+# Service Account
+# ============================================================================
+serviceAccount:
+  create: true
+  name: codehardener
+  annotations: {}

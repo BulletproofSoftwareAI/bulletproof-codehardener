@@ -1,0 +1,18 @@
+{
+ "openapi": "3.0.0",
+ "info": {
+  "title": "r",
+  "version": "1"
+ },
+ "paths": {
+  "/a": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "ok"
+     }
+    }
+   }
+  }
+ }
+}

@@ -1,0 +1,9 @@
+{
+ "module": "libyear",
+ "fn": "runLibyear",
+ "kind": "neutralised",
+ "job": {},
+ "executable": [
+  "g.sh"
+ ]
+}

@@ -1,0 +1,147 @@
+{
+  "duplicates": [
+    {
+      "firstFile": {
+        "end": 27,
+        "endLoc": {
+          "column": 130,
+          "line": 27,
+          "position": 3518
+        },
+        "name": "/scan-target/a/dup.js",
+        "start": 1,
+        "startLoc": {
+          "column": 0,
+          "line": 1,
+          "position": 0
+        }
+      },
+      "format": "javascript",
+      "fragment": "function f1(alpha, beta) { const gamma = alpha * 1 + beta; if (gamma > 100) { return gamma - alpha; } return beta + gamma * 2; }\nfunction f2(alpha, beta) { const gamma = alpha * 2 + beta; if (gamma > 100) { return gamma - alpha; } return beta + gamma * 2; }\nfunction f3(alpha, beta) { const gamma = alpha * 3 + beta; if (gamma > 100) { return gamma - alpha; } return beta + gamma * 2; }\nfunction f4(alpha, beta) { const gamma = alpha * 4 + beta; if (gamma > 100) { return gamma - alpha; } return beta + gamma * 2; }\nfunction f5(alpha, beta) { const gamma = alpha * 5 + beta; if (gamma > 100) { return gamma - alpha; } return beta + gamma * 2; }\nfunction f6(alpha, beta) { const gamma = alpha * 6 + beta; if (gamma > 100) { return gamma - alpha; } return beta + gamma * 2; }\nfunction f7(alpha, beta) { const gamma = alpha * 7 + beta; if (gamma > 100) { return gamma - alpha; } return beta + gamma * 2; }\nfunction f8(alpha, beta) { const gamma = alpha * 8 + beta; if (gamma > 100) { return gamma - alpha; } return beta + gamma * 2; }\nfunction f9(alpha, beta) { const gamma = alpha * 9 + beta; if (gamma > 100) { return gamma - alpha; } return beta + gamma * 2; }\nfunction f10(alpha, beta) { const gamma = alpha * 10 + beta; if (gamma > 100) { return gamma - alpha; } return beta + gamma * 2; }\nfunction f11(alpha, beta) { const gamma = alpha * 11 + beta; if (gamma > 100) { return gamma - alpha; } return beta + gamma * 2; }\nfunction f12(alpha, beta) { const gamma = alpha * 12 + beta; if (gamma > 100) { return gamma - alpha; } return beta + gamma * 2; }\nfunction f13(alpha, beta) { const gamma = alpha * 13 + beta; if (gamma > 100) { return gamma - alpha; } return beta + gamma * 2; }\nfunction f14(alpha, beta) { const gamma = alpha * 14 + beta; if (gamma > 100) { return gamma - alpha; } return beta + gamma * 2; }\nfunction f15(alpha, beta) { const gamma = alpha * 15 + beta; if (gamma > 100) { return gamma - alpha; } return beta + gamma * 2; }\nfunction f16(alpha, beta) { const gamma = alpha * 16 + beta; if (gamma > 100) { return gamma - alpha; } return beta + gamma * 2; }\nfunction f17(alpha, beta) { const gamma = alpha * 17 + beta; if (gamma > 100) { return gamma - alpha; } return beta + gamma * 2; }\nfunction f18(alpha, beta) { const gamma = alpha * 18 + beta; if (gamma > 100) { return gamma - alpha; } return beta + gamma * 2; }\nfunction f19(alpha, beta) { const gamma = alpha * 19 + beta; if (gamma > 100) { return gamma - alpha; } return beta + gamma * 2; }\nfunction f20(alpha, beta) { const gamma = alpha * 20 + beta; if (gamma > 100) { return gamma - alpha; } return beta + gamma * 2; }\nfunction f21(alpha, beta) { const gamma = alpha * 21 + beta; if (gamma > 100) { return gamma - alpha; } return beta + gamma * 2; }\nfunction f22(alpha, beta) { const gamma = alpha * 22 + beta; if (gamma > 100) { return gamma - alpha; } return beta + gamma * 2; }\nfunction f23(alpha, beta) { const gamma = alpha * 23 + beta; if (gamma > 100) { return gamma - alpha; } return beta + gamma * 2; }\nfunction f24(alpha, beta) { const gamma = alpha * 24 + beta; if (gamma > 100) { return gamma - alpha; } return beta + gamma * 2; }\nfunction f25(alpha, beta) { const gamma = alpha * 25 + beta; if (gamma > 100) { return gamma - alpha; } return beta + gamma * 2; }\nfunction f26(alpha, beta) { const gamma = alpha * 26 + beta; if (gamma > 100) { return gamma - alpha; } return beta + gamma * 2; }\nfunction f27(alpha, beta) { const gamma = alpha * 27 + beta; if (gamma > 100) { return gamma - alpha; } return beta + gamma * 2; }",
+      "isNew": false,
+      "kind": "exact",
+      "lines": 27,
+      "secondFile": {
+        "end": 27,
+        "endLoc": {
+          "column": 130,
+          "line": 27,
+          "position": 3518
+        },
+        "name": "/scan-target/b/dup.js",
+        "start": 1,
+        "startLoc": {
+          "column": 0,
+          "line": 1,
+          "position": 0
+        }
+      },
+      "tokens": 1026
+    },
+    {
+      "firstFile": {
+        "end": 12,
+        "endLoc": {
+          "column": 123,
+          "line": 12,
+          "position": 1469
+        },
+        "name": "/scan-target/pairs/p100_x.js",
+        "start": 1,
+        "startLoc": {
+          "column": 0,
+          "line": 1,
+          "position": 0
+        }
+      },
+      "format": "javascript",
+      "fragment": "export const v100_1 = (p, q) => { let r = p + q * 100; for (let s = 0; s < 1; s++) { r += s * p - q; } return r * 100; };\nexport const v100_2 = (p, q) => { let r = p + q * 100; for (let s = 0; s < 2; s++) { r += s * p - q; } return r * 100; };\nexport const v100_3 = (p, q) => { let r = p + q * 100; for (let s = 0; s < 3; s++) { r += s * p - q; } return r * 100; };\nexport const v100_4 = (p, q) => { let r = p + q * 100; for (let s = 0; s < 4; s++) { r += s * p - q; } return r * 100; };\nexport const v100_5 = (p, q) => { let r = p + q * 100; for (let s = 0; s < 5; s++) { r += s * p - q; } return r * 100; };\nexport const v100_6 = (p, q) => { let r = p + q * 100; for (let s = 0; s < 6; s++) { r += s * p - q; } return r * 100; };\nexport const v100_7 = (p, q) => { let r = p + q * 100; for (let s = 0; s < 7; s++) { r += s * p - q; } return r * 100; };\nexport const v100_8 = (p, q) => { let r = p + q * 100; for (let s = 0; s < 8; s++) { r += s * p - q; } return r * 100; };\nexport const v100_9 = (p, q) => { let r = p + q * 100; for (let s = 0; s < 9; s++) { r += s * p - q; } return r * 100; };\nexport const v100_10 = (p, q) => { let r = p + q * 100; for (let s = 0; s < 10; s++) { r += s * p - q; } return r * 100; };\nexport const v100_11 = (p, q) => { let r = p + q * 100; for (let s = 0; s < 11; s++) { r += s * p - q; } return r * 100; };\nexport const v100_12 = (p, q) => { let r = p + q * 100; for (let s = 0; s < 12; s++) { r += s * p - q; } return r * 100; };",
+      "isNew": false,
+      "kind": "exact",
+      "lines": 12,
+      "secondFile": {
+        "end": 12,
+        "endLoc": {
+          "column": 123,
+          "line": 12,
+          "position": 1469
+        },
+        "name": "/scan-target/pairs/p100_y.js",
+        "start": 1,
+        "startLoc": {
+          "column": 0,
+          "line": 1,
+          "position": 0
+        }
+      },
+      "tokens": 612
+    },
+    {
+      "firstFile": {
+        "end": 12,
+        "endLoc": {
+          "column": 123,
+          "line": 12,
+          "position": 1469
+        },
+        "name": "/scan-target/pairs/p101_x.js",
+        "start": 1,
+        "startLoc": {
+          "column": 0,
+          "line": 1,
+          "position": 0
+        }
+      },
+      "format": "javascript",
+      "fragment": "export const v101_1 = (p, q) => { let r = p + q * 101; for (let s = 0; s < 1; s++) { r += s * p - q; } return r * 101; };\nexport const v101_2 = (p, q) => { let r = p + q * 101; for (let s = 0; s < 2; s++) { r += s * p - q; } return r * 101; };\nexport const v101_3 = (p, q) => { let r = p + q * 101; for (let s = 0; s < 3; s++) { r += s * p - q; } return r * 101; };\nexport const v101_4 = (p, q) => { let r = p + q * 101; for (let s = 0; s < 4; s++) { r += s * p - q; } return r * 101; };\nexport const v101_5 = (p, q) => { let r = p + q * 101; for (let s = 0; s < 5; s++) { r += s * p - q; } return r * 101; };\nexport const v101_6 = (p, q) => { let r = p + q * 101; for (let s = 0; s < 6; s++) { r += s * p - q; } return r * 101; };\nexport const v101_7 = (p, q) => { let r = p + q * 101; for (let s = 0; s < 7; s++) { r += s * p - q; } return r * 101; };\nexport const v101_8 = (p, q) => { let r = p + q * 101; for (let s = 0; s < 8; s++) { r += s * p - q; } return r * 101; };\nexport const v101_9 = (p, q) => { let r = p + q * 101; for (let s = 0; s < 9; s++) { r += s * p - q; } return r * 101; };\nexport const v101_10 = (p, q) => { let r = p + q * 101; for (let s = 0; s < 10; s++) { r += s * p - q; } return r * 101; };\nexport const v101_11 = (p, q) => { let r = p + q * 101; for (let s = 0; s < 11; s++) { r += s * p - q; } return r * 101; };\nexport const v101_12 = (p, q) => { let r = p + q * 101; for (let s = 0; s < 12; s++) { r += s * p - q; } return r * 101; };",
+      "isNew": false,
+      "kind": "exact",
+      "lines": 12,
+      "secondFile": {
+        "end": 12,
+        "endLoc": {
+          "column": 123,
+          "line": 12,
+          "position": 1469
+        },
+        "name": "/scan-target/pairs/p101_y.js",
+        "start": 1,
+        "startLoc": {
+          "column": 0,
+          "line": 1,
+          "position": 0
+        }
+      },
+      "tokens": 612
+    }
+  ],
+  "statistics": {
+    "detectionDate": "2026-11-19T22:41:05.770Z",
+    "formats": {
+      "javascript": {
+        "clones": 128,
+        "duplicatedLines": 1656,
+        "duplicatedTokens": 81648,
+        "lines": 8525,
+        "newClones": 0,
+        "newDuplicatedLines": 0,
+        "percentage": 19.425219941348974,
+        "percentageTokens": 41.714180614309356,
+        "sources": 253,
+        "tokens": 195732
+      }
+    },
+    "total": {
+      "clones": 128,
+      "duplicatedLines": 1656,
+      "duplicatedTokens": 81648,
+      "lines": 8525,
+      "newClones": 0,
+      "newDuplicatedLines": 0,
+      "percentage": 19.425219941348974,
+      "percentageTokens": 41.714180614309356,
+      "sources": 253,
+      "tokens": 195732
+    }
+  }
+}

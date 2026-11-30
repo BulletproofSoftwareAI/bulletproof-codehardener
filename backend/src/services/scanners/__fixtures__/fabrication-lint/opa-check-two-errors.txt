@@ -1,0 +1,3 @@
+2 errors occurred:
+/w/bad.rego:7: rego_compile_error: assigned var y unused
+/w/bad.rego:10: rego_unsafe_var_error: var bar is unsafe

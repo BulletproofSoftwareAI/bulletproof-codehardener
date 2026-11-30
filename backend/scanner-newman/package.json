@@ -1,0 +1,17 @@
+{
+  "name": "@codehardener/scanner-newman",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Newman for the Code Hardener scanner image, installed with `npm ci` from this lockfile instead of `npm install -g`, so its transitive tree can carry overrides. Kept apart from scanner-tools because @faker-js/faker cannot be overridden for newman (postman-collection calls the faker 5 API; faker >= 8 renamed it and newman crashes) -- see Dockerfile.scanner.",
+  "license": "Apache-2.0",
+  "dependencies": {
+    "newman": "6.2.3"
+  },
+  "overrides": {
+    "flatted": "^3.4.2",
+    "handlebars": "^4.7.10",
+    "lodash": "^4.18.1",
+    "node-forge": "^1.4.1",
+    "underscore": "^1.13.8"
+  }
+}

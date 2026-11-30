@@ -1,0 +1,23 @@
+[
+	{
+		"filename": "/w/pod.yaml",
+		"namespace": "main",
+		"successes": 0,
+		"warnings": [
+			{
+				"msg": "pod warning",
+				"metadata": {
+					"query": "data.main.warn"
+				}
+			}
+		],
+		"failures": [
+			{
+				"msg": "pods are not allowed",
+				"metadata": {
+					"query": "data.main.deny"
+				}
+			}
+		]
+	}
+]

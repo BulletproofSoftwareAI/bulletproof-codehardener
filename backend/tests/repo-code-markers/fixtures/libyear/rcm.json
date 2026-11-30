@@ -1,0 +1,6 @@
+{
+ "module": "libyear",
+ "fn": "runLibyear",
+ "kind": "gated",
+ "job": {}
+}

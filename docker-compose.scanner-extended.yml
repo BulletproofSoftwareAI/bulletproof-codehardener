@@ -1,0 +1,36 @@
+# OPT-IN: run the scan worker on the scanner-extended image.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.scanner-extended.yml up -d scanner
+#
+# That pulls the published ghcr.io/bulletproofsoftwareai/codehardener-scanner-extended
+# image; add `--build` to build it from ./backend instead.
+#
+# The default scanner image (Dockerfile.scanner target `scanner`) passes the
+# release rule: no fixable HIGH/CRITICAL finding and none in a language package.
+# This override switches the ONE scanner service to the `scanner-extended` target,
+# which adds the tools that carry HIGH/CRITICAL advisories with no compatible fix
+# today: grype, dockle, poutine, dalfox, newman, cdxgen (+ atom), backstopjs, pa11y,
+# pa11y-ci, checkov, LicenseFinder, and pip (used by the pytest and libyear
+# scanners to install / inspect the scan target's Python dependencies).
+#
+# It does NOT pass the release rule. Every remaining finding is listed in
+# docs/SECURITY-ACCEPTED-RISK.md ("scanner-extended"); read it before opting in.
+# Without this override those scanners skip loudly with
+# `tool_not_installed` ("requires the scanner-extended image").
+#
+# Only `build.target` and the image name change; environment, volumes and secrets
+# are inherited unchanged from docker-compose.yml. To go back to the default
+# image: `docker compose up -d scanner` without this file.
+#
+# With the `repo-code` profile, the repo-runner must run the SAME image as the
+# scanner (a step is started there with the tools the scanner expects), so its
+# target is switched here too.
+services:
+  scanner:
+    build:
+      target: scanner-extended
+    image: ${CH_IMAGE_REGISTRY:-ghcr.io/bulletproofsoftwareai}/codehardener-scanner-extended:${CH_VERSION:-0.2.2}
+  repo-runner:
+    build:
+      target: scanner-extended
+    image: ${CH_IMAGE_REGISTRY:-ghcr.io/bulletproofsoftwareai}/codehardener-scanner-extended:${CH_VERSION:-0.2.2}

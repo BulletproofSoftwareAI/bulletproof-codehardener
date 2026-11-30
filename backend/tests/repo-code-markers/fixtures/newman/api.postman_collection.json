@@ -1,0 +1,26 @@
+{
+ "info": {
+  "name": "c",
+  "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+ },
+ "item": [
+  {
+   "name": "r",
+   "event": [
+    {
+     "listen": "prerequest",
+     "script": {
+      "type": "text/javascript",
+      "exec": [
+       "pm.sendRequest('http://127.0.0.1:18111/rcm/newman-prerequest', function () {});"
+      ]
+     }
+    }
+   ],
+   "request": {
+    "method": "GET",
+    "url": "http://127.0.0.1:18111/"
+   }
+  }
+ ]
+}

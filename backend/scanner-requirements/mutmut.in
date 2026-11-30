@@ -1,0 +1,11 @@
+# mutmut for the SYSTEM site-packages (installed right before pytest.txt);
+# -c pytest.txt keeps every package the two share on pytest.txt's version.
+-c pytest.txt
+mutmut==3.8.1
+# 14-day supply-chain rule (no release uploaded within 14 days of locking;
+# checked 2026-11-15 against PyPI upload_time, cutoff 2026-11-01T00:00:00Z).
+# Each caps a transitive pin at the newest release older than the cutoff:
+click<8.5.1            # 8.5.1 uploaded 2026-11-06 -> 8.5.0 (2026-08-26)
+markdown-it-py<4.3.0   # 4.3.0 uploaded 2026-11-10 -> 4.2.0 (2026-05-07)
+mdit-py-plugins<0.7.0  # 0.7.0 uploaded 2026-11-10 -> 0.6.1 (2026-05-13)
+platformdirs<4.14.3    # 4.14.3-4.14.5 uploaded 2026-11-01..04 -> 4.14.2 (2026-10-31)

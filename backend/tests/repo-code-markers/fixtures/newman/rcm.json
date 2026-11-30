@@ -1,0 +1,8 @@
+{
+ "module": "newman",
+ "fn": "runNewman",
+ "kind": "gated",
+ "job": {
+  "targetUrl": "http://127.0.0.1:18111/"
+ }
+}

@@ -1,0 +1,29 @@
+node:internal/process/promises:394
+    triggerUncaughtException(err, true /* fromPromise */);
+    ^
+
+Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'typescript' imported from /tmp/ch-home-OLaOnk/.npm/_npx/5f9eff7b28f2d1ff/node_modules/@stryker-mutator/core/dist/src/sandbox/ts-config-preprocessor.js
+Did you mean to import "typescript/lib/typescript.js"?
+    at Object.getPackageJSONURL (node:internal/modules/package_json_reader:314:9)
+    at packageResolve (node:internal/modules/esm/resolve:772:81)
+    at moduleResolve (node:internal/modules/esm/resolve:859:18)
+    at defaultResolve (node:internal/modules/esm/resolve:989:11)
+    at #cachedDefaultResolve (node:internal/modules/esm/loader:747:20)
+    at ModuleLoader.resolve (node:internal/modules/esm/loader:724:38)
+    at ModuleLoader.getModuleJobForImport (node:internal/modules/esm/loader:320:38)
+    at onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:680:36)
+    at TracingChannel.tracePromise (node:diagnostics_channel:350:14)
+    at ModuleLoader.import (node:internal/modules/esm/loader:679:21)
+    at defaultImportModuleDynamicallyForModule (node:internal/modules/esm/utils:222:31)
+    at importModuleDynamicallyCallback (node:internal/modules/esm/utils:261:12)
+    at TSConfigPreprocessor.rewriteTSConfigFile (file:///tmp/ch-home-OLaOnk/.npm/_npx/5f9eff7b28f2d1ff/node_modules/@stryker-mutator/core/dist/src/sandbox/ts-config-preprocessor.js:45:41)
+    at TSConfigPreprocessor.preprocess (file:///tmp/ch-home-OLaOnk/.npm/_npx/5f9eff7b28f2d1ff/node_modules/@stryker-mutator/core/dist/src/sandbox/ts-config-preprocessor.js:36:24)
+    at MultiPreprocessor.preprocess (file:///tmp/ch-home-OLaOnk/.npm/_npx/5f9eff7b28f2d1ff/node_modules/@stryker-mutator/core/dist/src/sandbox/multi-preprocessor.js:8:32)
+    at async MutantInstrumenterExecutor.execute (file:///tmp/ch-home-OLaOnk/.npm/_npx/5f9eff7b28f2d1ff/node_modules/@stryker-mutator/core/dist/src/process/2-mutant-instrumenter-executor.js:30:9)
+    at async Stryker.run (file:///tmp/ch-home-OLaOnk/.npm/_npx/5f9eff7b28f2d1ff/node_modules/@stryker-mutator/core/dist/src/stryker.js:49:48)
+    at async Stryker.runMutationTest (file:///tmp/ch-home-OLaOnk/.npm/_npx/5f9eff7b28f2d1ff/node_modules/@stryker-mutator/core/dist/src/stryker.js:27:20)
+    at async Command.<anonymous> (file:///tmp/ch-home-OLaOnk/.npm/_npx/5f9eff7b28f2d1ff/node_modules/@stryker-mutator/core/dist/src/stryker-cli.js:51:13) {
+  code: 'ERR_MODULE_NOT_FOUND'
+}
+
+Node.js v22.23.4

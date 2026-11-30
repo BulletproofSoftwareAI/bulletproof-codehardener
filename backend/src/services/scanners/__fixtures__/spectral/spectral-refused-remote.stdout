@@ -1,0 +1,29 @@
+[
+	{
+		"code": "invalid-ref",
+		"path": [
+			"paths",
+			"/items",
+			"get",
+			"responses",
+			"200",
+			"content",
+			"application/json",
+			"schema",
+			"$ref"
+		],
+		"message": "codehardener refused $ref: remote reference http://127.0.0.1:8101/v8-remote-ref-probe.yaml is not fetched",
+		"severity": 0,
+		"range": {
+			"start": {
+				"line": 31,
+				"character": 22
+			},
+			"end": {
+				"line": 31,
+				"character": 70
+			}
+		},
+		"source": "/scan-target/openapi.yaml"
+	}
+]

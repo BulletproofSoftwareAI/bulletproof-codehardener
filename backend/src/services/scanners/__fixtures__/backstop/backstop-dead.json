@@ -1,0 +1,32 @@
+{
+  "testSuite": "BackstopJS",
+  "tests": [
+    {
+      "pair": {
+        "reference": "../ref/cap_Homepage_0__0_desktop.png",
+        "referenceLog": "../ref/cap_Homepage_0__0_desktop.log.json",
+        "test": "../test/20261029-173000/cap_Homepage_0__0_desktop.png",
+        "testLog": "../test/20261029-173000/cap_Homepage_0__0_desktop.log.json",
+        "selector": "",
+        "fileName": "cap_Homepage_0__0_desktop.png",
+        "label": "Homepage",
+        "requireSameDimensions": true,
+        "misMatchThreshold": 0.1,
+        "url": "http://127.0.0.1:9/",
+        "expect": 0,
+        "viewportLabel": "desktop",
+        "engineErrorMsg": "net::ERR_UNSAFE_PORT at http://127.0.0.1:9/",
+        "diff": {
+          "isSameDimensions": true,
+          "dimensionDifference": {
+            "width": 0,
+            "height": 0
+          },
+          "misMatchPercentage": "0.00"
+        }
+      },
+      "status": "pass"
+    }
+  ],
+  "id": "cap"
+}

@@ -1,0 +1,500 @@
+# Code Hardener - Extended Gitleaks Configuration
+# Extends default rules with AI platform, cloud, and infrastructure secret patterns.
+# Reference: https://github.com/gitleaks/gitleaks
+
+title = "Code Hardener Secret Detection Rules"
+
+[extend]
+# Extends the default gitleaks ruleset — all built-in rules remain active.
+# `useDefault` is what makes that true: without it gitleaks runs ONLY the rules in
+# this file (measured, gitleaks 8.30.1: a PyPI upload token and a Shopify access
+# token, both found by built-in rules, were not reported). A rule here with the id
+# of a built-in rule replaces it. Pinned by gitleaks.shipped-config.test.ts.
+useDefault = true
+
+# ─────────────────────────────────────────────
+# AI Platform API Keys
+# ─────────────────────────────────────────────
+
+[[rules]]
+id = "openai-api-key"
+description = "OpenAI API Key"
+regex = '''(?i)\b(sk-[a-zA-Z0-9]{20}T3BlbkFJ[a-zA-Z0-9]{20})\b'''
+keywords = ["sk-"]
+tags = ["ai", "openai", "api-key"]
+entropy = 3.5
+
+[[rules]]
+id = "openai-api-key-project"
+description = "OpenAI Project API Key"
+regex = '''(?i)\b(sk-proj-[a-zA-Z0-9_-]{80,})\b'''
+keywords = ["sk-proj-"]
+tags = ["ai", "openai", "api-key"]
+
+[[rules]]
+id = "anthropic-api-key"
+description = "Anthropic API Key"
+regex = '''(?i)\b(sk-ant-api03-[a-zA-Z0-9_-]{93})\b'''
+keywords = ["sk-ant-"]
+tags = ["ai", "anthropic", "api-key"]
+
+[[rules]]
+id = "cohere-api-key"
+description = "Cohere API Key"
+regex = '''(?i)(?:cohere|co[-_]?api)[\s]*[:=]\s*["\']?([a-zA-Z0-9]{40})["\']?'''
+keywords = ["cohere"]
+tags = ["ai", "cohere", "api-key"]
+
+[[rules]]
+id = "huggingface-api-token"
+description = "HuggingFace API Token"
+regex = '''(?i)\b(hf_[a-zA-Z0-9]{34,})\b'''
+keywords = ["hf_"]
+tags = ["ai", "huggingface", "api-key"]
+
+[[rules]]
+id = "replicate-api-token"
+description = "Replicate API Token"
+regex = '''(?i)\b(r8_[a-zA-Z0-9]{38,})\b'''
+keywords = ["r8_"]
+tags = ["ai", "replicate", "api-key"]
+
+[[rules]]
+id = "google-ai-api-key"
+description = "Google AI / Gemini API Key"
+regex = '''(?i)\b(AIzaSy[a-zA-Z0-9_-]{33})\b'''
+keywords = ["AIzaSy"]
+tags = ["ai", "google", "api-key"]
+
+[[rules]]
+id = "mistral-api-key"
+description = "Mistral AI API Key"
+regex = '''(?i)(?:mistral|MISTRAL)[\s_-]*(?:api[\s_-]*)?key[\s]*[:=]\s*["\']?([a-zA-Z0-9]{32})["\']?'''
+keywords = ["mistral"]
+tags = ["ai", "mistral", "api-key"]
+
+# ─────────────────────────────────────────────
+# Cloud Provider Credentials
+# ─────────────────────────────────────────────
+
+[[rules]]
+id = "aws-access-key-id"
+description = "AWS Access Key ID"
+regex = '''(?i)\b((?:AKIA|ABIA|ACCA|ASIA)[0-9A-Z]{16})\b'''
+keywords = ["AKIA", "ABIA", "ACCA", "ASIA"]
+tags = ["cloud", "aws", "access-key"]
+
+[[rules]]
+id = "aws-secret-access-key"
+description = "AWS Secret Access Key"
+regex = '''(?i)(?:aws)?[\s_-]*secret[\s_-]*(?:access)?[\s_-]*key[\s]*[:=]\s*["\']?([a-zA-Z0-9/+=]{40})["\']?'''
+keywords = ["secret_access_key", "secret-access-key", "aws_secret"]
+tags = ["cloud", "aws", "secret-key"]
+entropy = 4.0
+
+[[rules]]
+id = "gcp-service-account-key"
+description = "GCP Service Account JSON Key"
+regex = '''(?s)\{[^}]*"type"\s*:\s*"service_account"[^}]*"private_key"\s*:\s*"-----BEGIN [A-Z]+ PRIVATE KEY-----'''
+keywords = ["service_account", "private_key"]
+tags = ["cloud", "gcp", "service-account"]
+
+[[rules]]
+id = "gcp-api-key"
+description = "GCP API Key"
+regex = '''(?i)(?:google|gcp|firebase)[\s_-]*(?:api)?[\s_-]*key[\s]*[:=]\s*["\']?(AIza[a-zA-Z0-9_-]{35})["\']?'''
+keywords = ["AIza"]
+tags = ["cloud", "gcp", "api-key"]
+
+[[rules]]
+id = "azure-client-secret"
+description = "Azure AD Client Secret"
+regex = '''(?i)(?:azure|ad|aad)[\s_-]*(?:client)?[\s_-]*secret[\s]*[:=]\s*["\']?([a-zA-Z0-9~._-]{34,})["\']?'''
+keywords = ["azure", "client_secret", "client-secret"]
+tags = ["cloud", "azure", "client-secret"]
+entropy = 3.5
+
+[[rules]]
+id = "azure-connection-string"
+description = "Azure Storage/Service Bus Connection String"
+regex = '''(?i)(DefaultEndpointsProtocol=https?;AccountName=[^;]+;AccountKey=[a-zA-Z0-9+/=]{86,};EndpointSuffix=[a-z.]+)'''
+keywords = ["DefaultEndpointsProtocol", "AccountKey"]
+tags = ["cloud", "azure", "connection-string"]
+
+[[rules]]
+id = "digitalocean-pat"
+description = "DigitalOcean Personal Access Token"
+regex = '''(?i)\b(dop_v1_[a-f0-9]{64})\b'''
+keywords = ["dop_v1_"]
+tags = ["cloud", "digitalocean", "api-key"]
+
+[[rules]]
+id = "digitalocean-oauth"
+description = "DigitalOcean OAuth Token"
+regex = '''(?i)\b(doo_v1_[a-f0-9]{64})\b'''
+keywords = ["doo_v1_"]
+tags = ["cloud", "digitalocean", "oauth"]
+
+[[rules]]
+id = "digitalocean-refresh"
+description = "DigitalOcean Refresh Token"
+regex = '''(?i)\b(dor_v1_[a-f0-9]{64})\b'''
+keywords = ["dor_v1_"]
+tags = ["cloud", "digitalocean", "refresh-token"]
+
+# ─────────────────────────────────────────────
+# Database Connection Strings
+# ─────────────────────────────────────────────
+# The password must be a literal: it may not start with `$`, `{`, `(`, `<` or `%`, so `${env.DB_PASSWORD}`,
+# `$(CH_POSTGRES_PASSWORD)`, `{{ .Values.x }}`, `<password>` and `%(password)s` are not reported. A compose
+# default (`${DB_PASSWORD:-literal}`) is: the literal is a published password. The user part cannot hold
+# whitespace, `/` or `@`, so the match cannot run across lines or start inside a Helm `{{ include ... }}`.
+# Measured against the 0.2.2 closure triage (2026-11-16); fixtures in gitleaks.literal-values.test.ts.
+
+[[rules]]
+id = "postgresql-connection-string"
+description = "PostgreSQL Connection String with Password"
+regex = '''(?i)postgres(?:ql)?://[^:@\s/]*:([^@\s$<{(%][^@\s]{2,}|\$\{[a-z_][a-z0-9_]*:?[-=][^}\s@/$][^}\s@]*\})@[^/\s]+'''
+keywords = ["postgres://", "postgresql://"]
+tags = ["database", "postgresql", "connection-string"]
+
+[[rules]]
+id = "mysql-connection-string"
+description = "MySQL Connection String with Password"
+regex = '''(?i)mysql://[^:@\s/]*:([^@\s$<{(%][^@\s]{2,}|\$\{[a-z_][a-z0-9_]*:?[-=][^}\s@/$][^}\s@]*\})@[^/\s]+'''
+keywords = ["mysql://"]
+tags = ["database", "mysql", "connection-string"]
+
+[[rules]]
+id = "mongodb-connection-string"
+description = "MongoDB Connection String with Password"
+regex = '''(?i)mongodb(?:\+srv)?://[^:@\s/]*:([^@\s$<{(%][^@\s]{2,}|\$\{[a-z_][a-z0-9_]*:?[-=][^}\s@/$][^}\s@]*\})@[^/\s]+'''
+keywords = ["mongodb://", "mongodb+srv://"]
+tags = ["database", "mongodb", "connection-string"]
+
+[[rules]]
+id = "redis-connection-string"
+description = "Redis Connection String with Password"
+regex = '''(?i)redis(?:s)?://[^:@\s/]*:([^@\s$<{(%][^@\s]{2,}|\$\{[a-z_][a-z0-9_]*:?[-=][^}\s@/$][^}\s@]*\})@[^/\s]+'''
+keywords = ["redis://", "rediss://"]
+tags = ["database", "redis", "connection-string"]
+
+# ─────────────────────────────────────────────
+# Authentication & Authorization
+# ─────────────────────────────────────────────
+
+# jwt-secret and helm-values-secret (below) report a LITERAL value only, on the line of its key:
+#   - a quoted literal: no `$`, `{` or `}` in it, so "${VAR}" and "{{ .Values.x }}" are not one;
+#   - a compose/shell default, `${VAR:-literal}` or `${VAR:=literal}`, reported whole: the default is a
+#     published value however weak it is. `${VAR}`, `${VAR:?message}` and `${VAR:-}` hold none, nor does
+#     a default that is a path (`${BP_SECRET:-/opt/bp/lib/secret}`);
+#   - a zod `.default('literal')` (`z.string().default('dev-...')`), reported whole for the same reason;
+#   - a bare token that ends the line (YAML, .env) or a Markdown code span (`KEY: value`): no `.`, `$`,
+#     brackets, parentheses, quotes, `,` or `;`,
+#     so a property read (`config.jwt.secret`, `process.env.X`, `os.environ[...]`), a function call, a
+#     type annotation (`Optional[str] = None`) or an object field (`password: env.password,`) is not one,
+#     and the rule's own allowlist below sets aside an UPPER_SNAKE constant or a camelCase/PascalCase name.
+# The separator is followed by `[ \t]*`, not `\s*`: an empty `JWT_SECRET=` no longer takes the next line
+# as its value. Measured against the 0.2.2 closure triage (2026-11-16), gitleaks 8.30.1; the fixtures are
+# in backend/src/services/scanners/gitleaks.literal-values.test.ts.
+[[rules]]
+id = "jwt-secret"
+description = "JWT Secret / Signing Key"
+regex = '''(?im)(?:jwt|json[ \t_-]*web[ \t_-]*token)[ \t_-]*(?:secret|key|signing)[ \t]*[:=][ \t]*(?:["'\x60]([a-z0-9_/+=.!@#%^&*()-]{16,})["'\x60]|["']?(\$\{[a-z_][a-z0-9_]*:?[-=][^}\s/$"'][^}\s]*\})|(z\.[\w.]*(?:\([^()\r\n]*\)[\w.]*)*\.default\([ \t]*["'\x60][^"'\x60\r\n]+["'\x60][ \t]*\))|([a-z0-9_+=!@#%^&*-][a-z0-9_/+=!@#%^&*-]{15,})(?:[ \t]*(?:#[^\r\n]*)?\r?$|\x60))'''
+keywords = ["jwt_secret", "jwt-secret", "JWT_SECRET", "jwt_signing_key"]
+tags = ["auth", "jwt", "secret"]
+entropy = 3.5
+[[rules.allowlists]]
+description = "an unquoted identifier ending the line (a constant or a type name), not a literal"
+regexTarget = "match"
+regexes = [
+    '''[:=][ \t]*[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+[ \t]*(?:#.*)?\r?$''',
+    '''[:=][ \t]*[A-Za-z][a-z]+(?:[A-Z][a-z0-9]+)+[ \t]*(?:#.*)?\r?$''',
+]
+
+[[rules]]
+id = "oauth-client-secret"
+description = "OAuth Client Secret"
+regex = '''(?i)(?:oauth|client)[\s_-]*secret[\s]*[:=]\s*["\']?([a-zA-Z0-9_-]{20,})["\']?'''
+keywords = ["client_secret", "oauth_secret", "CLIENT_SECRET"]
+tags = ["auth", "oauth", "secret"]
+entropy = 3.5
+
+[[rules]]
+id = "saml-private-key"
+description = "SAML Private Key"
+regex = '''-----BEGIN (?:RSA |EC )?PRIVATE KEY-----[\s\S]*?-----END (?:RSA |EC )?PRIVATE KEY-----'''
+keywords = ["PRIVATE KEY"]
+tags = ["auth", "saml", "private-key"]
+
+[[rules]]
+id = "bearer-token"
+description = "Hardcoded Bearer Token"
+regex = '''(?i)(?:bearer|authorization)[\s]*[:=]\s*["\']?Bearer\s+([a-zA-Z0-9_.~+/=-]{20,})["\']?'''
+keywords = ["Bearer", "bearer"]
+tags = ["auth", "bearer", "token"]
+entropy = 3.5
+
+# ─────────────────────────────────────────────
+# Payment Providers
+# ─────────────────────────────────────────────
+
+[[rules]]
+id = "stripe-secret-key"
+description = "Stripe Secret Key"
+regex = '''(?i)\b(sk_live_[a-zA-Z0-9]{24,})\b'''
+keywords = ["sk_live_"]
+tags = ["payment", "stripe", "secret-key"]
+
+[[rules]]
+id = "stripe-test-key"
+description = "Stripe Test Secret Key"
+regex = '''(?i)\b(sk_test_[a-zA-Z0-9]{24,})\b'''
+keywords = ["sk_test_"]
+tags = ["payment", "stripe", "test-key"]
+
+[[rules]]
+id = "stripe-restricted-key"
+description = "Stripe Restricted Key"
+regex = '''(?i)\b(rk_live_[a-zA-Z0-9]{24,})\b'''
+keywords = ["rk_live_"]
+tags = ["payment", "stripe", "restricted-key"]
+
+[[rules]]
+id = "paypal-client-secret"
+description = "PayPal Client Secret"
+regex = '''(?i)(?:paypal)[\s_-]*(?:client)?[\s_-]*secret[\s]*[:=]\s*["\']?([a-zA-Z0-9_-]{40,})["\']?'''
+keywords = ["paypal", "client_secret"]
+tags = ["payment", "paypal", "secret"]
+entropy = 3.5
+
+[[rules]]
+id = "square-access-token"
+description = "Square Access Token"
+regex = '''(?i)\b(sq0atp-[a-zA-Z0-9_-]{22,})\b'''
+keywords = ["sq0atp-"]
+tags = ["payment", "square", "access-token"]
+
+# ─────────────────────────────────────────────
+# Infrastructure & DevOps
+# ─────────────────────────────────────────────
+
+[[rules]]
+id = "docker-registry-password"
+description = "Docker Registry Password"
+regex = '''(?i)(?:docker|registry)[\s_-]*password[\s]*[:=]\s*["\']?([^\s"\']{8,})["\']?'''
+keywords = ["docker_password", "registry_password", "DOCKER_PASSWORD"]
+tags = ["infrastructure", "docker", "password"]
+entropy = 3.0
+
+[[rules]]
+id = "kubernetes-secret-data"
+description = "Kubernetes Secret with Base64 Data"
+regex = '''(?i)(?:kind:\s*Secret[\s\S]*?data:[\s\S]*?)([a-zA-Z0-9+/=]{20,})'''
+keywords = ["kind: Secret", "kind:Secret"]
+tags = ["infrastructure", "kubernetes", "secret"]
+
+[[rules]]
+id = "terraform-state-secret"
+description = "Terraform State with Sensitive Values"
+regex = '''(?i)"sensitive_attributes"\s*:\s*\[[\s\S]*?"value"\s*:\s*"([^"]+)"'''
+keywords = ["sensitive_attributes", "terraform"]
+tags = ["infrastructure", "terraform", "secret"]
+
+[[rules]]
+id = "helm-values-secret"
+description = "Helm Values with Passwords/Secrets"
+# Literal values only, on the key's line: see the note above jwt-secret.
+regex = '''(?im)(?:password|secret|token|apiKey|api_key):[ \t]*(?:["'\x60]([a-z0-9!@#%^&*()_+=\[\]:;<>?,./~|-]{8,})["'\x60]|["']?(\$\{[a-z_][a-z0-9_]*:?[-=][^}\s/$"'][^}\s]*\})|(z\.[\w.]*(?:\([^()\r\n]*\)[\w.]*)*\.default\([ \t]*["'\x60][^"'\x60\r\n]+["'\x60][ \t]*\))|([a-z0-9!@#%^&*_+=~-][a-z0-9!@#%^&*_+=~/-]{7,})(?:[ \t]*(?:#[^\r\n]*)?\r?$|\x60))'''
+keywords = ["password:", "secret:", "apiKey:"]
+tags = ["infrastructure", "helm", "secret"]
+entropy = 3.5
+[[rules.allowlists]]
+description = "an unquoted identifier ending the line (a constant or a type name), not a literal"
+regexTarget = "match"
+regexes = [
+    '''[:=][ \t]*[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+[ \t]*(?:#.*)?\r?$''',
+    '''[:=][ \t]*[A-Za-z][a-z]+(?:[A-Z][a-z0-9]+)+[ \t]*(?:#.*)?\r?$''',
+]
+
+# ─────────────────────────────────────────────
+# Messaging & Communication Platforms
+# ─────────────────────────────────────────────
+
+[[rules]]
+id = "slack-bot-token"
+description = "Slack Bot Token"
+regex = '''(?i)\b(xoxb-[0-9]{10,13}-[0-9]{10,13}-[a-zA-Z0-9]{24})\b'''
+keywords = ["xoxb-"]
+tags = ["messaging", "slack", "bot-token"]
+
+[[rules]]
+id = "slack-user-token"
+description = "Slack User Token"
+regex = '''(?i)\b(xoxp-[0-9]{10,13}-[0-9]{10,13}-[0-9]{10,13}-[a-f0-9]{32})\b'''
+keywords = ["xoxp-"]
+tags = ["messaging", "slack", "user-token"]
+
+[[rules]]
+id = "slack-app-token"
+description = "Slack App Token"
+regex = '''(?i)\b(xapp-[0-9]-[A-Z0-9]{10,}-[0-9]{13}-[a-zA-Z0-9]{64})\b'''
+keywords = ["xapp-"]
+tags = ["messaging", "slack", "app-token"]
+
+[[rules]]
+id = "slack-webhook-url"
+description = "Slack Webhook URL"
+regex = '''(?i)(https://hooks\.slack\.com/services/T[a-zA-Z0-9]{8,}/B[a-zA-Z0-9]{8,}/[a-zA-Z0-9]{24})'''
+keywords = ["hooks.slack.com"]
+tags = ["messaging", "slack", "webhook"]
+
+[[rules]]
+id = "discord-bot-token"
+description = "Discord Bot Token"
+regex = '''(?i)\b([MN][a-zA-Z0-9_-]{23,28}\.[a-zA-Z0-9_-]{6}\.[a-zA-Z0-9_-]{27,})\b'''
+keywords = ["discord"]
+tags = ["messaging", "discord", "bot-token"]
+entropy = 4.0
+
+[[rules]]
+id = "discord-webhook-url"
+description = "Discord Webhook URL"
+regex = '''(https://discord(?:app)?\.com/api/webhooks/[0-9]+/[a-zA-Z0-9_-]+)'''
+keywords = ["discord.com/api/webhooks", "discordapp.com/api/webhooks"]
+tags = ["messaging", "discord", "webhook"]
+
+[[rules]]
+id = "twilio-auth-token"
+description = "Twilio Auth Token"
+regex = '''(?i)(?:twilio)[\s_-]*(?:auth)?[\s_-]*token[\s]*[:=]\s*["\']?([a-f0-9]{32})["\']?'''
+keywords = ["twilio", "auth_token"]
+tags = ["messaging", "twilio", "auth-token"]
+
+[[rules]]
+id = "twilio-api-key"
+description = "Twilio API Key"
+regex = '''(?i)\b(SK[a-f0-9]{32})\b'''
+keywords = ["twilio", "SK"]
+tags = ["messaging", "twilio", "api-key"]
+
+[[rules]]
+id = "sendgrid-api-key"
+description = "SendGrid API Key"
+regex = '''(?i)\b(SG\.[a-zA-Z0-9_-]{22}\.[a-zA-Z0-9_-]{43})\b'''
+keywords = ["SG."]
+tags = ["messaging", "sendgrid", "api-key"]
+
+[[rules]]
+id = "mailgun-api-key"
+description = "Mailgun API Key"
+regex = '''(?i)(?:mailgun)[\s_-]*(?:api)?[\s_-]*key[\s]*[:=]\s*["\']?(key-[a-zA-Z0-9]{32})["\']?'''
+keywords = ["mailgun", "key-"]
+tags = ["messaging", "mailgun", "api-key"]
+
+# ─────────────────────────────────────────────
+# CI/CD & Version Control
+# ─────────────────────────────────────────────
+
+[[rules]]
+id = "github-pat"
+description = "GitHub Personal Access Token"
+regex = '''(?i)\b(ghp_[a-zA-Z0-9]{36})\b'''
+keywords = ["ghp_"]
+tags = ["vcs", "github", "pat"]
+
+[[rules]]
+id = "github-oauth"
+description = "GitHub OAuth Access Token"
+regex = '''(?i)\b(gho_[a-zA-Z0-9]{36})\b'''
+keywords = ["gho_"]
+tags = ["vcs", "github", "oauth"]
+
+[[rules]]
+id = "github-fine-grained-pat"
+description = "GitHub Fine-Grained Personal Access Token"
+regex = '''(?i)\b(github_pat_[a-zA-Z0-9]{22}_[a-zA-Z0-9]{59})\b'''
+keywords = ["github_pat_"]
+tags = ["vcs", "github", "fine-grained-pat"]
+
+[[rules]]
+id = "gitlab-pat"
+description = "GitLab Personal Access Token"
+regex = '''(?i)\b(glpat-[a-zA-Z0-9_-]{20})\b'''
+keywords = ["glpat-"]
+tags = ["vcs", "gitlab", "pat"]
+
+[[rules]]
+id = "npm-token"
+description = "NPM Access Token"
+regex = '''(?i)\b(npm_[a-zA-Z0-9]{36})\b'''
+keywords = ["npm_"]
+tags = ["cicd", "npm", "token"]
+
+# ─────────────────────────────────────────────
+# Built-in rules replaced (same id)
+# ─────────────────────────────────────────────
+
+# gitleaks 8.30.1's own curl-auth-user, with one change: its `curl ... -u` span crossed up to five line
+# breaks with `.*(?:[\r\n]{1,2}.*){1,5}`, so a curl with no login (`curl -sf http://localhost:5678/healthz`)
+# was matched to the `-u` of a later command. Now it crosses a line break only after a `\` continuation and
+# never past `;`, `&&` or `|`, which end the command; the value cannot run across a line either. The
+# built-in rule's entropy, keyword and allowlist are copied unchanged (read from the binary, 2026-11-29).
+[[rules]]
+id = "curl-auth-user"
+description = "Discovered a potential basic authorization token provided in a curl command, which could compromise the curl accessed resource."
+regex = '''\bcurl\b(?:(?:[^\r\n;&|]|&[^&\r\n])*?|(?:[^\r\n;&|]|&[^&\r\n])*?(?:\\\r?\n(?:[^\r\n;&|]|&[^&\r\n])*?){1,5})(?:[ \t]|\\\r?\n)(?:-u|--user)(?:=|[ \t]{0,5})("(:[^"\r\n]{3,}|[^:"\r\n]{3,}:|[^:"\r\n]{3,}:[^"\r\n]{3,})"|'([^:'\r\n]{3,}:[^'\r\n]{3,})'|((?:"[^"\r\n]{3,}"|'[^'\r\n]{3,}'|[\w$@.-]+):(?:"[^"\r\n]{3,}"|'[^'\r\n]{3,}'|[\w${}@.-]+)))(?:\s|\z)'''
+entropy = 2
+keywords = ["curl"]
+tags = ["cicd", "curl", "basic-auth"]
+[[rules.allowlists]]
+regexes = [
+    '''[^:]+:(?:change(?:it|me)|pass(?:word)?|pwd|test|token|\*+|x+)''',
+    '''['"]?<[^>]+>['"]?:['"]?<[^>]+>|<[^:]+:[^>]+>['"]?''',
+    '''[^:]+:\[[^]]+]''',
+    '''['"]?[^:]+['"]?:['"]?\$(?:\d|\w+|\{(?:\d|\w+)})['"]?''',
+    '''\$\([^)]+\):\$\([^)]+\)''',
+    '''['"]?\$?{{[^}]+}}['"]?:['"]?\$?{{[^}]+}}['"]?''',
+]
+
+# ─────────────────────────────────────────────
+# Allowlist — Common False Positives
+# ─────────────────────────────────────────────
+
+[allowlist]
+description = "Global allowlist for known false positives"
+paths = [
+    '''(^|/)test(s)?/''',
+    '''(^|/)__test(s)?__/''',
+    '''(^|/)spec(s)?/''',
+    '''(^|/)fixture(s)?/''',
+    '''(^|/)mock(s)?/''',
+    '''\.test\.(ts|js|py|go|rb)$''',
+    '''\.spec\.(ts|js|py|go|rb)$''',
+    '''(^|/)examples?/''',
+    '''(^|/)docs?/''',
+    '''(^|/)documentation/''',
+    '''README\.md$''',
+    '''CHANGELOG\.md$''',
+    '''\.example$''',
+    '''\.sample$''',
+    '''\.template$''',
+    '''node_modules/''',
+    '''vendor/''',
+    '''\.git/''',
+    '''\.env\.example$''',
+    '''\.env\.sample$''',
+    '''\.env\.template$''',
+    '''gitleaks\.toml$''',
+    '''\.gitleaks\.toml$''',
+]
+regexes = [
+    '''(?i)EXAMPLE|PLACEHOLDER|CHANGEME|REPLACE_ME|YOUR_.*_HERE|INSERT_.*_HERE|TODO|FIXME|XXX''',
+    '''(?i)sk-[x]{20,}''',
+    '''(?i)(test|fake|mock|dummy|sample|example)[_-]?(key|token|secret|password)''',
+    '''(?i)password\s*[:=]\s*["\']?(password|changeme|secret|admin|test|example)["\']?''',
+    '''0{20,}''',
+    '''x{20,}''',
+    '''_{20,}''',
+    '''\.{20,}''',
+]

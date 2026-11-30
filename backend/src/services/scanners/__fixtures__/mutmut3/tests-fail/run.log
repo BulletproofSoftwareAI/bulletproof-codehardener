@@ -1,0 +1,38 @@
+    done in 93ms (1 files mutated, 0 ignored, 0 unmodified)
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/usr/lib/python3.12/site-packages/mutmut/__main__.py", line 1139, in <module>
+    cli()
+  File "/usr/lib/python3.12/site-packages/click/core.py", line 1631, in __call__
+    return self.main(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/site-packages/click/core.py", line 1552, in main
+    rv = self.invoke(ctx)
+         ^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/site-packages/click/core.py", line 2032, in invoke
+    return _process_result(sub_ctx.command.invoke(sub_ctx))
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/site-packages/click/core.py", line 1415, in invoke
+    return ctx.invoke(self.callback, **ctx.params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/site-packages/click/core.py", line 910, in invoke
+    return callback(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/site-packages/mutmut/__main__.py", line 941, in run
+    _run(mutant_names, max_children)
+  File "/usr/lib/python3.12/site-packages/mutmut/__main__.py", line 977, in _run
+    collect_or_load_stats(
+  File "/usr/lib/python3.12/site-packages/mutmut/__main__.py", line 675, in collect_or_load_stats
+    run_stats_collection(runner)
+  File "/usr/lib/python3.12/site-packages/mutmut/__main__.py", line 330, in run_stats_collection
+    collect_stats_exit_code = runner.collect_stats(tests)
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/site-packages/mutmut/workers/isolation.py", line 918, in collect_stats
+    return self.test_runner.run_stats(tests=tests or [])
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/site-packages/mutmut/runners/harness.py", line 169, in run_stats
+    return int(self.execute_pytest(self._pytest_args_regular_run(tests), plugins=[stats_collector]))
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/site-packages/mutmut/runners/harness.py", line 136, in execute_pytest
+    raise BadTestExecutionCommandsException(params)
+mutmut.runners.harness.BadTestExecutionCommandsException: Failed to run pytest with args: ['--rootdir=.', '--tb=native', '-x', '-q', '-p', 'no:randomly', '-p', 'no:random-order']. If your config sets debug=true, the original pytest error should be above.

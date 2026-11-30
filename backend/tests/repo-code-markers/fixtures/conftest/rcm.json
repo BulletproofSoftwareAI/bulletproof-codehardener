@@ -1,0 +1,7 @@
+{
+ "module": "conftest",
+ "fn": "runConftest",
+ "kind": "gated",
+ "job": {},
+ "findingMarker": "REPO-CODE-MARKER"
+}

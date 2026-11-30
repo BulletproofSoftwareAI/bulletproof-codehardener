@@ -1,0 +1,3 @@
+LicenseFinder::Pip: [32mis active for '/tmp/tmp.ApFhAL/w'[0m
+/usr/lib/ruby/3.4.0/net/http.rb:1659:in 'TCPSocket#initialize': Unable to read package from pypi.org six 1.16.0: Failed to open TCP connection to 127.0.0.1:9 (Connection refused - connect(2) for "127.0.0.1" port 9) (Errno::ECONNREFUSED)
+	from /usr/lib/ruby/3.4.0/net/http.rb:1659:in 'IO.open'

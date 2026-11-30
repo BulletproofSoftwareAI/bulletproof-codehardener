@@ -1,0 +1,2 @@
+File.write('/tmp/rcm-markers/license-finder-gemfile', 'REPO-CODE-MARKER')
+source 'https://rubygems.org'

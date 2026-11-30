@@ -1,0 +1,6 @@
+    app.retention.xǁPrunePolicyǁas_dict__mutmut_1: not checked
+    app.retention.xǁPrunePolicyǁas_dict__mutmut_2: not checked
+    app.retention.xǁPrunePolicyǁas_dict__mutmut_3: not checked
+    app.retention.xǁPrunePolicyǁas_dict__mutmut_4: not checked
+    app.retention.xǁPrunePolicyǁas_dict__mutmut_5: not checked
+    app.retention.xǁPrunePolicyǁas_dict__mutmut_6: not checked

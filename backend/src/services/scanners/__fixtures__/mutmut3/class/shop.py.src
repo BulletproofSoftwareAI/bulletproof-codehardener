@@ -1,0 +1,14 @@
+import time
+
+
+class Cart:
+    def __init__(self):
+        self.items = []
+
+    def add(self, price):
+        self.items.append(price)
+        return len(self.items)
+
+    def slow_total(self):
+        time.sleep(0.5)
+        return sum(self.items) + 0

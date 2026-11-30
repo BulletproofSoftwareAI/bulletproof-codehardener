@@ -1,0 +1,49 @@
+{
+  "preFixCommit": "358c72587ddc6ed50d975107e1e47ae1ebc273fb",
+  "capturedBy": "scripts/inc1-capture-pre-fix-fixture.sh",
+  "purpose": "INC1-06 §3.2 — byte-exact pre-fix snapshots for the BRD Z.2 clause 5 negative control. Read as TEXT by inc1-negative-control.test.ts; never imported, never compiled.",
+  "files": [
+    {
+      "path": "backend/src/services/scanners/llm-vuln-scan.ts",
+      "fixture": "llm-vuln-scan.ts.txt",
+      "bytes": 26311,
+      "sha256": "9462047a7a629daebe55520a6b59d9d34e709ebb22d0309beacea442ca43cd71"
+    },
+    {
+      "path": "backend/src/services/scanners/pipeline.ts",
+      "fixture": "pipeline.ts.txt",
+      "bytes": 36677,
+      "sha256": "876ab95439e3c5142d1276711970e33c840df8d40d5c7bbbb9966aec12074d9f"
+    },
+    {
+      "path": "backend/src/controllers/scans.controller.ts",
+      "fixture": "scans.controller.ts.txt",
+      "bytes": 23436,
+      "sha256": "f8836973699dafcec94f4abf4b1eeb275a798bea5c2accd4d8589b9855e3f536"
+    },
+    {
+      "path": "backend/src/types/index.ts",
+      "fixture": "types-index.ts.txt",
+      "bytes": 9393,
+      "sha256": "518a0f9e6da805e69dbb51744d65b5c15b2386cb8570d5cdc67485a7a58ea8cd"
+    },
+    {
+      "path": "backend/src/services/scanners/llm-agent.ts",
+      "fixture": "llm-agent.ts.txt",
+      "bytes": 28631,
+      "sha256": "5a468956debd32a12e030f3d0c32f9cb5aaf82141c9581267132f8a1c605bb38"
+    },
+    {
+      "path": "dashboard/src/lib/generate-scan-pdf.ts",
+      "fixture": "generate-scan-pdf.ts.txt",
+      "bytes": 56429,
+      "sha256": "4c11dd28be3805104548981df77061c16d8a57adc14678ab7a8f6a57967c7b73"
+    },
+    {
+      "path": "dashboard/src/app/scans/[id]/page.tsx",
+      "fixture": "scan-detail-page.tsx.txt",
+      "bytes": 78815,
+      "sha256": "b14af4202ad36cc22b2bff2f9ae8245d7fc10a1123704b693129e3fb3329bbfa"
+    }
+  ]
+}

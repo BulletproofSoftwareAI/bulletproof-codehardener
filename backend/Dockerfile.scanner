@@ -1,0 +1,1343 @@
+# Code Hardener Scanner Container
+# Contains the code security scanning tools for the Assurance Layer.
+#
+# TWO IMAGES, ONE FILE (0.2.0):
+#   scanner           -- the DEFAULT target (the LAST stage, so a plain
+#                        `docker build -f Dockerfile.scanner .` builds it). It must
+#                        pass the release rule (`image-risk.py`: no fixable and no
+#                        language-package HIGH/CRITICAL finding).
+#   scanner-extended  -- OPT-IN (`--target scanner-extended`, or the
+#                        docker-compose.scanner-extended.yml override). The default
+#                        image plus the tools whose advisories have no compatible fix
+#                        today: grype, dockle, poutine, newman, cdxgen (+ its
+#                        atom jars), backstopjs, pa11y, pa11y-ci, checkov,
+#                        LicenseFinder, and pip. (dalfox was here until 2026-11-05;
+#                        its echo/v4 floor fixed it and it is back in `scanner`,
+#                        since 2026-11-20 as the dalfox 3 Rust release binary.)
+#                        It does NOT pass the release rule;
+#                        its findings are disclosed in docs/SECURITY-ACCEPTED-RISK.md.
+# In the default image the scanners for those tools skip LOUDLY
+# (`tool_not_installed`, "requires the scanner-extended image") -- see
+# src/services/scanners/extended-image.ts.
+
+# Base image pinned by digest, not by the mutable `node:22-alpine` tag.
+# OpenSSF Scorecard's Pinned-Dependencies check counts an unpinned `FROM` as an
+# unpinned dependency: the tag is republished, so two builds of the same commit
+# can produce different images. This digest is the multi-arch OCI index for
+# `node:22-alpine` (linux/amd64, arm64, arm/v6, arm/v7, ppc64le, s390x), so
+# pinning it does not tie the build to one architecture.
+#
+# Renovate bumps this digest weekly (`.github/renovate.json`, `docker.pinDigests`).
+# Without that, a digest pin would freeze the base image and silently accumulate
+# OS CVEs — pinning and automated updating are a pair, not alternatives.
+# Base: node 22.23.5 (LTS "Jod") on alpine 3.23. Node 20 is end-of-life since
+# 2026-04-30. 22.23.5 (released 2026-11-11) is an EXCEPTION to the 14-day
+# cooldown: the Node.js November 2026 security release fixes 7 HIGH CVEs
+# (HTTP/2, TLS) unpatched in 22.23.4. Digest = multi-arch index, Docker Hub 2026-11-19.
+FROM node:22.23.5-alpine3.23@sha256:6868d4695b947ee120bffaa463fecd68cde370d7bfec92955e7c8ac576b4f475 AS builder
+
+WORKDIR /app
+
+# Copy package files
+COPY package*.json ./
+
+# Install dependencies
+# `npm ci`, not `npm install` — resolved from package-lock.json so a rebuild
+# of the same commit cannot pick up a different dependency tree.
+RUN npm ci
+
+# Copy source code
+COPY tsconfig.json ./
+COPY src ./src
+
+# Build TypeScript
+RUN npm run build
+
+# ==========================================
+# GO SCANNER TOOLS (built from pinned release source)
+# ==========================================
+#
+# Eighteen scanners are Go programs. They used to arrive as vendor release
+# binaries (wget) or `go install` with Alpine's `go`, and the 0.2.0 image scan
+# found ~690 HIGH/CRITICAL advisories compiled into them: a Go binary carries
+# the standard library of whatever toolchain built it, plus every module version
+# it linked on release day. Bumping to the newest vendor releases did not clear
+# that (measured 2026-10-29: grype 0.120.1 / syft 1.54.1 ship go1.26.8, nuclei
+# 3.11.1 go1.26.5, all with fixable stdlib and module advisories).
+#
+# So this stage rebuilds each pinned release tag with ONE pinned toolchain and
+# raises only the modules listed in scanner-go-tools/floors.txt. Versions, main
+# packages, build tags and ldflags are in scanner-go-tools/tools.txt and mirror
+# each project's own release config. Sources and raised modules come through the
+# Go module proxy and are verified against sum.golang.org.
+#
+# Toolchain: go 1.27.4 (released 2026-11-10). A deliberate exception to the 14-day
+# release cooldown the other pins follow (operator ruling 2026-11-20, as for 1.27.3
+# on 2026-10-29): image-risk with the trivy DB of 2026-11-19T19:04Z reports stdlib
+# CVE-2026-97054 (HIGH) in every Go tool and the toolchain built with 1.27.3, fixed
+# only in 1.27.4 / 1.26.11, and the default image must not ship a fixable HIGH.
+# (1.27.3 itself was the 2026-10-29 exception for CVE-2026-111943.) The digest is
+# the multi-arch index for golang:1.27.4-alpine.
+#
+# Which binaries go where: all 17 are built here; the `scanner-base` stage copies
+# the 14 that scan clean, `scanner-extended` copies grype, dockle and poutine
+# (module advisories with no compatible fix today -- see floors.txt). dalfox left
+# this stage on 2026-11-20: dalfox 3 is a Rust rewrite, installed as a
+# checksum-pinned release binary (step 74).
+#
+# Update path: MANUAL, same as the checksum-pinned downloads further down. Bump a
+# tool's version in tools.txt, rebuild, re-run the image scan.
+FROM golang:1.27.4-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS gotools
+# vale needs cgo (tree-sitter); it is linked statically, so the musl version of
+# this stage does not have to match the runtime stage.
+RUN apk add --no-cache build-base
+COPY scanner-go-tools /build
+RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
+    for t in $(grep -v '^#' /build/tools.txt | cut -d'|' -f1); do sh /build/build.sh "$t" || exit 1; done \
+    && ls -la /out
+
+# Scanner runtime -- the layers BOTH images share. Not a release target itself:
+# the `scanner` (default) and `scanner-extended` stages at the end of this file
+# are built FROM it.
+FROM node:22.23.5-alpine3.23@sha256:6868d4695b947ee120bffaa463fecd68cde370d7bfec92955e7c8ac576b4f475 AS scanner-base
+
+# Get target architecture for multi-arch support
+ARG TARGETARCH
+
+WORKDIR /app
+
+# Install system dependencies for scanners
+RUN apk add --no-cache \
+    bash \
+    curl \
+    wget \
+    git \
+    python3 \
+    python3-dev \
+    py3-pip \
+    ruby \
+    jq \
+    ca-certificates \
+    openssl \
+    unzip \
+    build-base \
+    libffi-dev \
+    icu-dev \
+    openjdk17-jre-headless \
+    chromium \
+    chromium-chromedriver \
+    nss \
+    freetype \
+    harfbuzz \
+    ttf-freefont
+
+# Create directories
+RUN mkdir -p /scan-target /app/scan-results /app/tools
+
+# The npm CLI bundled with node 20 (10.8.x) carried 20+ HIGH findings in its own
+# dependencies (tar 6, glob 10, minimatch 9, cross-spawn, pacote, sigstore, ...).
+# npm stays in this image -- stryker, knip, libyear, c8 and jest run npm/npx at
+# scan time -- so it is upgraded instead. 11.21.2 (2026-11-04) is the newest npm 11
+# release past the 14-day cooldown (pinned 2026-11-20). npm 12 is deliberately not
+# taken: it blocks dependency lifecycle scripts and git/URL dependencies by default,
+# which changes how stryker, knip and jest install a scanned project. 11.21.2 bundles
+# undici 6.29.1 itself, so the in-place undici swap 11.21.1 needed is gone; the
+# "Release hygiene" step below asserts the bundled version instead.
+RUN npm install -g npm@11.21.2 && npm --version && npm cache clean --force
+
+# ==========================================
+# PINNED DEPENDENCY MANIFESTS
+# ==========================================
+#
+# Copied once, ahead of every tool install, so the individual `pip install` lines
+# below can name a hash-pinned requirements file instead of a bare package name.
+#
+# A bare `pip3 install bandit` resolves at BUILD time: two builds of this same
+# commit can install different versions, from artefacts nobody pinned. Each file
+# under scanner-requirements/ is `pip-compile --generate-hashes` output — every
+# transitive distribution pinned to an exact version AND a SHA-256 — and is
+# installed with `--require-hashes`, which makes pip REFUSE any artefact whose
+# digest does not match, and refuse the install outright if any dependency in the
+# closure is unpinned. The matching `.in` file is committed beside each `.txt` so
+# the lock can be regenerated (the command is in each file's header).
+#
+# scancode-toolkit (scancode-venv.txt) and mutmut (mutmut.txt) are locked this way too
+# since 2026-11-15: both resolve to the same pins on arm64 and amd64, every pinned
+# release was uploaded at least 14 days before the lock, and images built from both
+# locks on both arches ran scancode and mutmut (`chiso-py-proof-*`). Each `.in` notes
+# the caps it needed for the 14-day rule.
+# Not every pip install below is locked this way: checkov, semgrep, locust,
+# schemathesis, giskard and in-toto have closures that do not resolve on musl inside
+# the compile budget (in-toto was tried and timed out; the rest were not attempted).
+# Those lines are deliberately left unpinned rather than pinned to a half-resolved
+# set that would fail on arm64.
+COPY scanner-requirements /app/scanner-requirements
+
+# ==========================================
+# NODE-BASED SCANNER TOOLS (lockfile-pinned)
+# ==========================================
+#
+# Fifteen `npm install -g <pkg>` lines used to install these. `npm install`
+# evaluates a semver range against the registry AT BUILD TIME, so two builds of
+# this same commit could ship different tool versions and different transitive
+# trees, from artefacts nothing verified -- Scorecard's `npmCommand not pinned by
+# hash`, and a real reproducibility hole in a security scanner.
+#
+# `npm ci` against a committed package-lock.json is the fix. Every one of the
+# 1843 entries in that lockfile carries an `integrity` SHA-512, and `npm ci`
+# fails rather than silently resolving something else if the lock and the
+# manifest disagree. The pinned versions are exactly the ones the previously
+# built image shipped (read out of it with `npm ls -g --depth=0`), so this
+# changes how the tools are obtained, not which tools run.
+#
+# PATH picks up the bin shims; NODE_PATH restores the global-style module
+# resolution the tools relied on when they lived in /usr/local/lib/node_modules --
+# scanners/eslint-security.ts writes a config naming `security` and
+# `no-unsanitized` as plugins, and ESLint has to resolve those by bare name.
+# NODE_PATH is a FALLBACK path, consulted only after a package's own
+# node_modules, so it cannot shadow the backend's own dependencies in /app.
+#
+# `playwright`, `c8` and `newman` are deliberately NOT in this lockfile -- see the
+# note at each of their install lines below (newman has its own lockfile).
+#
+# WHY package.json CARRIES AN `overrides` BLOCK.
+# Committing a lockfile makes the scanner toolchain's transitive tree VISIBLE to
+# OSV for the first time. Those dependencies were always in the image; the old
+# `npm install -g` lines simply declared nothing for a scanner to read. Pinning
+# does not introduce the risk, it stops hiding it -- so the block exists to clear
+# what the lockfile now exposes, not to keep a number down.
+#
+# `overrides` forces the affected leaf packages (axios, tar, undici, qs, lodash,
+# tmp, diff, flatted, serialize-javascript, thrift, uuid, pacote, sigstore and
+# friends, dragged in by artillery / backstopjs / pa11y / cdxgen) to their lowest
+# non-vulnerable published version, each staying inside its current major line.
+#
+# Measured on this tree with scorecard v5.1.0 over `git archive HEAD` plus these
+# files: Vulnerabilities 8/10, "2 existing vulnerabilities detected". Both remain
+# because NO fixed release exists upstream, and both are recorded rather than
+# papered over:
+#   GHSA-jmr9-qjv8-65gv  extract-zip <=2.0.1, symlink path traversal. Reaches the
+#                        image through @puppeteer/browsers -> puppeteer, used by
+#                        backstopjs/pa11y/pa11y-ci. The vulnerable code path is
+#                        browser-archive extraction, which the two PUPPETEER_SKIP_*
+#                        flags below disable outright -- Chromium comes from apk.
+#                        @puppeteer/browsers 3.x drops extract-zip, but that is a
+#                        major bump underneath three scanners and is deliberately
+#                        NOT forced here on a code path that never executes.
+#   GHSA-j965-2qgj-vjmq  aws-sdk v2 region validation (low). artillery ->
+#                        sqs-consumer -> aws-sdk; the whole v2 line is affected and
+#                        no v2 fix exists.
+#
+# Every override below was verified to still BUILD AND RUN: a container build over
+# this exact lockfile ran the same `--version` checks as the verification stage at
+# the end of this file. That check is not ceremony -- an earlier revision of this
+# block also overrode @faker-js/faker, which fixed an advisory and broke `newman`
+# on startup. See the newman note below.
+#
+# Renovate keeps the override versions moving (`.github/renovate.json`, group
+# "scanner node tools"); a frozen override block would re-accumulate exactly what
+# it was added to clear.
+COPY scanner-tools/package.json scanner-tools/package-lock.json /opt/scanner-tools/
+# Both flags: puppeteer renamed this variable, and backstopjs/pa11y pull in
+# versions on either side of the rename. Chromium comes from apk above.
+ENV PUPPETEER_SKIP_DOWNLOAD=true
+ENV PUPPETEER_SKIP_CHROMIUM_DOWNLOAD=true
+#
+# cdxgen, backstopjs, pa11y and pa11y-ci are NOT in this lockfile any more: they
+# carry advisories with no compatible fix today and live in the opt-in
+# scanner-extended image (backend/scanner-extended-tools; installed at the end of
+# this file). Removing them from scanner-tools only pruned the lockfile -- no
+# remaining package moved version.
+# Browser downloads by npm install scripts are switched off for EVERY npm ci in
+# this file. Before, the lockfile's @playwright/browser-chromium dropped two
+# Chromium 153 glibc builds (661 MB) into /root/.cache/ms-playwright, and
+# chromedriver@152's script left an x86-64 chromedriver in /tmp -- binaries no
+# scanner used, that cannot run on musl, and that no scan fingerprinted. The
+# system chromium/chromedriver (apk, tracked by Alpine's secdb) are what
+# selenium-webdriver and the other browser tools use.
+ENV PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 \
+    CHROMEDRIVER_SKIP_DOWNLOAD=true
+RUN cd /opt/scanner-tools && npm ci --omit=dev && npm cache clean --force \
+    && ! test -e /root/.cache/ms-playwright \
+    && ! ls -d /tmp/*/chromedriver 2>/dev/null
+ENV PATH="/opt/scanner-tools/node_modules/.bin:${PATH}"
+ENV NODE_PATH="/opt/scanner-tools/node_modules"
+
+# ==========================================
+# CATEGORY 1: SAST (Static Application Security Testing)
+# ==========================================
+
+# 1. Semgrep (OpenGrep compatible) - Multi-language SAST
+RUN pip3 install --no-cache-dir semgrep --break-system-packages
+
+# 2. Bandit - Python SAST
+RUN pip3 install --no-cache-dir --require-hashes -r /app/scanner-requirements/bandit.txt --break-system-packages
+
+# 3. Gosec - Go SAST
+# Built from source in the `gotools` stage (scanner-go-tools/tools.txt) and
+# copied in below -- see "GO SCANNER TOOLS" at the top of this file.
+
+# 4. ESLint Security - JavaScript/TypeScript SAST
+# Installed from /opt/scanner-tools by `npm ci` -- see "NODE-BASED SCANNER TOOLS"
+# above. Kept out of `npm install -g` so the version is lockfile-pinned.
+
+# 5. PMD - Multi-language SAST (Java, JS, XML, etc.)
+# 7.29.0 (2026-10-30) is the newest release outside the 14-day cooldown (pinned
+# 2026-11-20). It bundles guava 33.7.2 itself, so the guava 33.7.1 -> 33.7.2 jar
+# swap 7.28.0 needed (one HIGH advisory) is gone; the `test` below fails the build
+# if a future PMD pin bundles an older guava. SHA-256 is the release's published
+# asset digest.
+RUN set -eu; \
+    PMD_ZIP="pmd-dist-7.29.0-bin.zip"; \
+    wget -q "https://github.com/pmd/pmd/releases/download/pmd_releases%2F7.29.0/${PMD_ZIP}"; \
+    echo "d27177c185b837fa57f097e482d1253468aa035379c5eb2671fa0a279109b179  ${PMD_ZIP}" | sha256sum -c -; \
+    unzip -q "$PMD_ZIP" -d /app/tools/; \
+    rm "$PMD_ZIP"; \
+    test -f /app/tools/pmd-bin-7.29.0/lib/guava-33.7.2-jre.jar; \
+    ln -s /app/tools/pmd-bin-7.29.0/bin/pmd /usr/local/bin/pmd; \
+    pmd --version
+
+# ==========================================
+# CATEGORY 2: DAST (Dynamic Application Security Testing)
+# ==========================================
+
+# 6. Nuclei - Fast vulnerability scanner
+# Built from source in the `gotools` stage (scanner-go-tools/tools.txt) and
+# copied in below -- see "GO SCANNER TOOLS" at the top of this file.
+
+# 7. OWASP ZAP - Web app scanner (cross-platform Java version)
+RUN wget -q https://github.com/zaproxy/zaproxy/releases/download/v2.17.0/ZAP_2.17.0_Crossplatform.zip \
+    && unzip -q ZAP_2.17.0_Crossplatform.zip -d /app/tools/ \
+    && ln -s /app/tools/ZAP_2.17.0/zap.sh /usr/local/bin/zap \
+    && chmod +x /app/tools/ZAP_2.17.0/zap.sh \
+    && rm ZAP_2.17.0_Crossplatform.zip
+
+# ==========================================
+# CATEGORY 3: SCA (Software Composition Analysis)
+# ==========================================
+
+# 8. Trivy - Container/dependency vulnerability scanner
+# Built from source in the `gotools` stage (scanner-go-tools/tools.txt) and
+# copied in below -- see "GO SCANNER TOOLS" at the top of this file.
+
+# 9. Grype - Container SCA -- scanner-extended image only (github.com/docker/docker
+# CVE-2026-41567/-42306, no fixed version on that module path). Built in the
+# `gotools` stage; copied in by the `scanner-extended` stage at the end.
+
+# ==========================================
+# CATEGORY 4: Secrets Detection
+# ==========================================
+
+# 10. Gitleaks - Secret detection
+# Built from source in the `gotools` stage (scanner-go-tools/tools.txt) and
+# copied in below -- see "GO SCANNER TOOLS" at the top of this file.
+
+# detect-secrets removed: redundant with Gitleaks
+
+# ==========================================
+# CATEGORY 5: IaC Security
+# ==========================================
+
+# 12. Checkov - IaC security scanner -- scanner-extended image only: it requires
+# `ecdsa`, whose CVE-2024-23342 (Minerva) has no fixed release. Installed by the
+# `scanner-extended` stage at the end of this file.
+
+# ==========================================
+# CATEGORY 6: Load Testing
+# ==========================================
+
+# 13. Locust - Python load testing
+RUN pip3 install --no-cache-dir locust --break-system-packages
+
+# 14. Artillery - Node.js load testing
+# Installed from /opt/scanner-tools by `npm ci` -- see "NODE-BASED SCANNER TOOLS"
+# above. Kept out of `npm install -g` so the version is lockfile-pinned.
+
+# k6 removed: replaced by pure TypeScript scanners
+
+# ==========================================
+# CATEGORY 7: API Testing
+# ==========================================
+
+# 16. Newman - Postman CLI for API testing -- scanner-extended image only
+# (@faker-js/faker 5.5.3 and node-forge 1.4.0, no compatible fix). Installed by
+# the `scanner-extended` stage at the end of this file, from its own lockfile.
+
+# 17. Pact - Contract testing
+# Installed from /opt/scanner-tools by `npm ci` -- see "NODE-BASED SCANNER TOOLS"
+# above. Kept out of `npm install -g` so the version is lockfile-pinned.
+
+# 18. RESTler - REST API fuzzing (Microsoft Research)
+# RESTler requires the .NET runtime. Install dotnet and the RESTler tool.
+#
+# The .NET runtime is now fetched as a PINNED, SHA-512-verified tarball instead of
+# `wget https://dot.net/v1/dotnet-install.sh && ./dotnet-install.sh --channel 8.0`.
+# The old form was a download-then-run of a redirect-backed, mutable script, and
+# `--channel 8.0` floated to whatever 8.0.x was newest on the build day, so the
+# runtime shipped in this image was never reproducible.
+#
+# 8.0.33 (released 2026-10-25) is an EXCEPTION to the 14-day cooldown, deliberate
+# and recorded (docs/SECURITY-ACCEPTED-RISK.md): 8.0.32 has HIGH
+# GHSA-p3jp-9v83-76w9, fixed in 8.0.33, and the default image must not ship a
+# fixable HIGH. (8.0.30 carried five HIGH runtime advisories fixed in 8.0.32.)
+# The two digests are the `hash` fields Microsoft publishes for these exact
+# artefacts in release-metadata/8.0/releases.json, and were recomputed locally
+# over the downloaded tarballs on 2026-11-04 (both matched). musl builds, because this is
+# an Alpine image; unknown architectures fail loudly rather than install a
+# glibc/wrong-arch runtime that would only break at scan time.
+#
+# NOT FIXED HERE, and pre-existing: `dotnet tool install` is an SDK command and
+# this installs the runtime only, so RESTler itself does not install — verified
+# against the built image, which has /usr/local/bin/dotnet but no `restler` and no
+# /root/.dotnet/tools. The trailing `|| echo` is what hides it. That behaviour is
+# deliberately left exactly as it was; this change is scoped to how the runtime is
+# obtained, not to the RESTler bug.
+RUN ARCH=$(uname -m); \
+    case "$ARCH" in \
+      x86_64) DOTNET_ARCH="x64"; \
+              DOTNET_SHA512="70d8a4f126a57459102b837233e03e68e345efdad5b8e5a37ff500b0e5ecfcfa49d465c890a4d974ca7df7e0d30bd0ede1976c21ede239ce704b0c6c8d931c46" ;; \
+      aarch64|arm64) DOTNET_ARCH="arm64"; \
+              DOTNET_SHA512="4a19f344d147804d6261d67cf484c214dfdf470ff9097522b87a8f684b1593fbbd3c7ee4989936d0d8d62b40deb8d53710f946d54a3430ed721be592fa453ca4" ;; \
+      *) echo "FATAL: no pinned .NET runtime for architecture $ARCH" >&2; exit 1 ;; \
+    esac; \
+    TARBALL="dotnet-runtime-8.0.33-linux-musl-${DOTNET_ARCH}.tar.gz"; \
+    wget -q "https://builds.dotnet.microsoft.com/dotnet/Runtime/8.0.33/${TARBALL}" \
+    && echo "${DOTNET_SHA512}  ${TARBALL}" | sha512sum -c - \
+    && mkdir -p /usr/share/dotnet \
+    && tar -xzf "$TARBALL" -C /usr/share/dotnet \
+    && rm -f "$TARBALL" \
+    && ln -s /usr/share/dotnet/dotnet /usr/local/bin/dotnet \
+    && dotnet --list-runtimes
+
+# Kept as a SEPARATE, failure-tolerant layer on purpose. Folding it back into the
+# chain above would put the runtime's checksum check under the same trailing
+# `|| echo`, so a digest mismatch — the one event the pin exists to catch — would
+# be swallowed and the build would go green with no .NET at all.
+RUN dotnet tool install --global RESTlerFuzzer --version 9.2.4 \
+    && ln -s /root/.dotnet/tools/restler /usr/local/bin/restler \
+    || echo "RESTler install completed with warnings"
+
+# ==========================================
+# CATEGORY 8: Browser/Visual Testing
+# ==========================================
+
+# 19. Playwright - Browser automation: NOT installed (scanner reports a loud skip).
+# Playwright's browsers are glibc builds, and `playwright install --with-deps`
+# needs apt-get. The old line here (`npm install -g playwright && npx playwright
+# install chromium --with-deps || true`) therefore failed on Alpine on EVERY
+# architecture (`sh: apt-get: not found ... Failed to install browsers`), left an
+# unpinned global CLI (1.64.1, skewed from the lockfile's 1.63.0), and every
+# Playwright scan read as a clean pass. scanners/playwright.ts now probes for a
+# Playwright browser and, finding none, returns `tool_not_installed` (a coverage
+# gap). Browser tests belong in the target's own CI on a glibc image.
+
+# 20. BackstopJS - Visual regression testing -- scanner-extended image only
+# (puppeteer 22 -> extract-zip, no fixed release; express -> body-parser 1.20.8).
+# Installed from backend/scanner-extended-tools by the `scanner-extended` stage.
+
+# 21. Pa11y / pa11y-ci - Accessibility testing -- scanner-extended image only.
+# They moved there for puppeteer 24 -> @puppeteer/browsers 2.x -> extract-zip (no
+# fixed release). pa11y 10 / pa11y-ci 5 (pinned 2026-11-20) are on puppeteer 25 ->
+# @puppeteer/browsers 3.x, which no longer pulls extract-zip; they stay in the
+# extended image until a default-image build with them passes image-risk.
+# The default image keeps axe-core for accessibility. Installed from
+# backend/scanner-extended-tools by the `scanner-extended` stage.
+
+# Selenium WebDriver (uses system chromium-chromedriver already installed)
+# Installed from /opt/scanner-tools by `npm ci` -- see "NODE-BASED SCANNER TOOLS"
+# above. Kept out of `npm install -g` so the version is lockfile-pinned.
+
+# ==========================================
+# CATEGORY 9: Supply Chain Security
+# ==========================================
+
+# 22. Syft - SBOM generator
+# Built from source in the `gotools` stage (scanner-go-tools/tools.txt) and
+# copied in below -- see "GO SCANNER TOOLS" at the top of this file.
+
+# 23. in-toto - Supply chain attestation
+RUN pip3 install --no-cache-dir in-toto --break-system-packages
+
+# 24. Cosign - Sigstore signing for attestations
+# Built from source in the `gotools` stage (scanner-go-tools/tools.txt) and
+# copied in below -- see "GO SCANNER TOOLS" at the top of this file.
+
+# ==========================================
+# CATEGORY 10: Policy & Reporting
+# ==========================================
+
+# 25. OPA (Open Policy Agent) - Policy as code
+# Built from source in the `gotools` stage (scanner-go-tools/tools.txt) and
+# copied in below -- see "GO SCANNER TOOLS" at the top of this file.
+
+# 26. Allure - REMOVED from the image (2026-10-29). The pipeline stopped calling
+# it in v2 (pipeline.ts: "allure removed in v2"; runAllure has no caller), so the
+# 2.39.0 distribution shipped only unused jars -- 27 of the image's HIGH/CRITICAL
+# findings (jackson-core/databind, freemarker, jsoup). allure.ts is kept as the
+# deprecated adapter it already was.
+
+# 27. Conftest - Policy testing for structured data (Kubernetes, Terraform, etc.)
+# Built from source in the `gotools` stage (scanner-go-tools/tools.txt) and
+# copied in below -- see "GO SCANNER TOOLS" at the top of this file.
+
+# garak removed: config-detection-only mode provides minimal value
+# pip-audit removed: redundant with Trivy + Grype SCA coverage
+
+# ==========================================
+# CATEGORY 11: Container Hardening
+# ==========================================
+
+# 28. Dockle - Container image security linter (Apache-2.0) -- scanner-extended
+# image only (github.com/docker/docker CVE-2026-41567/-42306, no fixed version on
+# that module path; no dockle release since 2025-01). Hadolint below stays.
+
+# 29. Hadolint - Dockerfile best practices linter (GPL-3.0)
+# Complements Dockle (CIS) with lint-level Dockerfile checks
+# 2.15 renamed the assets to lowercase `hadolint-linux-<arch>`. The SHA-256s are the
+# release's published asset digests.
+RUN ARCH=$(uname -m); \
+    if [ "$ARCH" = "aarch64" ] || [ "$ARCH" = "arm64" ]; then HADOLINT_ARCH="arm64"; \
+      HADOLINT_SHA256="f6198ef8090f404dbb771abfee086eb8c48ac177f30da7fd3510aca35b344b5d"; \
+    else HADOLINT_ARCH="x86_64"; \
+      HADOLINT_SHA256="c7187db94eeeeca956519a6af171adc31453941a1e777961f6e680f697c8c507"; fi && \
+    wget -q https://github.com/hadolint/hadolint/releases/download/v2.15.1/hadolint-linux-${HADOLINT_ARCH} \
+    && echo "${HADOLINT_SHA256}  hadolint-linux-${HADOLINT_ARCH}" | sha256sum -c - \
+    && chmod +x hadolint-linux-${HADOLINT_ARCH} \
+    && mv hadolint-linux-${HADOLINT_ARCH} /usr/local/bin/hadolint \
+    && which hadolint || (echo "FATAL: hadolint install failed" && exit 1)
+
+# ==========================================
+# CATEGORY 14: AI Code Quality
+# ==========================================
+
+# 37. ScanCode Toolkit - Snippet-level license detection (Apache-2.0)
+#
+# ISOLATED IN ITS OWN VIRTUALENV, because scancode and checkov have a genuinely
+# irreconcilable dependency:
+#   scancode-toolkit 32.0.2 requires spdx_tools==0.7.0rc0  -> module `spdx`
+#   checkov 3.3.8            requires spdx-tools>=0.8.0    -> module `spdx_tools`
+# 0.8 renamed the module, so only one can win in a shared site-packages. The
+# previous recipe installed scancode and then "restored" spdx-tools to 0.8 for
+# checkov's benefit — which left scancode importing a module that no longer
+# existed. Every scancode run died with
+#   ModuleNotFoundError: No module named 'spdx'
+# before writing output, and the scanner reported `tool_not_installed` even
+# though /usr/bin/scancode was present. Verified by downgrading in a live
+# container: scancode then completed in 27s and produced output, and checkov
+# immediately broke with `No module named 'spdx_tools.spdx'`. A venv gives each
+# tool the version it actually requires instead of trading one breakage for
+# the other.
+# `setuptools<81` is explicit and the bound is load-bearing. Python 3.12 venvs no
+# longer seed setuptools, and scancode's spdx package does
+# `__import__("pkg_resources").declare_namespace(__name__)` at import time —
+# but setuptools 81 REMOVED pkg_resources, so a bare `--upgrade setuptools`
+# installs a version that cannot satisfy it and the build dies with
+# ModuleNotFoundError: No module named 'pkg_resources'. Pin, do not upgrade.
+# `click~=8.1.0` INSIDE the venv is equally load-bearing. scancode-toolkit
+# 32.0.2 (what the resolver lands on here; newer releases need deps that do not
+# resolve on this image) declares mutually-exclusive options that Click 8.5
+# treats as always "set" (8.4.2 was checked working on 2026-10-10; 8.5.0 is the
+# version reproduced broken, and the 8.1 line is what the self-test proves):
+# with click 8.5.0 every run, even a bare
+# `scancode --license --json-pp out.json dir`, dies with
+#   Error: The option --strip-root cannot be used together with the
+#   --full-root option(s) and --full-root is used.
+# `scancode --version` still works, so only the 27b self-test below caught it.
+# The click pin further down is for the SYSTEM site-packages and never reached
+# this venv. Pinning scancode-toolkit itself also stops ~2 min of backtracking.
+# scancode-venv.in carries both constraints (click~=8.1.0, pluggy>=1.6,<1.7) into
+# the hashed lock. Two of its packages are built from sdists (scancode-toolkit
+# 32.0.2 has no wheel for 3.12; pyicu). `--no-build-isolation` builds them with
+# the venv's own hash-checked setuptools and wheel, not with whatever setuptools
+# and wheel an isolated build would fetch unhashed.
+# `pluggy<1.7` likewise: plugincode 32.0.0 (scancode 32.0.2's plugin loader)
+# fails at import under pluggy 1.7.0 with "ValueError: did not find any
+# 'pre_scan' hooks in <module 'plugincode.pre_scan'>", so even
+# `scancode --version` dies. Reproduced on a clean build 2026-10-29; the
+# 2026-10-10 image that works carries pluggy 1.6.0.
+# pip is uninstalled from the venv once scancode is in. Nothing runs it after the
+# build, and pip vendors its own certifi/urllib3/msgpack/setuptools copies
+# (pip/_vendor/vendor.txt), which image scanners report against the venv. The
+# system pip3 stays: the pytest and libyear scanners call it at scan time.
+RUN python3 -m venv /opt/scancode-venv \
+    && /opt/scancode-venv/bin/pip install --no-cache-dir --require-hashes -r /app/scanner-requirements/scancode-venv-bootstrap.txt \
+    && /opt/scancode-venv/bin/pip install --no-cache-dir --require-hashes -r /app/scanner-requirements/scancode-venv-setuptools.txt \
+    && /opt/scancode-venv/bin/pip install --no-cache-dir --require-hashes --no-build-isolation -r /app/scanner-requirements/scancode-venv.txt \
+    && ln -sf /opt/scancode-venv/bin/scancode /usr/local/bin/scancode \
+    && /opt/scancode-venv/bin/python -c "import spdx" \
+    && /opt/scancode-venv/bin/python -m pip uninstall -y pip \
+    && pip3 install --no-cache-dir 'spdx-tools>=0.8.0,<0.9.0' 'click~=8.1.0' --break-system-packages \
+    && python3 -c "import spdx_tools.spdx"
+
+# scancode 32.0.2 reads a PDF with pdfminer.six (textcode/pdf.py) and closes the
+# parser with contextlib.closing(). pdfminer.six 20260107, which the install
+# above resolves to, has no PDFParser.close(): EVERY PDF ended in
+#   AttributeError: 'PDFParser' object has no attribute 'close'
+# and was reported as a file scancode could not analyse (measured in this image
+# 2026-11-14; with pdfminer.six 20250506 the same PDF is read). Holding the
+# parser of untrusted files back at an old release would hold it back from its
+# later fixes, so the one line is changed instead: the parser needs no close,
+# the file it reads is closed by the enclosing `with open(...)`. The check
+# fails the build when the line is no longer there to change and the parser
+# still has no close() (a scancode upgrade: re-measure, then drop this step).
+RUN F="$(/opt/scancode-venv/bin/python -c 'import textcode.pdf as p; print(p.__file__)')" \
+    && sed -i 's/contextlib\.closing(PDFParser(pdf_file))/contextlib.nullcontext(PDFParser(pdf_file))/' "$F" \
+    && /opt/scancode-venv/bin/python -c "import inspect, textcode.pdf as p; from pdfminer.pdfparser import PDFParser; assert hasattr(PDFParser, 'close') or 'closing(PDFParser(' not in inspect.getsource(p), 'textcode/pdf.py closes a PDFParser that has no close()'"
+
+# 38. mutmut - Python mutation testing (BSD-3-Clause). mutmut.in is constrained by
+# pytest.txt, so the packages the two share stay on pytest.txt's versions. mutmut
+# 3.8.1 needs click>=8.4.2, so the system click is 8.5.0 (as it already was with the
+# unpinned install), not the click~=8.1.0 installed with spdx-tools above.
+RUN pip3 install --no-cache-dir --require-hashes -r /app/scanner-requirements/mutmut.txt --break-system-packages
+
+# 47. pytest + reporting plugins for test runner scanner
+RUN pip3 install --no-cache-dir --require-hashes -r /app/scanner-requirements/pytest.txt --break-system-packages
+
+# 39. Schemathesis - Schema-driven API testing (MIT)
+RUN pip3 install --no-cache-dir schemathesis --break-system-packages
+
+# 40. Stryker Mutator - JS/TS mutation testing (Apache-2.0)
+# Installed via npx at runtime, no build-time install needed
+
+# 41. Pitest - Java mutation testing (Apache-2.0)
+# Runs via Maven/Gradle plugin, no standalone install needed
+
+# 42. AFL++ - Coverage-guided fuzzing (Apache-2.0)
+RUN apk add --no-cache afl++ 2>/dev/null || echo "AFL++ not available on Alpine — will skip at runtime"
+
+# ==========================================
+# CATEGORY 15: Code Quality & Dead Code
+# ==========================================
+
+# 49. Knip - JS/TS dead code detection (ISC)
+# Runs via npx at runtime, no build-time install needed
+
+# 50. Oxlint - Fast JS/TS linter (MIT)
+# Installed from /opt/scanner-tools by `npm ci` -- see "NODE-BASED SCANNER TOOLS"
+# above. Kept out of `npm install -g` so the version is lockfile-pinned.
+
+# 51. jscpd - Cross-language copy-paste detection (MIT)
+# Installed from /opt/scanner-tools by `npm ci` -- see "NODE-BASED SCANNER TOOLS"
+# above. Kept out of `npm install -g` so the version is lockfile-pinned.
+# Pinned to the pure-TypeScript 4.x line: jscpd 5.x is a per-platform Rust binary
+# with no linux/arm64 musl build, and failed here with "Unsupported platform
+# linux/arm64". The self-test below runs it, so a jscpd that cannot start fails the build.
+
+# 52. Ruff - Ultra-fast Python linter (MIT)
+RUN pip3 install --no-cache-dir --require-hashes -r /app/scanner-requirements/ruff.txt --break-system-packages
+
+# 53. PHPStan - PHP static analysis (MIT) — optional, PHP projects only
+RUN apk add --no-cache php82 php82-phar php82-json php82-mbstring php82-openssl php82-tokenizer composer 2>/dev/null && \
+    composer global require phpstan/phpstan 2>/dev/null && \
+    ln -sf /root/.composer/vendor/bin/phpstan /usr/local/bin/phpstan \
+    && which phpstan && echo "PHPStan installed" \
+    || echo "PHPStan unavailable — scanner will skip at runtime"
+
+# 54. typos - Source code spell checker (MIT/Apache-2.0)
+RUN ARCH=$(uname -m); \
+    if [ "$ARCH" = "aarch64" ] || [ "$ARCH" = "arm64" ]; then TYPOS_ARCH="aarch64-unknown-linux-musl"; \
+      TYPOS_SHA256="63b7d4478d467a61fe47cdb3162f720c6797856e61a04f7e125d1cdc282488b8"; \
+    else TYPOS_ARCH="x86_64-unknown-linux-musl"; \
+      TYPOS_SHA256="6155d4114f9a0f5b8f6d4fda96266c9d5f6add71df80da7f684ee5e72eb14588"; fi && \
+    wget -q https://github.com/crate-ci/typos/releases/download/v1.52.0/typos-v1.52.0-${TYPOS_ARCH}.tar.gz \
+    && echo "${TYPOS_SHA256}  typos-v1.52.0-${TYPOS_ARCH}.tar.gz" | sha256sum -c - \
+    && tar -xzf typos-v1.52.0-${TYPOS_ARCH}.tar.gz \
+    && (mv ./typos /usr/local/bin/ 2>/dev/null || mv typos /usr/local/bin/) \
+    && rm -f typos-v1.52.0-${TYPOS_ARCH}.tar.gz \
+    && which typos && echo "typos installed" \
+    || echo "typos unavailable on this architecture — scanner will skip at runtime"
+
+# 55. Vale - Documentation prose linter (MIT)
+# Built from source in the `gotools` stage (scanner-go-tools/tools.txt) and
+# copied in below -- see "GO SCANNER TOOLS" at the top of this file.
+
+# 56. Libyear - pure TypeScript scanner, no external binary needed
+
+# ==========================================
+# CATEGORY 16: CI/CD & Infrastructure Security
+# ==========================================
+
+# 57. actionlint - GitHub Actions linter (MIT)
+# Built from source in the `gotools` stage (scanner-go-tools/tools.txt) and
+# copied in below -- see "GO SCANNER TOOLS" at the top of this file.
+
+# 58. Poutine - CI/CD pipeline security (Apache-2.0) -- scanner-extended image
+# only (go-git/go-billy v6 pre-release pseudo-versions; the fixed tags do not
+# compile with poutine 1.1.6). actionlint stays in the default image.
+
+# 59. OpenSSF Scorecard - Supply chain security scoring (Apache-2.0)
+# Built from source in the `gotools` stage (scanner-go-tools/tools.txt) and
+# copied in below -- see "GO SCANNER TOOLS" at the top of this file.
+
+# 60. Kubeconform - K8s manifest validation (Apache-2.0)
+# Built from source in the `gotools` stage (scanner-go-tools/tools.txt) and
+# copied in below -- see "GO SCANNER TOOLS" at the top of this file.
+
+# 61. KubeLinter - K8s security linting (Apache-2.0)
+# Built from source in the `gotools` stage (scanner-go-tools/tools.txt) and
+# copied in below -- see "GO SCANNER TOOLS" at the top of this file.
+
+# ==========================================
+# CATEGORY 17: Additional SCA & Compliance
+# ==========================================
+
+# 62. cargo-audit - Rust SCA (MIT/Apache-2.0)
+# The asset names carry the version (`cargo-audit-<target>-v<ver>.tgz`). The old URL
+# left it out, so it 404'd, the `|| echo` hid that, and cargo-audit was never
+# installed on either arch. Upstream ships a musl build for x86_64 only (aarch64 is
+# glibc-only and does not run on Alpine), so arm64 images still go without it and
+# the adapter reports an error there, never a clean run.
+RUN ARCH=$(uname -m); \
+    CA_ARCH="x86_64-unknown-linux-musl"; \
+    if [ "$ARCH" = "x86_64" ]; then \
+      wget -q https://github.com/rustsec/rustsec/releases/download/cargo-audit%2Fv0.22.2/cargo-audit-${CA_ARCH}-v0.22.2.tgz \
+      && echo "7fb9497f8594b389e5fce5ef9b92db08432996895b2e0c5a0167a69ed445c428  cargo-audit-${CA_ARCH}-v0.22.2.tgz" | sha256sum -c - \
+      && tar -xzf cargo-audit-${CA_ARCH}-v0.22.2.tgz \
+      && find . -name cargo-audit -type f -exec mv {} /usr/local/bin/ \; ; \
+      rm -rf cargo-audit-*; \
+    fi; \
+    which cargo-audit && echo "cargo-audit installed" \
+    || echo "cargo-audit unavailable on $ARCH — scanner will skip at runtime"
+
+# 63. Spectral - OpenAPI/AsyncAPI spec linter (Apache-2.0)
+# Installed from /opt/scanner-tools by `npm ci` -- see "NODE-BASED SCANNER TOOLS"
+# above. Kept out of `npm install -g` so the version is lockfile-pinned.
+
+# 64. dotenv-linter - .env file linter (MIT)
+# 4.0.0 publishes Alpine builds (`dotenv-linter-alpine-<arch>.tar.gz`) for both
+# arches; 3.3.0's aarch64 musl asset did not exist, so arm64 images went without
+# it. The SHA-256s are the release's published asset digests.
+RUN ARCH=$(uname -m); \
+    if [ "$ARCH" = "aarch64" ] || [ "$ARCH" = "arm64" ]; then DEL_ARCH="alpine-aarch64"; \
+      DEL_SHA256="819153e4f43ce016ebd076653e611431d5207e4fa5623a83028dfca92b1c3201"; \
+    else DEL_ARCH="alpine-x86_64"; \
+      DEL_SHA256="88a9f2ccfbfea621e5b4691246c419de71d79c7596def888849496695cd8a082"; fi && \
+    wget -q https://github.com/dotenv-linter/dotenv-linter/releases/download/v4.0.0/dotenv-linter-${DEL_ARCH}.tar.gz \
+    && echo "${DEL_SHA256}  dotenv-linter-${DEL_ARCH}.tar.gz" | sha256sum -c - \
+    && tar -xzf dotenv-linter-${DEL_ARCH}.tar.gz \
+    && mv dotenv-linter /usr/local/bin/ \
+    && rm -f dotenv-linter-${DEL_ARCH}.tar.gz \
+    && which dotenv-linter && echo "dotenv-linter installed" \
+    || echo "dotenv-linter unavailable on this architecture — scanner will skip at runtime"
+
+# 65. LicenseFinder - License compliance (MIT) -- scanner-extended image only
+# (license_finder requires rubyzip < 3; rubyzip 2.4.1 carries CVE-2026-85396, fixed
+# only in 3.4.0). ScanCode stays in the default image for licence detection.
+
+# 66. cdxgen - CycloneDX SBOM generator (Apache-2.0) -- scanner-extended image only
+# (@appthreat/atom jars pinned exactly by cdxgen; body-parser 2.3.0). Syft stays in
+# the default image for SBOMs. Installed from backend/scanner-extended-tools.
+
+# ==========================================
+# CATEGORY 19: New v2 Tools
+# ==========================================
+
+# 68. lychee - Async link checker (MIT/Apache-2.0)
+# lychee tags releases as `lychee-vX.Y.Z`, not `vX.Y.Z`, and its asset filenames
+# carry no version -- so the old
+#   .../download/v0.23.0/lychee-v0.23.0-x86_64-unknown-linux-musl.tar.gz
+# 404'd on both counts and lychee was never installed. Its install block tolerates
+# that, but the tool-verification stage below runs a bare `lychee --version`, so a
+# silently missing binary failed the image build with `/bin/sh: lychee: not found`.
+# Prebuilt musl binaries exist for both arches, so the cargo fallback is no longer
+# the ARM64 path. From 0.24 the tarball holds a `lychee-<target>/` directory with the
+# binary inside it (0.23 had the binary at its root).
+RUN ARCH=$(uname -m); \
+    case "$ARCH" in \
+      aarch64|arm64) LYCHEE_TARGET="aarch64-unknown-linux-musl"; \
+        LYCHEE_SHA256="5d0b0e3aeab240f41920c633a6eaf97599be6eedda034b36e858ede7dba5e535" ;; \
+      *) LYCHEE_TARGET="x86_64-unknown-linux-musl"; \
+        LYCHEE_SHA256="73657a111819a30c47c08352896796f23d64e4eb2b3ed39b6d32149241566fc5" ;; \
+    esac; \
+    TARBALL="lychee-${LYCHEE_TARGET}.tar.gz"; \
+    wget -q "https://github.com/lycheeverse/lychee/releases/download/lychee-v0.24.2/${TARBALL}" \
+      && echo "${LYCHEE_SHA256}  ${TARBALL}" | sha256sum -c - \
+      && tar -xzf "$TARBALL" \
+      && mv "lychee-${LYCHEE_TARGET}/lychee" /usr/local/bin/ \
+      && rm -r "lychee-${LYCHEE_TARGET}" \
+      && rm -f "$TARBALL"; \
+    which lychee && echo "lychee installed" \
+    || echo "lychee unavailable — scanner will skip at runtime"
+
+# 69. axe-core CLI - WCAG accessibility testing (MPL-2.0)
+# Installed from /opt/scanner-tools by `npm ci` -- see "NODE-BASED SCANNER TOOLS"
+# above. Kept out of `npm install -g` so the version is lockfile-pinned.
+
+# 70. c8 - Native V8 code coverage (ISC)
+# Global for the same measured reason as playwright: scanners/c8.ts runs
+# `npx --yes c8 ...`, and `npx --yes c8` resolves the global 12.0.0 in the shipped
+# image. From a non-global prefix `--yes` would fetch c8 from the registry instead.
+RUN npm install -g c8 \
+    && which c8 || (echo "FATAL: c8 install failed" && exit 1)
+
+# 70b. coverage.py - Python code coverage (Apache-2.0)
+RUN pip3 install --no-cache-dir --require-hashes -r /app/scanner-requirements/coverage.txt --break-system-packages
+
+# 73. sqlmap - SQL injection testing (GPL-2.0)
+RUN pip3 install --no-cache-dir --require-hashes -r /app/scanner-requirements/sqlmap.txt --break-system-packages \
+    && which sqlmap || (echo "FATAL: sqlmap install failed" && exit 1)
+
+# 74. dalfox - XSS scanner (MIT)
+# dalfox 3 is a Rust rewrite (no go.mod), so it is no longer built in the `gotools`
+# stage: the static musl release binary is installed instead, like typos, lychee
+# and the other Rust tools. 3.2.4 (2026-10-07) is the newest release past the 14-day
+# cooldown (pinned 2026-11-20). The SHA-256s are the release's published asset
+# digests. dalfox 3 has no headless browser: DOM-based XSS is found by static
+# analysis of the page's JavaScript (its `A` findings).
+RUN ARCH=$(uname -m); \
+    if [ "$ARCH" = "aarch64" ] || [ "$ARCH" = "arm64" ]; then DALFOX_TARGET="linux-aarch64-musl"; \
+      DALFOX_SHA256="fd56b0b7da2d06868cd73b504f41d21314629feffcd5bdc97718db1c9dd2fa70"; \
+    else DALFOX_TARGET="linux-x86_64-musl"; \
+      DALFOX_SHA256="c11cfd2f8261973f0a2a2a1eba5a147ce77712a29acfa6343f9847fb8bb7eca2"; fi && \
+    TARBALL="dalfox-v3.2.4-${DALFOX_TARGET}.tar.gz" && \
+    wget -q "https://github.com/hahwul/dalfox/releases/download/v3.2.4/${TARBALL}" \
+    && echo "${DALFOX_SHA256}  ${TARBALL}" | sha256sum -c - \
+    && tar -xzf "$TARBALL" \
+    && mv "dalfox-v3.2.4-${DALFOX_TARGET}/dalfox" /usr/local/bin/dalfox \
+    && rmdir "dalfox-v3.2.4-${DALFOX_TARGET}" \
+    && rm -f "$TARBALL" \
+    && dalfox --version | grep -qx 'dalfox 3.2.4' \
+    || (echo "FATAL: dalfox install failed" && exit 1)
+
+# 75. ffuf - Web fuzzer (MIT)
+# Built from source in the `gotools` stage (scanner-go-tools/tools.txt) and
+# copied in below -- see "GO SCANNER TOOLS" at the top of this file.
+
+# 76. Socket.dev CLI - Supply chain attack detection (MIT)
+# Installed from /opt/scanner-tools by `npm ci` -- see "NODE-BASED SCANNER TOOLS"
+# above. Kept out of `npm install -g` so the version is lockfile-pinned.
+
+# 77. Giskard - LLM vulnerability detection (Apache-2.0)
+RUN pip3 install --no-cache-dir giskard --break-system-packages 2>/dev/null \
+    || echo "Giskard install optional — large dependency, scanner degrades gracefully"
+
+# ==========================================
+# GO SCANNER TOOLS -- from the `gotools` stage
+# ==========================================
+# The 14 tools that scan clean. grype, dockle and poutine are built in the same
+# stage but copied only by `scanner-extended`.
+# Copied late on purpose: a tool bump then rebuilds only the layers below, not
+# the pip/npm installs above.
+COPY --from=gotools /out/gosec /out/nuclei /out/trivy /out/syft /out/gitleaks \
+     /out/cosign /out/opa /out/conftest /out/vale /out/scorecard /out/kubeconform \
+     /out/kube-linter /out/actionlint /out/ffuf /usr/local/bin/
+
+# The Go TOOLCHAIN itself. gosec type-checks the scan target with `go` at scan
+# time (go/packages runs `go list`), so the image needs one. It used to be
+# Alpine's apk `go` (1.25.10): its /usr/bin/go, vet, compile, ... carry 14 fixable
+# HIGH stdlib advisories (CVE-2026-111943 among them), and `trivy image` -- so
+# image-risk -- never reported them, because binaries owned by an OS package are
+# matched only against the distro's secdb, which lists none for them (found by
+# extracting the binaries and running `trivy rootfs` on them, 2026-10-29).
+# So the image now carries the SAME go 1.27.4 toolchain that built the tools,
+# from the digest-pinned `gotools` stage, and no apk go at all.
+# GOTOOLCHAIN=local: the golang image sets that via ENV (its go.env says
+# `auto`), and Alpine's go was local too. `auto` would let a scan target's
+# go.mod make the scanner DOWNLOAD and run a different, unpinned toolchain.
+COPY --from=gotools /usr/local/go /usr/local/go
+ENV PATH=/usr/local/go/bin:${PATH} \
+    GOTOOLCHAIN=local
+RUN go version | grep -q ' go1.27.4 ' \
+    && test "$(go env GOROOT)" = /usr/local/go \
+    && test "$(go env GOTOOLCHAIN)" = local \
+    && ! test -e /usr/bin/go && ! test -e /usr/lib/go \
+    && go version
+# gosec self-test against THIS toolchain. gosec type-checks with the x/tools it
+# links, which must be able to read the export data this go writes; when it
+# cannot, gosec reports "Golang errors", skips SSA and silently drops its taint
+# rules while the AST rules still fire (seen 2026-10-29: x/tools v0.49.0 vs go
+# 1.27.3, fixed by the x/tools floor in scanner-go-tools/floors.txt). The probe
+# has one AST finding (G401, md5) and one taint finding (G702, command injection
+# from os.Args), so the build fails if either half stops working. The probe
+# source is only analysed, never built or run. It lives on a tmpfs mount, so
+# nothing from the test (source, build cache) is left in the layer.
+RUN --mount=type=tmpfs,target=/tmp/gosec-selftest \
+    set -e; d=/tmp/gosec-selftest; mkdir -p "$d/src"; cd "$d/src" \
+    && printf 'module selftest\n\ngo 1.27\n' > go.mod \
+    && printf '%s\n' 'package main' 'import (' '"crypto/md5"' '"fmt"' '"os"' '"os/exec"' ')' \
+         'func main() {' 'fmt.Println(md5.Sum([]byte("x")))' \
+         '_ = exec.Command("sh", "-c", os.Args[1]).Run()' '}' > main.go \
+    && GOCACHE="$d/cache" GOFLAGS=-mod=mod gosec -fmt=json -quiet ./... > "$d/out.json" || true; \
+    python3 -c "import json,sys; d=json.load(open('$d/out.json')); e=d.get('Golang errors') or {}; r=sorted({i['rule_id'] for i in d['Issues']}); print('gosec self-test:', r, 'type errors:', e); sys.exit(0 if not e and {'G401','G702'} <= set(r) else 1)"
+# Nuclei templates: a pinned projectdiscovery/nuclei-templates release, checked
+# against its SHA-256 and unpacked where the `scanner` user can read it. The old
+# `nuclei -update-templates` ran as root and wrote /root/nuclei-templates (14,104
+# templates), which the scanner user cannot open (/root is 0700), so nuclei
+# always reported no_scanner_templates. The adapter finds this directory
+# (nuclei.ts resolveTemplateRoots); an operator mount at /nuclei-templates still
+# adds to it, and nuclei loads a template ID once however many roots carry it.
+# Bump both ARGs together; the checksum is of GitHub's tag archive.
+ARG NUCLEI_TEMPLATES_VERSION=10.5.1
+ARG NUCLEI_TEMPLATES_SHA256=30fe1cfaced4635f886e4a2673641bba86998dceec28e468274524e789aa56eb
+LABEL org.codehardener.nuclei-templates.version="v${NUCLEI_TEMPLATES_VERSION}" \
+      org.codehardener.nuclei-templates.sha256="${NUCLEI_TEMPLATES_SHA256}" \
+      org.codehardener.nuclei-templates.path="/opt/nuclei-templates"
+RUN set -e; \
+    wget -q -O /tmp/nuclei-templates.tar.gz \
+      "https://github.com/projectdiscovery/nuclei-templates/archive/refs/tags/v${NUCLEI_TEMPLATES_VERSION}.tar.gz"; \
+    echo "${NUCLEI_TEMPLATES_SHA256}  /tmp/nuclei-templates.tar.gz" | sha256sum -c -; \
+    mkdir -p /opt/nuclei-templates; \
+    tar -xzf /tmp/nuclei-templates.tar.gz -C /opt/nuclei-templates --strip-components=1; \
+    rm /tmp/nuclei-templates.tar.gz; \
+    echo "v${NUCLEI_TEMPLATES_VERSION}" > /opt/nuclei-templates/.codehardener-version; \
+    chown -R root:root /opt/nuclei-templates; \
+    chmod -R a+rX,go-w /opt/nuclei-templates; \
+    n=$(find /opt/nuclei-templates -name '*.yaml' | wc -l); \
+    echo "nuclei-templates v${NUCLEI_TEMPLATES_VERSION}: $n templates"; \
+    test "$n" -gt 0
+
+# ffuf wordlist for directory fuzzing
+RUN mkdir -p /app/tools/wordlists && \
+    wget -q https://raw.githubusercontent.com/danielmiessler/SecLists/master/Discovery/Web-Content/common.txt \
+        -O /app/tools/wordlists/common.txt 2>/dev/null || true
+
+# Clean up Go installation (keep tools)
+RUN rm -rf /root/go/pkg /root/go/src
+
+# Copy package files for Node runtime
+COPY package*.json ./
+
+# Install production dependencies
+RUN npm ci --omit=dev && npm cache clean --force
+
+# Copy built application
+COPY --from=builder /app/dist ./dist
+
+# The pinned templates that are not provably on-target (nuclei-scope.ts): a
+# third-party host in a path or `@Host:`, a public_ip()/resolve() DSL call,
+# self-contained templates, any-host redirects, and the
+# dns/whois/javascript/code/headless protocols. nuclei.ts passes this list with
+# `-et`, so a default scan sends traffic only to the target. The build fails if
+# the generator scans nothing, or if a template seen calling a third party
+# (rdap-whois to www.rdap.net, azure-domain-tenant to login.microsoftonline.com,
+# CVE-2023-36934 to checkip.amazonaws.com) is missing from the list.
+RUN set -e; \
+    node dist/services/scanners/nuclei-scope-cli.js /opt/nuclei-templates /opt/nuclei-templates.off-target.txt; \
+    grep -qx /opt/nuclei-templates/http/miscellaneous/rdap-whois.yaml /opt/nuclei-templates.off-target.txt; \
+    grep -qx /opt/nuclei-templates/http/exposures/configs/azure-domain-tenant.yaml /opt/nuclei-templates.off-target.txt; \
+    grep -qx /opt/nuclei-templates/http/cves/2023/CVE-2023-36934.yaml /opt/nuclei-templates.off-target.txt; \
+    chown root:root /opt/nuclei-templates.off-target.txt; \
+    chmod 0644 /opt/nuclei-templates.off-target.txt; \
+    echo "nuclei off-target list: $(wc -l < /opt/nuclei-templates.off-target.txt) templates excluded"
+
+# Release hygiene: take every published Alpine security fix and the current
+# pip/setuptools/wheel at build time (the digest-pinned base and the apk-shipped
+# py3-pip lag). Placed BEFORE the tool self-test below so an upgrade that breaks
+# a tool fails the build instead of shipping. The scancode venv keeps its own
+# pinned setuptools (see the scancode block above) and is not touched here.
+RUN apk upgrade --no-cache \
+    && pip3 install --no-cache-dir --upgrade pip setuptools wheel --break-system-packages
+
+# npm 11.21.1 bundled undici 6.29.0 (CVE-2026-87018, CVE-2026-109383,
+# CVE-2026-109869, HIGH), so this step used to swap in 6.29.1. npm 11.21.2 bundles
+# 6.29.1 itself (npm/cli#10172), so the swap is gone. The assertion stays, so a
+# future npm pin that regresses the bundled undici fails the build here.
+RUN set -eu; \
+    U=/usr/local/lib/node_modules/npm/node_modules/undici; \
+    test "$(node -p "require('$U/package.json').version")" = 6.29.1; \
+    npm --version; npm ls -g --depth=0
+
+# Verify core scanner installations (external binaries only) -- the tools BOTH
+# images carry. The extended-only tools are verified in the `scanner-extended`
+# stage, and asserted ABSENT in the default `scanner` stage.
+# Every line fails the build if its tool is missing or broken. The exceptions,
+# each marked EXCEPTION, are tools whose install is best-effort or absent by
+# design (RESTler, PHPStan, cargo-audit, dotenv-linter); their adapters report
+# that loudly at scan time (tool_not_installed, or an error), never a clean run.
+# `mutmut version` needs a project to mutate and crashes at `/`, so mutmut is
+# checked by import; `pact --version` is not a pact flag.
+# Note: the remaining scanners are pure TypeScript/AST scanners (deepeval, keploy,
+# threatmodel, package-validator, libyear, knip, etc.) that run without external binaries.
+RUN echo "=== Verifying External Security Tools (shared by both images) ===" && \
+    echo "1. Semgrep:" && semgrep --version && \
+    echo "2. Bandit:" && bandit --version && \
+    echo "3. Gosec:" && gosec --version && \
+    echo "4. ESLint:" && eslint --version && \
+    echo "5. PMD:" && pmd --version && \
+    echo "6. Nuclei:" && nuclei -version && \
+    echo "7. ZAP:" && (ls /app/tools/ZAP_2.17.0/zap.sh && echo "ZAP installed") && \
+    echo "8. Trivy:" && trivy --version && \
+    echo "10. Gitleaks:" && gitleaks version && \
+    echo "12. Locust:" && locust --version && \
+    echo "13. Artillery:" && artillery --version && \
+    echo "15. Pact:" && pact --help >/dev/null && echo "pact available" && \
+    echo "16. RESTler: EXCEPTION, not installed (step 18; the adapter reports tool_not_installed)" && \
+    echo "17. Playwright: not installed (loud skip; see category 8)" && \
+    echo "20. Syft:" && syft version && \
+    echo "21. in-toto:" && (python3 -c "import in_toto" && echo "in-toto available") && \
+    echo "22. Cosign:" && cosign version && \
+    echo "23. OPA:" && opa version && \
+    echo "25. Conftest:" && conftest --version && \
+    echo "27. ScanCode:" && scancode --version && \
+    echo "27b. ScanCode actually produces output:" && \
+      mkdir -p /tmp/sc-selftest && cp /etc/os-release /tmp/sc-selftest/ && \
+      scancode --license --json-pp /tmp/scancode-selftest.json /tmp/sc-selftest && \
+      test -s /tmp/scancode-selftest.json && \
+      rm -rf /tmp/sc-selftest /tmp/scancode-selftest.json && \
+    echo "28. mutmut:" && python3 -c "import mutmut; print('mutmut', mutmut.__version__)" && \
+    echo "29. Schemathesis:" && schemathesis --version && \
+    echo "30. Jest: fetched by the scanner with npx at scan time (not baked in)" && \
+    echo "31. pytest:" && python3 -m pytest --version && \
+    echo "32. Oxlint:" && oxlint --version && \
+    echo "33. jscpd:" && jscpd --version && \
+    echo "34. Ruff:" && ruff --version && \
+    echo "35. PHPStan: EXCEPTION, optional (step 53 is best-effort; absent, the adapter reports an error, never a clean run):" && (phpstan --version 2>/dev/null || echo "PHPStan not installed") && \
+    echo "36. typos:" && typos --version && \
+    echo "37. Vale:" && vale --version && \
+    echo "38. actionlint:" && actionlint --version && \
+    echo "40. Scorecard:" && scorecard version >/dev/null && echo "scorecard available" && \
+    echo "41. Kubeconform:" && kubeconform -v && \
+    echo "42. KubeLinter:" && kube-linter version && \
+    echo "43. cargo-audit: EXCEPTION, optional (best-effort install; absent, the adapter reports an error, never a clean run):" && (cargo-audit --version 2>/dev/null || echo "cargo-audit not installed") && \
+    echo "44. Spectral:" && spectral --version && \
+    echo "45. dotenv-linter: EXCEPTION, optional (best-effort install; absent, the adapter reports an error, never a clean run):" && (dotenv-linter --version 2>/dev/null || echo "dotenv-linter not installed") && \
+    echo "48. Knip: fetched by the scanner with npx at scan time (not baked in)" && \
+    echo "49. Selenium WebDriver:" && node -e "require('selenium-webdriver')" && echo "selenium-webdriver available" && \
+    echo "50. Hadolint:" && hadolint --version && \
+    echo "51. lychee:" && lychee --version && \
+    echo "52. axe-core:" && axe --version && \
+    echo "53. c8:" && c8 --version && \
+    echo "54. sqlmap:" && sqlmap --version && \
+    echo "55. dalfox:" && dalfox --version && \
+    echo "56. ffuf:" && ffuf -V && \
+    echo "56b. ffuf wordlist:" && test -s /app/tools/wordlists/common.txt && wc -l < /app/tools/wordlists/common.txt && \
+    echo "57. Socket:" && socket --version && \
+    echo "58. Giskard:" && python3 -c "import giskard; print('giskard available')" && \
+    echo "=== All Shared External Tools Verified ==="
+
+# Create configs directory (populated via volume mount at runtime)
+RUN mkdir -p /configs
+
+# Create non-root user for scanning. It owns only the directories a scan
+# writes: the scan target, the results dirs, and /app/keys (attestation.ts
+# creates its signing key there when SIGNING_KEYS_DIR is not set). Everything
+# else (the worker's code and node_modules in /app, the tools in /app/tools and
+# /usr/local/bin) stays root-owned: a scanned repository's own code runs as
+# this user (npm postinstall, jest, pytest, stryker, mutmut), and a file it
+# could rewrite would run in every later scan. Release tarballs extracted as
+# root keep their own uid, and some carry 1001, which is this user's: lychee's
+# and typos's binaries, and their docs and licences unpacked into /app (which
+# made /app itself 1001-owned). Everything 1001 owns is given to root first.
+RUN find / -xdev \( -path /proc -o -path /sys -o -path /dev \) -prune -o -user 1001 -print0 \
+      | xargs -0 -r chown -h root:root && \
+    addgroup -g 1001 -S scanner && \
+    adduser -S scanner -u 1001 && \
+    mkdir -p /scan-target /app/scan-results /scan-results /app/keys && \
+    chown scanner:scanner /scan-target /app/scan-results /scan-results /app/keys && \
+    chmod 700 /app/keys
+
+ENV NODE_ENV=production
+ENV PLAYWRIGHT_BROWSERS_PATH=/app/tools/browsers
+ENV PUPPETEER_SKIP_CHROMIUM_DOWNLOAD=true
+ENV CHROMIUM_PATH=/usr/bin/chromium-browser
+
+# An init process as PID 1, on every runtime: the worker (node) does not reap
+# orphans, so without one a scanner's killed or orphaned children stay as
+# zombies for the life of the container. tini is in the image itself, so
+# compose, `docker run` and the Kubernetes Deployment (which sets no command)
+# all get it with no runtime flag. `-s` registers it as a child subreaper too,
+# so it still reaps when something else is PID 1 (`docker run --init`).
+RUN apk add --no-cache tini && /sbin/tini --version
+ENTRYPOINT ["/sbin/tini", "-s", "--"]
+
+# ---------------------------------------------------------------------------
+# Vulnerability-database pre-warm (each final stage runs its own, after
+# `USER scanner`, because the tools cache into $HOME and a root-owned cache is
+# invisible to the worker).
+#
+# WHY: neither DB was baked in, so a freshly-created container downloaded grype's
+# ~1.9GB database (and trivy's) DURING THE FIRST SCAN, inside that scan's timeout
+# budget. Measured: grype takes 21s against a real target once warm, but the cold
+# download blew past even a 240s bound — so on every rebuild or redeploy, grype
+# and trivy failed, and the failure looked like a scanner bug rather than a
+# missing image layer. This is why both reported "Scanner timeout" on a fresh
+# container while working fine on a long-lived one.
+#
+# Auto-update is now OFF (it was left on until 2026-10-30). The DB is moved
+# to a root-owned, read-only location below, because a cache the scanner user
+# can write is one a scanned repository's code can write too, and every later
+# scan would read it. Freshness comes from rebuilding the image, which re-bakes
+# a current DB; trivy's evidence names the DB's build date on every scan.
+# `--timeout 30m` is load-bearing: trivy's DB is ~104MB and its DEFAULT download
+# deadline is 5 minutes. On a slow link that deadline fires first and the build
+# ends with
+#   FATAL  DB error: failed to download vulnerability DB ... context deadline exceeded
+# leaving no cache at all — which is the very state this step exists to prevent.
+#
+# The `|| true` is scoped to `du` ALONE, deliberately. Written as a trailing
+# `... && du -sh ... || true` it applies to the WHOLE `&&` chain, so a failed
+# download is swallowed and the layer reports success with no database in it.
+# That is exactly how this failure hid the first time.
+# ---------------------------------------------------------------------------
+
+# ===========================================================================
+# OPT-IN: scanner-extended
+# ===========================================================================
+# Build:  docker build --target scanner-extended -f Dockerfile.scanner .
+# Run:    docker compose -f docker-compose.yml -f docker-compose.scanner-extended.yml up -d
+#
+# Everything in the default image plus the tools that carry HIGH/CRITICAL
+# advisories with NO compatible fix today. This image does NOT pass the release
+# rule (image-risk.py exits 1 on it). That is acceptable ONLY because it is opt-in
+# and every remaining finding is disclosed in docs/SECURITY-ACCEPTED-RISK.md
+# ("scanner-extended"). Do not make it the default and do not publish it as the
+# scanner release artifact.
+FROM scanner-base AS scanner-extended
+
+ARG TARGETARCH
+
+# Checkov - IaC security scanner. Requires `ecdsa` (CVE-2024-23342, no fixed
+# release). Uses the system pip, which this image keeps (and which the default
+# image removes -- see the `scanner` stage). Its full closure does not resolve on
+# musl inside the pip-compile budget, so only checkov itself is pinned: to 3.4.0,
+# the release the previous builds resolved. Unpinned, a 2026-10-29 rebuild sent pip
+# backtracking through every older checkov release (40+ minutes, still at 2.0.x).
+RUN pip3 install --no-cache-dir checkov==3.4.0 --break-system-packages \
+    && checkov --version | grep -qx '3.4.0'
+
+# LicenseFinder - License compliance (MIT). Pinned to the version the 2026-10-10
+# scanner image carried. The install compiles `racc` 1.8.1's native extension,
+# which needs the ruby headers: `ruby-dev` is added for this step only and removed
+# afterwards (build-base is already present). license_finder requires rubyzip < 3,
+# and rubyzip 2.4.1 carries CVE-2026-85396 (fixed only in 3.4.0).
+RUN apk add --no-cache --virtual .ruby-build-deps ruby-dev \
+    && gem install license_finder -v 7.2.1 --no-document \
+    && apk del .ruby-build-deps \
+    && which license_finder || (echo "FATAL: license_finder install failed" && exit 1)
+
+# license_finder 7.2.1 lists a Python project's packages with its bin/license_finder_pip.py,
+# which imports `print_` from `pip._vendor.six`. pip no longer vendors six: measured 2026-11-15
+# with pip 26.3 (this image) and pip 25.0.1 (what ensurepip puts in a venv), both raise
+# `ModuleNotFoundError: No module named 'pip._vendor.six'`, so EVERY Python project listed 0
+# packages ("pip3 install: did not succeed"). The line is replaced by the builtin it stood for.
+# The build fails when a six import is still there after the change, or when the helper does not
+# print `[]` for an empty requirements file (on a license_finder upgrade: re-measure, then drop
+# this step). The helper runs with the first python3 on PATH; the license-finder adapter puts a venv
+# holding the project's dependencies there (backend/src/services/scanners/python-env.ts).
+RUN H="$(gem contents license_finder -v 7.2.1 | grep '/bin/license_finder_pip.py$')" \
+    && sed -i 's/^from pip\._vendor\.six import print_$/print_ = print/' "$H" \
+    && ! grep -q 'pip._vendor.six' "$H" \
+    && printf '' > /tmp/lf-empty-requirements.txt \
+    && test "$(python3 "$H" /tmp/lf-empty-requirements.txt)" = "[]" \
+    && rm /tmp/lf-empty-requirements.txt
+
+# Newman - Postman CLI for API testing.
+#
+# Installed with `npm ci` from its OWN lockfile (backend/scanner-newman), not
+# from /opt/scanner-tools and not with a floating `npm install -g`:
+#   - its own lockfile, so its transitive tree can carry overrides. 6.2.3 (the
+#     newest release outside the 14-day cooldown) still ships handlebars 4.7.8,
+#     node-forge 1.3.1, flatted 3.2.6, lodash 4.17.21 and underscore 1.12.1 (16
+#     HIGH/CRITICAL findings); the overrides move each to its fixed release in the
+#     same major. A collection run with pre-request/test scripts and faker dynamic
+#     variables gives the same result as stock newman 6.2.3 (checked 2026-10-29).
+#   - not in /opt/scanner-tools, because @faker-js/faker must NOT be overridden
+#     there or here. postman-collection calls the faker v5 API
+#     (`faker.address.city`, dynamic-variables.js:171), and the faker RCE advisory
+#     (GHSA-qxc2-j82w-r537 / CVE-2026-73231) is fixed only in 10.5.0 -- faker 8
+#     renamed `address` to `location`, so overriding it crashes `newman --version`
+#     with "TypeError: Cannot read properties of undefined (reading 'city')"
+#     (reproduced in a container build, not inferred).
+#
+# KNOWN, UNRESOLVED (disclosed in docs/SECURITY-ACCEPTED-RISK.md): faker 5.5.3,
+# reachable only through postman-collection's dynamic-variable table, and
+# node-forge CVE-2026-85393, which affects every release up to 1.4.0 (no fix).
+# Even postman-collection 5.3.1 still pins faker 5.5.3; there is no in-repo fix.
+#
+# `newman-reporter-htmlextra` is not installed: scanners/newman.ts only uses the
+# built-in `json` reporter.
+COPY scanner-newman/package.json scanner-newman/package-lock.json /opt/newman/
+RUN cd /opt/newman && npm ci --omit=dev && npm cache clean --force \
+    && ln -s /opt/newman/node_modules/newman/bin/newman.js /usr/local/bin/newman \
+    && newman --version
+
+# cdxgen (+ @appthreat/atom), backstopjs, pa11y, pa11y-ci -- from their own
+# lockfile (backend/scanner-extended-tools), with the same override floors as
+# scanner-tools. Same PUPPETEER_SKIP_* flags (set in scanner-base): Chromium comes
+# from apk.
+#
+# Two of cdxgen's bundled Go plugin binaries are deleted after install. Both were
+# built with an old Go toolchain (37 HIGH stdlib/x-crypto findings), the plugin
+# bundle is pinned exactly by cdxgen 12.8.x, and neither runs in this image:
+#   trustinspector -- cdxgen only calls it on darwin/windows (lib/managers/binary.js)
+#   golem          -- Go call-graph/dataflow evidence for `evinse`, never for the
+#                     plain `cdxgen -o ... .` that scanners/cdxgen.ts runs
+# The `test ! -e` checks fail the build if the layout moves, rather than silently
+# keeping the binaries. Re-check both facts when bumping @cyclonedx/cdxgen.
+COPY scanner-extended-tools/package.json scanner-extended-tools/package-lock.json /opt/scanner-extended-tools/
+RUN cd /opt/scanner-extended-tools && npm ci --omit=dev && npm cache clean --force \
+    && P=/opt/scanner-extended-tools/node_modules/@cdxgen/cdxgen-plugins-bin-linuxmusl-${TARGETARCH}/plugins \
+    && test -d "$P/golem" && test -d "$P/trustinspector" \
+    && rm -r "$P/golem" "$P/trustinspector" \
+    && test ! -e "$P/golem" && test ! -e "$P/trustinspector"
+ENV PATH="/opt/scanner-extended-tools/node_modules/.bin:${PATH}"
+
+# grype, dockle, poutine -- built in the `gotools` stage.
+COPY --from=gotools /out/grype /out/dockle /out/poutine /usr/local/bin/
+
+# A fresh value (`--build-arg SELFTEST_NONCE=$(date +%s)`) makes this self-test
+# run again instead of coming from the layer cache, so a build log can show
+# that the strict test executed. Unset, it changes nothing.
+ARG SELFTEST_NONCE=
+RUN echo "=== Verifying scanner-extended tools (self-test nonce: ${SELFTEST_NONCE:-none}) ===" && \
+    echo "9. Grype:" && grype version && \
+    echo "11. Checkov:" && checkov --version && \
+    echo "14. Newman:" && newman --version && \
+    echo "18. BackstopJS:" && backstop --version && \
+    echo "19. Pa11y:" && pa11y --version && pa11y-ci --version && \
+    echo "26. Dockle:" && dockle --version && \
+    echo "39. Poutine:" && poutine version && \
+    echo "46. LicenseFinder:" && license_finder version && \
+    echo "47. cdxgen:" && cdxgen --version && \
+    echo "pip:" && pip3 --version && \
+    echo "=== All scanner-extended Tools Verified ==="
+
+LABEL org.opencontainers.image.title="codehardener-scanner-extended" \
+      org.opencontainers.image.description="Code Hardener scanner, OPT-IN extended image: carries tools with unfixed HIGH/CRITICAL advisories, disclosed in docs/SECURITY-ACCEPTED-RISK.md. Not a release artifact."
+
+USER scanner
+
+RUN grype db update && \
+    trivy --timeout 30m image --download-db-only && \
+    test -s "$HOME/.cache/trivy/db/trivy.db" && \
+    echo "=== vulnerability DBs pre-warmed ===" && \
+    (du -sh "$HOME/.cache/grype" "$HOME/.cache/trivy" 2>/dev/null || true)
+
+# The DBs are then moved to /opt/codehardener-db, root-owned and read-only, and
+# the scanner user's home is made root-owned too. Every tool runs with a fresh
+# home of its own per run (backend/src/services/scanners/tool-env.ts); trivy and
+# grype read the DB from here (linked into that home, or GRYPE_DB_CACHE_DIR) and
+# never update it at scan time. A scanned repository's code runs as this same
+# user, so a DB or a config file it could write would be read by later scans.
+USER root
+RUN mkdir -p /opt/codehardener-db/trivy \
+    && mv /home/scanner/.cache/trivy/db /opt/codehardener-db/trivy/db \
+    && mv /home/scanner/.cache/grype/db /opt/codehardener-db/grype \
+    && rm -rf /home/scanner/.cache \
+    && chown -R root:root /opt/codehardener-db /home/scanner \
+    && chmod -R a-w,a+rX /opt/codehardener-db \
+    && chmod 755 /home/scanner \
+    && test -s /opt/codehardener-db/trivy/db/trivy.db \
+    && test -d /opt/codehardener-db/grype/6
+USER scanner
+RUN ! touch /home/scanner/x 2>/dev/null && ! touch /opt/codehardener-db/trivy/db/x 2>/dev/null \
+    && d=$(mktemp -d) && mkdir -p "$d/.cache/trivy" && ln -s /opt/codehardener-db/trivy/db "$d/.cache/trivy/db" \
+    && HOME="$d" XDG_CACHE_HOME="$d/.cache" trivy fs --skip-db-update --scanners vuln --quiet /opt/scanner-tools/package-lock.json > /dev/null \
+    && GRYPE_DB_CACHE_DIR=/opt/codehardener-db/grype GRYPE_DB_AUTO_UPDATE=false GRYPE_CHECK_FOR_APP_UPDATE=false HOME="$d" grype db status \
+    && rm -rf "$d" && echo "=== read-only vulnerability DBs usable ==="
+
+RUN w=$(find / -xdev \( -path /proc -o -path /sys -o -path /dev -o -path /run -o -path /tmp -o -path /var/tmp \) -prune \
+      -o \( -user scanner -o -perm -0002 \) ! -type l -print 2>/dev/null \
+      | grep -vxE '/scan-target|/scan-results|/app/scan-results|/app/keys'); \
+    if [ -n "$w" ]; then echo "writable by the scanner user, outside its scratch dirs:"; echo "$w" | head -20; exit 1; fi; \
+    echo "=== scanner user owns only /scan-target, /scan-results, /app/scan-results, /app/keys ==="
+
+RUN n=$(find /opt/nuclei-templates -name '*.yaml' | wc -l) \
+    && test "$n" -gt 0 \
+    && cat /opt/nuclei-templates/http/misconfiguration/http-missing-security-headers.yaml > /dev/null \
+    && echo "nuclei templates readable by $(id -un): $n ($(cat /opt/nuclei-templates/.codehardener-version))"
+
+# semgrep creates ~/.semgrep at startup; the scanner user's home is read-only,
+# so the check runs it in a home of its own, as every tool runs (tool-env.ts).
+# With no cached result in that home, semgrep checks semgrep.dev for a newer
+# version on every start (measured: 117 s, then success, with no network; 1.2 s
+# with the check off), so the check is off here and in the opengrep adapter.
+HEALTHCHECK --interval=30s --timeout=10s --start-period=15s --retries=3 \
+  CMD d=$(mktemp -d) && SEMGREP_ENABLE_VERSION_CHECK=0 HOME="$d" XDG_CONFIG_HOME="$d/.config" XDG_CACHE_HOME="$d/.cache" semgrep --version > /dev/null 2>&1; r=$?; rm -rf "$d"; exit $r
+
+# Worker mode - processes scan jobs from queue
+CMD ["node", "dist/worker.js"]
+
+# ===========================================================================
+# DEFAULT: scanner  (keep this the LAST stage: an untargeted build produces it)
+# ===========================================================================
+FROM scanner-base AS scanner
+
+# pip is removed from the default runtime image. Every pip release up to the
+# newest (26.2.2) vendors urllib3 2.7.0, msgpack 1.1.2 and setuptools 70.3.0
+# (pip/_vendor/vendor.txt), five HIGH findings with no pip release that fixes
+# them. Nothing in this image needs pip to RUN a tool -- every pip-installed tool
+# is already installed above. Two scanners used it at scan time to install the
+# TARGET's own dependencies (pytest: `pip3 install -r requirements.txt` /
+# `pip3 install -e .`; libyear: `pip3 list --outdated`); both now detect that
+# pip is absent and say so loudly (`tool_not_installed`, "requires the
+# scanner-extended image") instead of running half-blind. Not installing a scan
+# target's requirements also stops executing its build hooks inside the scanner.
+#
+# Order matters: uninstall the pip-upgraded copy first, then let apk remove the
+# py3-pip package, then assert no pip is importable or on PATH. py3-setuptools is
+# added to apk's world set first because py3-pip is its only dependent: without
+# it `apk del` also removes the orphaned py3-setuptools -> py3-packaging chain,
+# and semgrep then dies with "No module named 'packaging.requirements'"
+# (reproduced in a throwaway container from the previous image, 2026-10-29).
+RUN python3 -m pip uninstall -y pip --break-system-packages \
+    && apk add --no-cache py3-setuptools \
+    && apk del --no-cache py3-pip \
+    && ! command -v pip3 && ! command -v pip \
+    && ! python3 -c "import pip" 2>/dev/null \
+    && echo "pip removed" \
+    && semgrep --version && bandit --version && locust --version && ruff --version \
+    && python3 -c "import mutmut; print('mutmut', mutmut.__version__)" && schemathesis --version && python3 -m pytest --version \
+    && scancode --version && python3 -c "import in_toto, spdx_tools.spdx" \
+    && sqlmap --version
+
+# The extended-only tools must NOT be in this image: their scanners rely on that
+# absence to skip loudly instead of running a vulnerable binary.
+RUN for t in grype dockle poutine newman cdxgen checkov license_finder backstop pa11y pa11y-ci pip pip3; do \
+      if command -v "$t" >/dev/null 2>&1; then echo "FATAL: $t must not be in the default scanner image" >&2; exit 1; fi; \
+    done \
+    && test ! -e /opt/scanner-tools/node_modules/@cyclonedx/cdxgen \
+    && test ! -e /opt/scanner-tools/node_modules/@appthreat/atom \
+    && echo "=== default image: extended-only tools absent ==="
+
+LABEL org.opencontainers.image.title="codehardener-scanner" \
+      org.opencontainers.image.description="Code Hardener scanner, default image (passes the image-risk release rule)."
+
+USER scanner
+
+RUN trivy --timeout 30m image --download-db-only && \
+    test -s "$HOME/.cache/trivy/db/trivy.db" && \
+    echo "=== vulnerability DB pre-warmed ===" && \
+    (du -sh "$HOME/.cache/trivy" 2>/dev/null || true)
+
+# The DBs are then moved to /opt/codehardener-db, root-owned and read-only, and
+# the scanner user's home is made root-owned too. Every tool runs with a fresh
+# home of its own per run (backend/src/services/scanners/tool-env.ts); trivy and
+# grype read the DB from here (linked into that home, or GRYPE_DB_CACHE_DIR) and
+# never update it at scan time. A scanned repository's code runs as this same
+# user, so a DB or a config file it could write would be read by later scans.
+USER root
+RUN mkdir -p /opt/codehardener-db/trivy \
+    && mv /home/scanner/.cache/trivy/db /opt/codehardener-db/trivy/db \
+    && rm -rf /home/scanner/.cache \
+    && chown -R root:root /opt/codehardener-db /home/scanner \
+    && chmod -R a-w,a+rX /opt/codehardener-db \
+    && chmod 755 /home/scanner \
+    && test -s /opt/codehardener-db/trivy/db/trivy.db
+USER scanner
+RUN ! touch /home/scanner/x 2>/dev/null && ! touch /opt/codehardener-db/trivy/db/x 2>/dev/null \
+    && d=$(mktemp -d) && mkdir -p "$d/.cache/trivy" && ln -s /opt/codehardener-db/trivy/db "$d/.cache/trivy/db" \
+    && HOME="$d" XDG_CACHE_HOME="$d/.cache" trivy fs --skip-db-update --scanners vuln --quiet /opt/scanner-tools/package-lock.json > /dev/null \
+    && rm -rf "$d" && echo "=== read-only vulnerability DB usable ==="
+
+RUN w=$(find / -xdev \( -path /proc -o -path /sys -o -path /dev -o -path /run -o -path /tmp -o -path /var/tmp \) -prune \
+      -o \( -user scanner -o -perm -0002 \) ! -type l -print 2>/dev/null \
+      | grep -vxE '/scan-target|/scan-results|/app/scan-results|/app/keys'); \
+    if [ -n "$w" ]; then echo "writable by the scanner user, outside its scratch dirs:"; echo "$w" | head -20; exit 1; fi; \
+    echo "=== scanner user owns only /scan-target, /scan-results, /app/scan-results, /app/keys ==="
+
+RUN n=$(find /opt/nuclei-templates -name '*.yaml' | wc -l) \
+    && test "$n" -gt 0 \
+    && cat /opt/nuclei-templates/http/misconfiguration/http-missing-security-headers.yaml > /dev/null \
+    && echo "nuclei templates readable by $(id -un): $n ($(cat /opt/nuclei-templates/.codehardener-version))"
+
+# semgrep creates ~/.semgrep at startup; the scanner user's home is read-only,
+# so the check runs it in a home of its own, as every tool runs (tool-env.ts).
+# With no cached result in that home, semgrep checks semgrep.dev for a newer
+# version on every start (measured: 117 s, then success, with no network; 1.2 s
+# with the check off), so the check is off here and in the opengrep adapter.
+HEALTHCHECK --interval=30s --timeout=10s --start-period=15s --retries=3 \
+  CMD d=$(mktemp -d) && SEMGREP_ENABLE_VERSION_CHECK=0 HOME="$d" XDG_CONFIG_HOME="$d/.config" XDG_CACHE_HOME="$d/.cache" semgrep --version > /dev/null 2>&1; r=$?; rm -rf "$d"; exit $r
+
+# Worker mode - processes scan jobs from queue
+CMD ["node", "dist/worker.js"]

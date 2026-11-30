@@ -1,0 +1,10 @@
+import functools
+
+def clamp(x, lo, hi):
+    if x < lo:
+        return lo
+    return x
+
+@functools.lru_cache
+def double(x):
+    return x * 2

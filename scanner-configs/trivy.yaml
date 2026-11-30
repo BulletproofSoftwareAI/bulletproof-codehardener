@@ -1,0 +1,140 @@
+# Code Hardener - Trivy Configuration
+# Passed to `trivy fs` with --config by the scanner adapter (backend/src/services/scanners/trivy.ts).
+# Reference: https://aquasecurity.github.io/trivy/latest/docs/references/configuration/config-file/
+#
+# Every key here is one trivy 0.76.0 reads (the names `trivy fs --generate-default-config` writes)
+# and that the adapter's own arguments do not override. Measured 2026-11-15 in the scanner image;
+# pinned by backend/src/services/scanners/trivy.config-keys.test.ts.
+#
+# Set by the adapter's arguments, not here (a key here would be overridden):
+#   --scanners vuln,misconfig,secret,license   --severity CRITICAL,HIGH,MEDIUM,LOW,UNKNOWN
+#   --format json   --list-all-pkgs   --include-dev-deps   --skip-db-update (the baked database)
+#
+# Removed in 0.2.2 because trivy never read them (each measured): top-level `skip-dirs` and
+# `skip-files` (the keys are scan.skip-dirs / scan.skip-files: a fake token in build/, vendor/,
+# dist/ and *.spec.js was reported with this file and without it), top-level `scanners` and
+# `pkg-types`, `vulnerability.type`, and `license.confidence-level` (the key is
+# license.confidencelevel: a license file matched at 0.969 was dropped by `confidencelevel: 0.99`
+# and kept by `confidence-level: 0.99`, so trivy's own 0.9 was in force, not the 0.8 written here).
+# Nothing they described was ever left out, so removing them changes no result.
+
+# Exit code when vulnerabilities are found: 0 (trivy's default), results are handled downstream.
+exit-code: 0
+
+# Timeout for the entire scan operation (trivy's default is 5m0s).
+timeout: 10m0s
+
+# ─────────────────────────────────────────────
+# Vulnerability Scanning
+# ─────────────────────────────────────────────
+
+vulnerability:
+  # Report vulnerabilities even if no fix is available yet (trivy's default).
+  ignore-unfixed: false
+
+# ─────────────────────────────────────────────
+# License Scanning
+# ─────────────────────────────────────────────
+
+license:
+  # These two lists REPLACE trivy's own forbidden and restricted lists; they do not add to them.
+  # Measured 2026-11-15, trivy 0.76.0, packages with one license each:
+  #   AGPL-3.0  CRITICAL forbidden    GPL-3.0   HIGH restricted    SSPL-1.0  HIGH restricted
+  #   LGPL-2.1  UNKNOWN  (trivy's own list: HIGH restricted)
+  #   WTFPL     UNKNOWN  (trivy's own list: CRITICAL forbidden)
+  # A license on neither list keeps trivy's other categories (MPL-2.0 MEDIUM reciprocal,
+  # Unlicense LOW unencumbered), and one trivy itself classes forbidden or restricted is
+  # reported in category `unknown` (severity info). The scan result counts those
+  # (trivy.license-lists-replaced).
+
+  # Forbidden licenses: reported CRITICAL.
+  # AGPL requires source disclosure of any linked/modified code.
+  forbidden:
+    - AGPL-1.0
+    - AGPL-1.0-only
+    - AGPL-1.0-or-later
+    - AGPL-3.0
+    - AGPL-3.0-only
+    - AGPL-3.0-or-later
+
+  # Restricted licenses: reported HIGH.
+  # Strong copyleft: source disclosure required for derivative works.
+  restricted:
+    - GPL-2.0
+    - GPL-2.0-only
+    - GPL-2.0-or-later
+    - GPL-3.0
+    - GPL-3.0-only
+    - GPL-3.0-or-later
+    - SSPL-1.0
+    - BSL-1.1
+    - EUPL-1.1
+    - EUPL-1.2
+
+  # LGPL is NOT restricted: dynamic linking (how Node.js uses native deps like sharp/libvips)
+  # satisfies LGPL requirements. It is on neither list, so it is reported UNKNOWN (see above).
+
+  # Ignored licenses — permissive terms that carry no review obligation.
+  # These were previously emitted as one LOW/INFO finding per package, which
+  # buried real findings: on project_knox's lockfile alone they accounted for
+  # 781 of 806 license findings (628 MIT, 70 Apache-2.0, 43 ISC, ...).
+  # The scan result counts the packages left out this way (trivy.license-ignored).
+  #
+  # Policy: a license is ignored only if EVERY component/option is permissive.
+  # Anything containing a copyleft term (GPL/LGPL/MPL/AGPL) stays reported even
+  # in a dual or compound expression, so a reviewer still confirms the election.
+  ignored:
+    - MIT
+    - Apache-2.0
+    - ISC
+    - BSD-2-Clause
+    - BSD-3-Clause
+    - BlueOak-1.0.0
+    - 0BSD
+    - CC0-1.0
+    - CC-BY-4.0
+    - Python-2.0
+    - MIT AND ISC
+    - (MIT OR CC0-1.0)
+    - (MIT AND Zlib)
+
+  # Full scan: check license files and headers too, not just package manifests
+  # (measured: a top-level LICENSE file is reported only with this).
+  full: true
+
+# ─────────────────────────────────────────────
+# Misconfiguration Scanning
+# ─────────────────────────────────────────────
+
+misconfiguration:
+  # Scan Dockerfiles, Kubernetes manifests, Terraform, CloudFormation, etc.
+  # Trivy auto-detects IaC file types.
+
+  # Report failed checks only, not the ones that passed (trivy's default).
+  include-non-failures: false
+
+# ─────────────────────────────────────────────
+# Secret Scanning
+# ─────────────────────────────────────────────
+
+# No secret config is set here. trivy then looks for `trivy-secret.yaml` in its working directory,
+# which is the worker's (/app), never the scan target: measured 2026-11-15, a scan target holding a
+# trivy-secret.yaml that disables the github-pat rule -> the token is reported from /app, not from
+# inside the target. The adapter runs a second secret scan with trivy's built-in allow rules
+# switched off, and reports what they set aside (trivy.secret-allow-*).
+
+# ─────────────────────────────────────────────
+# Cache Configuration
+# ─────────────────────────────────────────────
+
+cache:
+  # Do NOT set `dir` here. The scanner image carries its vulnerability database at
+  # /opt/codehardener-db/trivy/db and the worker runs trivy with `--skip-db-update`
+  # and a per-run HOME whose .cache/trivy/db points at it. A cache directory set in
+  # this file moves trivy away from that database, and it stops with "--skip-db-update
+  # cannot be specified on the first run" before scanning (0.2.0 shipped
+  # `dir: /tmp/trivy-cache`; trivy failed on every docker compose scan).
+  # Pinned by backend/src/services/scanners/trivy.no-report.test.ts.
+
+  # Cache backend: the local filesystem (trivy's default for `fs` is `memory`).
+  backend: fs

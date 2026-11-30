@@ -1,0 +1,9 @@
+{
+ "module": "pitest",
+ "fn": "runPitest",
+ "kind": "gated",
+ "job": {},
+ "executable": [
+  "gradlew"
+ ]
+}

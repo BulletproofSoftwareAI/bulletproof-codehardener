@@ -1,0 +1,4 @@
+Collecting six==1.16.0 (from -r requirements.txt (line 1))
+  Downloading six-1.16.0-py2.py3-none-any.whl.metadata (1.8 kB)
+ERROR: Could not find a version that satisfies the requirement no-such-package-codehardener-zz==9.9.9 (from versions: none)
+ERROR: No matching distribution found for no-such-package-codehardener-zz==9.9.9

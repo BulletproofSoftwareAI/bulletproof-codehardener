@@ -1,0 +1,76 @@
+# Dependencies
+node_modules/
+
+# Downloaded OSS scanner packages (install via: nuclei -update-templates)
+nuclei-templates/
+backend/templates/nuclei/
+
+# Environment files (see .env.example for template)
+.env
+.env.local
+.env.*.local
+backend/.env
+dashboard/.env.local
+
+# Build outputs
+dist/
+.next/
+*.tsbuildinfo
+# Python SDK editable-install metadata (`pip install -e sdks/python`)
+sdks/python/*.egg-info/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# MCP config files (see *.example.json for templates)
+mcp-config.json
+.cursor/mcp.json
+
+# IDE / AI tool sessions
+.claude/sessions/
+.idea/
+.vscode/
+.firecrawl/
+.conductor/
+conductor-last-status.txt
+conductor-state.*.bak
+
+# Test artifacts
+test-results/
+coverage/
+*.lcov
+.playwright-mcp/
+
+# Scan result artifacts (regenerated on each run)
+reports/*.json
+reports/nuclei/
+# INC-1 / BRD Z.2 clause 5. The negative-control suite writes
+# reports/inc1/negative-control.json on EVERY local `npx vitest run`, and the
+# optional operator-run worktree script writes negative-control-worktree.json
+# beside it. Both are generated; neither is committed. `reports/*.json` above does
+# not cover a subdirectory, so the whole directory is ignored.
+reports/inc1/
+
+# Archives
+archive/
+
+# Python bytecode caches. `scripts/` holds operator-run helpers (llm-scan-local.py,
+# the INC-1 fixture/negative-control scripts); running any of them materializes a
+# __pycache__/ beside the source. These are build artifacts keyed to the exact
+# interpreter version — scripts/__pycache__/llm-scan-local.cpython-314.pyc was
+# committed this way and published before being untracked in the same commit that
+# added these rules.
+__pycache__/
+*.py[cod]
+
+# Agent worktrees. `isolation: "worktree"` materializes a nested git repo here
+# per dispatched agent; `git add -A` picks it up as an embedded repo (gitlink).
+.claude/worktrees/
+
+# Local DB backups (operator-run migrations). Not source.
+backups/
+
+# Per-subagent memory scratch written by dispatched agents. Machine-local,
+# not source, and regenerated on demand.
+.claude/agent-memory/

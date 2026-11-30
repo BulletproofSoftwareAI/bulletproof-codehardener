@@ -1,0 +1,21 @@
+{
+ "id": "rcm",
+ "viewports": [
+  {
+   "label": "d",
+   "width": 800,
+   "height": 600
+  }
+ ],
+ "onBeforeScript": "onBefore.js",
+ "scenarios": [
+  {
+   "label": "home",
+   "url": "http://127.0.0.1:18111/"
+  }
+ ],
+ "paths": {
+  "engine_scripts": "backstop_data/engine_scripts"
+ },
+ "engine": "puppeteer"
+}

@@ -1,0 +1,209 @@
+{{- if .Values.networkPolicy.enabled }}
+# Backend: allow ingress from ingress controller, scanner, n8n
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "codehardener.backend.fullname" . }}
+  labels:
+    {{- include "codehardener.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: backend
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        # Ingress controller
+        - namespaceSelector: {}
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: ingress-nginx
+        # Scanner workers
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: scanner
+        # n8n
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: n8n
+        # Dashboard: its server proxies /api/* to the backend. The dashboard's own
+        # policy allowed this egress, but nothing here admitted it.
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: dashboard
+      ports:
+        - port: {{ .Values.backend.service.port }}
+          protocol: TCP
+  egress:
+    - {} # Allow all egress (backend needs DB, Redis, external APIs)
+---
+# Scanner: no ingress, egress to DB/Redis/internet
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "codehardener.scanner.fullname" . }}
+  labels:
+    {{- include "codehardener.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: scanner
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress: [] # No inbound traffic
+  egress:
+    # DNS. The worker reaches PostgreSQL and Redis by Service name; with no DNS rule
+    # every lookup timed out and the worker exited ("Database connection required").
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - port: 53
+          protocol: UDP
+        - port: 53
+          protocol: TCP
+    - to:
+        # PostgreSQL
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/component: primary
+        # Redis
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/component: master
+      ports:
+        - port: 5432
+          protocol: TCP
+        - port: 6379
+          protocol: TCP
+    - to:
+        # Allow cloning repos from external
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 10.0.0.0/8
+              - 172.16.0.0/12
+              - 192.168.0.0/16
+      ports:
+        - port: 443
+          protocol: TCP
+        - port: 22
+          protocol: TCP
+---
+# Dashboard: ingress from ingress controller only
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "codehardener.dashboard.fullname" . }}
+  labels:
+    {{- include "codehardener.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: dashboard
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - namespaceSelector: {}
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: ingress-nginx
+      ports:
+        - port: {{ .Values.dashboard.service.port }}
+          protocol: TCP
+  egress:
+    # DNS: the dashboard reaches the backend by Service name.
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - port: 53
+          protocol: UDP
+        - port: 53
+          protocol: TCP
+    - to:
+        # Backend API
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: backend
+      ports:
+        - port: {{ .Values.backend.service.port }}
+          protocol: TCP
+{{- if .Values.postgresql.enabled }}
+---
+# Bundled PostgreSQL: reachable only by this release's backend, scanner, n8n and
+# schema Job; no egress.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "codehardener.fullname" . }}-postgresql
+  labels:
+    {{- include "codehardener.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: postgresql
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        {{- range (list "backend" "scanner" "n8n" "schema") }}
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: {{ . }}
+              app.kubernetes.io/instance: {{ $.Release.Name }}
+        {{- end }}
+      ports:
+        - port: 5432
+          protocol: TCP
+  egress: []
+{{- end }}
+{{- if .Values.redis.enabled }}
+---
+# Bundled Redis: reachable only by this release's backend and scanner; no egress.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "codehardener.fullname" . }}-redis
+  labels:
+    {{- include "codehardener.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: redis
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        {{- range (list "backend" "scanner") }}
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: {{ . }}
+              app.kubernetes.io/instance: {{ $.Release.Name }}
+        {{- end }}
+      ports:
+        - port: 6379
+          protocol: TCP
+  egress: []
+{{- end }}
+{{- end }}

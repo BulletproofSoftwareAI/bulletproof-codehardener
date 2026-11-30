@@ -1,0 +1,113 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended",
+    ":semanticCommitTypeAll(chore)",
+    ":dependencyDashboard"
+  ],
+  "timezone": "Europe/London",
+  "schedule": ["before 6am on monday"],
+  "prConcurrentLimit": 5,
+  "prHourlyLimit": 2,
+  "rangeStrategy": "bump",
+  "postUpdateOptions": ["npmDedupe"],
+  "enabledManagers": [
+    "npm",
+    "gomod",
+    "pep621",
+    "pip-compile",
+    "dockerfile",
+    "docker-compose",
+    "github-actions",
+    "helm-values"
+  ],
+  "pip-compile": {
+    "description": "backend/scanner-requirements/*.txt are `pip-compile --generate-hashes` locks that Dockerfile.scanner installs with `--require-hashes`. Only the pip-compile manager can bump one: it re-runs pip-compile so the `--hash=` lines are regenerated with the version. The plain pip_requirements manager would raise the version and leave the digests behind, which fails the build.",
+    "fileMatch": ["^backend/scanner-requirements/[^/]+\\.txt$"]
+  },
+  "npm": {
+    "minimumReleaseAge": "3 days"
+  },
+  "vulnerabilityAlerts": {
+    "enabled": true,
+    "schedule": ["at any time"],
+    "prCreation": "immediate",
+    "minimumReleaseAge": null,
+    "labels": ["security"]
+  },
+  "osvVulnerabilityAlerts": true,
+  "lockFileMaintenance": {
+    "enabled": true,
+    "schedule": ["before 6am on the first day of the month"]
+  },
+  "docker": {
+    "pinDigests": true
+  },
+  "packageRules": [
+    {
+      "description": "Group non-security npm updates per workspace so one CI run covers a whole workspace instead of one run per bump. CI minutes are billed on this private repo (see the budget note at the top of .github/workflows/ci.yml).",
+      "matchManagers": ["npm"],
+      "matchFileNames": ["backend/package.json"],
+      "groupName": "backend npm dependencies"
+    },
+    {
+      "matchManagers": ["npm"],
+      "matchFileNames": ["dashboard/package.json"],
+      "groupName": "dashboard npm dependencies"
+    },
+    {
+      "matchManagers": ["npm"],
+      "matchFileNames": ["cli/package.json"],
+      "groupName": "cli npm dependencies"
+    },
+    {
+      "matchManagers": ["npm"],
+      "matchFileNames": ["marketing/package.json"],
+      "groupName": "marketing npm dependencies"
+    },
+    {
+      "matchManagers": ["npm"],
+      "matchFileNames": ["sdks/node/package.json"],
+      "groupName": "node sdk dependencies"
+    },
+    {
+      "description": "The Node scanner tools Dockerfile.scanner installs with `npm ci` from backend/scanner-tools/package-lock.json. Grouped so a week's tool bumps are one PR and one scanner-image rebuild, not thirteen.",
+      "matchManagers": ["npm"],
+      "matchFileNames": ["backend/scanner-tools/package.json", "backend/scanner-extended-tools/package.json"],
+      "groupName": "scanner node tools"
+    },
+    {
+      "description": "Hash-pinned Python scanner tools. Ungrouped on purpose: `--require-hashes` means a bad lock fails the image build outright, so a bump that breaks needs to be identifiable to one tool rather than bisected out of a batch.",
+      "matchManagers": ["pip-compile"],
+      "matchFileNames": ["backend/scanner-requirements/**"]
+    },
+    {
+      "matchManagers": ["npm"],
+      "matchFileNames": ["package.json"],
+      "groupName": "root tooling dependencies"
+    },
+    {
+      "description": "Keep every `uses:` on a commit SHA. Renovate rewrites the SHA and the trailing `# vN` comment, so the Pinned-Dependencies pins stay current instead of going stale.",
+      "matchManagers": ["github-actions"],
+      "pinDigests": true,
+      "groupName": "github actions"
+    },
+    {
+      "description": "Base images are pinned by digest in every Dockerfile. Without an updater a digest pin freezes the base image and quietly accumulates OS CVEs, so digest bumps are raised on their own and never grouped away.",
+      "matchManagers": ["dockerfile", "docker-compose"],
+      "groupName": "container base images"
+    },
+    {
+      "description": "Node majors are held for review: backend CI and the Dockerfiles are on Node 20/22 for measured reasons recorded in .github/workflows/ci.yml.",
+      "matchDepNames": ["node"],
+      "matchUpdateTypes": ["major"],
+      "dependencyDashboardApproval": true
+    }
+  ],
+  "ignorePaths": [
+    "**/node_modules/**",
+    "**/__fixtures__/**",
+    "backend/src/services/scanners/__fixtures__/**",
+    "tests/**/fixtures/**"
+  ]
+}

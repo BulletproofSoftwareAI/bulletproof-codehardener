@@ -1,0 +1,68 @@
+# Minimum versions of Go modules compiled into the scanner tools.
+#
+# build.sh raises a module to its floor ONLY when the tool already links it at a
+# lower version; it never adds a module and never lowers one. Each floor is the
+# first release that fixes a HIGH/CRITICAL advisory trivy reported in a tool
+# binary, and every floor was published at least 14 days before the pin date.
+#
+# A module may list several floors, one per release line (for example
+# containerd/v2 2.2.x and 2.3.x). A tool on a listed line is raised within it;
+# a tool on an older line moves to the lowest listed floor above it.
+#
+#   module  floor [floor ...]
+#
+# Pinned 2026-10-29. Not listed, because no compatible fix exists:
+#   github.com/docker/docker   CVE-2026-41567, CVE-2026-42306 — no fixed version on
+#                              this module path (see docs/SECURITY-ACCEPTED-RISK.md)
+#   github.com/go-git/go-git/v6, github.com/go-git/go-billy/v6 (poutine v1.1.6)
+#                              CVE-2026-71556, CVE-2026-44973 — poutine links March
+#                              2026 pre-release pseudo-versions; the fixed tags
+#                              (go-git v6.0.0-alpha.5, go-billy v6.0.0-alpha.1) changed
+#                              the transport API and poutine does not compile
+#                              against them (tried 2026-10-29). Needs a poutine release.
+# Raised 2026-11-05, once out of the 14-day cooldown:
+#   github.com/labstack/echo/v4 v4.16.1 (published 2026-10-22T16:32Z per proxy.golang.org;
+#                              dalfox; clears CVE-2026-118264/-118260/-118261/-118262/-118650)
+#                              Dropped 2026-11-20: dalfox 3 is Rust and no longer built
+#                              here, and no other tool links echo.
+# Raised 2026-11-13, once out of the 14-day cooldown (it left it on 2026-11-10):
+#   golang.org/x/net v0.62.0 (published 2026-10-27T19:00:16Z per proxy.golang.org;
+#                              clears CVE-2026-78661, which trivy reported as HIGH in
+#                              every tool binary that linked v0.60.0)
+#
+# COMPATIBILITY floor, not an advisory fix -- the one exception to the rule above:
+#   golang.org/x/tools v0.50.0 (published 2026-09-08). The image's go 1.27.3
+#   writes export data version 5; x/tools v0.49.0 (what gosec v2.29.0 links)
+#   reads only up to version 4. gosec then fails to type-check every scan target
+#   ("export data version 5 is greater than maximum supported version 4"), skips
+#   SSA, and silently loses its taint rules (G701-G7xx) while still reporting the
+#   AST rules. v0.50.0 is the first release whose internal/pkgbits knows V5
+#   (checked in the proxy zips of v0.49.0..v0.52.0, 2026-10-29). It also raises
+#   nuclei and scorecard, which link v0.49.0. The Dockerfile's gosec
+#   self-test fails the build if this ever regresses.
+golang.org/x/tools v0.50.0
+golang.org/x/net v0.62.0
+golang.org/x/crypto v0.55.0
+golang.org/x/text v0.41.0
+golang.org/x/mod v0.40.0
+golang.org/x/oauth2 v0.27.0
+github.com/go-jose/go-jose/v4 v4.1.6
+google.golang.org/grpc v1.83.2
+github.com/klauspost/compress v1.18.7
+github.com/containerd/containerd v1.7.33
+github.com/containerd/containerd/v2 v2.2.7 v2.3.4
+oras.land/oras-go/v2 v2.6.2
+go.opentelemetry.io/otel v1.43.0
+go.opentelemetry.io/otel/sdk v1.43.0
+github.com/getkin/kin-openapi v0.149.0
+github.com/go-git/go-git/v5 v5.19.2
+github.com/go-git/go-billy/v5 v5.9.0
+github.com/sigstore/fulcio v1.8.6
+github.com/sigstore/rekor v1.5.2
+github.com/opencontainers/selinux v1.13.0
+github.com/moby/spdystream v0.5.1
+github.com/moby/buildkit v0.28.1
+github.com/docker/cli v29.2.0+incompatible
+github.com/golang-jwt/jwt/v4 v4.5.2
+github.com/antchfx/xpath v1.3.6
+github.com/buger/jsonparser v1.1.2

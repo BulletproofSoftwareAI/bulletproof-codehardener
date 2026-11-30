@@ -1,0 +1,6 @@
+{
+ "module": "license-finder",
+ "fn": "runLicenseFinder",
+ "kind": "gated",
+ "job": {}
+}

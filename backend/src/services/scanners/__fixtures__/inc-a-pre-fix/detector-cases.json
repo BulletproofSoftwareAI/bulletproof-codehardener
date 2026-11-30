@@ -1,0 +1,109 @@
+{
+  "purpose": "INC-A detector self-test corpus. Hostile and benign source snippets used by inc-a-claude-exec-containment.test.ts (T-A4/T-A5).",
+  "whyOutOfLine": "The detector scans this whole repository, including its own test file. Held inline, these snippets are real source text and the detector correctly flags them — it cannot tell a test vector from the artifact it exists to catch. The alternative to moving them here was exempting the detector's own file from its own rules, which is a hole an attacker could hide a spawn in. Fixture files are DATA: this .json is not in the detector's scanned extension set (only files literally named package.json are read as JSON, and only their `scripts` values), so it can never become an execution path. Nothing here is ever imported, compiled, or run.",
+  "grepProbe": {
+    "comment": "T-A5 — proof the single-line grep is blind. These two tokens sit on ADJACENT lines (249 and 250) of the pre-fix source, so no single-line pattern can pair them.",
+    "spawnApiToken": "subprocess.run(",
+    "argvToken": "\"claude\"",
+    "spawnApiLine": 249,
+    "argvLine": 250
+  },
+  "cases": [
+    {
+      "name": "multi-line python argv (the actual INC-A shape)",
+      "path": "x/y.py",
+      "source": "proc = subprocess.run(\n    [\"claude\", \"-p\", \"--add-dir\", str(repo)],\n    input=prompt,\n    capture_output=True,\n)",
+      "flag": true
+    },
+    {
+      "name": "python spawn with a target-derived cwd and no flag at all",
+      "path": "x/y.py",
+      "source": "subprocess.run(\n  [\"claude\"],\n  cwd=target,\n)",
+      "flag": true
+    },
+    {
+      "name": "python os.system with a command string",
+      "path": "x/y.py",
+      "source": "os.system(\"claude -p < prompt.txt\")",
+      "flag": true
+    },
+    {
+      "name": "node execFile split across lines",
+      "path": "x/y.mjs",
+      "source": "execFile(\n  '/usr/local/bin/claude',\n  ['-p'],\n  () => {},\n);",
+      "flag": true
+    },
+    {
+      "name": "node spawn via a binary variable",
+      "path": "x/y.ts",
+      "source": "const c = spawn(CLAUDE_BIN, args, { cwd });",
+      "flag": true
+    },
+    {
+      "name": "shell invocation",
+      "path": "x/y.sh",
+      "source": "claude -p --output-format json < \"$PROMPT\"",
+      "flag": true
+    },
+    {
+      "name": "github actions run step",
+      "path": ".github/workflows/x.yml",
+      "source": "      - run: claude -p \"audit this\"",
+      "flag": true
+    },
+    {
+      "name": "npm script in a package manifest",
+      "path": "some/package.json",
+      "source": "{\n  \"scripts\": {\n    \"scan\": \"claude -p --add-dir ./target\"\n  }\n}",
+      "flag": true
+    },
+    {
+      "name": "bare directory-add flag anywhere in code",
+      "path": "x/y.ts",
+      "source": "const args = ['--add-dir', target];",
+      "flag": true
+    },
+    {
+      "name": "a model id that merely starts with the binary name",
+      "path": "x/y.ts",
+      "source": "const model = 'claude-sonnet-4-5-20250929';",
+      "flag": false
+    },
+    {
+      "name": "resolving a path without executing it",
+      "path": "x/y.sh",
+      "source": "CLAUDE_BIN=\"$(command -v claude || true)\"",
+      "flag": false
+    },
+    {
+      "name": "a comment describing the removed call",
+      "path": "x/y.py",
+      "source": "# subprocess.run([\"claude\", \"-p\", \"--add-dir\", str(repo)])",
+      "flag": false
+    },
+    {
+      "name": "a block comment documenting a rejected flag",
+      "path": "x/y.ts",
+      "source": "/* rejects `--add-dir=/` and `--tools=bash` */",
+      "flag": false
+    },
+    {
+      "name": "an unrelated scanner spawn",
+      "path": "x/y.ts",
+      "source": "exec('trivy fs --format json .', cb);",
+      "flag": false
+    },
+    {
+      "name": "a python docstring mentioning the vector",
+      "path": "x/y.py",
+      "source": "\"\"\"Never run claude -p with --add-dir on a scan target.\"\"\"",
+      "flag": false
+    },
+    {
+      "name": "an ordinary npm script",
+      "path": "some/package.json",
+      "source": "{\n  \"scripts\": {\n    \"test\": \"vitest run\",\n    \"lint\": \"eslint src --ext .ts\"\n  }\n}",
+      "flag": false
+    }
+  ]
+}

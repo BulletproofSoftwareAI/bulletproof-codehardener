@@ -1,0 +1,150 @@
+name: Scanner Image
+
+# The scanner image build, extracted from `ci.yml` on 2026-08-10 by operator
+# decision.
+#
+# ── WHY IT IS ITS OWN WORKFLOW ─────────────────────────────────────────────────
+# Measured on run 31439778371: this build took 25 of `ci.yml`'s 31 BILLABLE
+# minutes (jobs are summed, not wall-clock), and it had failed on all 20 runs
+# back to 2026-08-07. So ~81% of every CI run was spent producing a guaranteed
+# red, on a private repo where every minute is billed against a 2,000/month
+# allowance that stood at 90% used with 22 days left.
+#
+# Building this image on a `dashboard/` or `docs/` change never told us anything.
+# It now runs only when something that can actually change the image changes.
+#
+# ── TWO DISTINCT FAILURE MODES, BOTH REAL, DO NOT CONFLATE THEM ────────────────
+# 1. EXIT 143 DURING LAYER EXPORT (earlier, diagnosed before this file existed).
+#    Every instruction succeeded, including the explicit
+#    "=== All External Tools Verified ===" stage; the job then died inside
+#    BuildKit's single monolithic "exporting layers" phase, taking the runner
+#    process with it — even `if: always()` steps were skipped. That was NOT disk
+#    exhaustion: the runner was instrumented at 88 GB free before cleanup and
+#    119 GB after, and the export died six minutes in without approaching it.
+#    Serialising an image this large is more than a stock hosted runner survives.
+#    FIX, retained: `--output type=cacheonly`, which executes every instruction
+#    and drops only the final packaging of an image nothing here consumes.
+#
+# 2. ENOSPC DURING THE VULNERABILITY-DB PRE-WARM (current, 2026-08-10).
+#    `Dockerfile.scanner:650` runs `grype db update && trivy --download-db-only`.
+#    Trivy's DB is ~104 MB and the write failed outright:
+#      write /home/scanner/.cache/trivy/db/trivy.db: no space left on device
+#    This one IS disk — but it is the BUILD's writable layer filling, not the
+#    runner's root filesystem, which is why (1)'s measurement of free space did
+#    not predict it. The image grew and gained a stage since that measurement.
+#    FIX: reclaim space on the runner BEFORE building, below.
+#
+# Do not delete the free-space step believing (1)'s "it is not disk" note covers
+# this — that note is about a different phase of a different failure.
+#
+# ── THIS FILE IS DELIBERATELY NOT IN ITS OWN `paths` ──────────────────────────
+# Self-referencing would mean every edit to this workflow triggers a 25-45 minute
+# build, which is the cost pattern the file exists to stop. Editing it is instead
+# verified on demand:
+#
+#     gh workflow run scanner-image.yml
+#
+# The trade is explicit: a syntax or logic error here is caught by the next
+# Dockerfile change or the next manual dispatch, not by the commit that
+# introduced it. At 90% of a 2,000-minute allowance that is the right side of
+# the trade; revisit it if the allowance stops binding.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'backend/Dockerfile.scanner'
+      - 'backend/scanner-go-tools/**'
+      - 'backend/scanner-newman/**'
+      - 'backend/scanner-tools/**'
+      - 'backend/scanner-extended-tools/**'
+      - 'backend/package.json'
+      - 'backend/package-lock.json'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'backend/Dockerfile.scanner'
+      - 'backend/scanner-go-tools/**'
+      - 'backend/scanner-newman/**'
+      - 'backend/scanner-tools/**'
+      - 'backend/scanner-extended-tools/**'
+      - 'backend/package.json'
+      - 'backend/package-lock.json'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  scanner-build:
+    name: Docker Build (scanner)
+    runs-on: ubuntu-latest
+    # The build itself is slow by nature (~58 bundled tools). The cap exists so a
+    # hang cannot silently drain the month's remaining minutes, which is the
+    # failure this workflow was extracted to prevent.
+    # 45 -> 60 with the 0.2.0 image split: the scanner-extended step adds its own
+    # layers (checkov, LicenseFinder, newman, cdxgen/pa11y/backstop, 4 Go tools).
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Report runner disk space (before)
+        run: df -h /
+
+      # Reclaims ~25-30 GB of preinstalled toolchains this image never uses.
+      # Inline `rm` rather than a third-party action: this workflow builds a
+      # security scanner, and adding an unpinned marketplace action to the
+      # supply chain of the thing that checks the supply chain is the wrong
+      # trade for saving ten lines.
+      #
+      # `|| true` throughout — a path that is already absent on a future runner
+      # image must not fail the build. This step is an optimisation, and an
+      # optimisation that can fail the job is a liability.
+      - name: Reclaim runner disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet || true
+          sudo rm -rf /usr/local/lib/android || true
+          sudo rm -rf /opt/ghc || true
+          sudo rm -rf /opt/hostedtoolcache/CodeQL || true
+          sudo rm -rf /usr/local/share/boost || true
+          sudo rm -rf /usr/share/swift || true
+          docker image prune -af || true
+          df -h /
+
+      # `--output type=cacheonly` executes every instruction — the tool installs
+      # and the verification stage included — and drops only the final packaging
+      # of an image nothing else here consumes. The Dockerfile is fully
+      # exercised; what is skipped is the redundant export. See failure mode (1).
+      # The DEFAULT image: target `scanner`, the last stage of the Dockerfile.
+      - name: Build scanner
+        run: |
+          docker buildx build \
+            --output type=cacheonly \
+            --progress plain \
+            --target scanner \
+            -f backend/Dockerfile.scanner \
+            ./backend
+
+      # The OPT-IN scanner-extended image (0.2.0 image split). Same job on purpose:
+      # it reuses the reclaimed disk and every shared `scanner-base` layer from the
+      # step above, so it costs only its own extra layers. It does not pass
+      # image-risk by design (findings disclosed in docs/SECURITY-ACCEPTED-RISK.md);
+      # this step proves it still BUILDS, including its own tool self-test.
+      - name: Build scanner-extended (opt-in)
+        run: |
+          docker buildx build \
+            --output type=cacheonly \
+            --progress plain \
+            --target scanner-extended \
+            -f backend/Dockerfile.scanner \
+            ./backend
+
+      # Only `df` and `free`, which return instantly. Do NOT add
+      # `docker system df`: it walks every record in the BuildKit cache, and
+      # after this build that cache is large enough that the command hung for
+      # three and a half minutes and took the runner down with it (exit 143)
+      # even though the build had already succeeded.
+      - name: Report runner resource usage
+        if: always()
+        run: |
+          df -h /
+          free -h || true

@@ -1,0 +1,120 @@
+[
+	{
+		"code": "oas3-api-servers",
+		"path": [],
+		"message": "OpenAPI \"servers\" must be present and non-empty array.",
+		"severity": 1,
+		"range": {
+			"start": {
+				"line": 0,
+				"character": 0
+			},
+			"end": {
+				"line": 0,
+				"character": 118
+			}
+		},
+		"source": "/tmp/s/issues.json"
+	},
+	{
+		"code": "info-contact",
+		"path": [
+			"info"
+		],
+		"message": "Info object must have \"contact\" object.",
+		"severity": 1,
+		"range": {
+			"start": {
+				"line": 0,
+				"character": 26
+			},
+			"end": {
+				"line": 0,
+				"character": 52
+			}
+		},
+		"source": "/tmp/s/issues.json"
+	},
+	{
+		"code": "info-description",
+		"path": [
+			"info"
+		],
+		"message": "Info \"description\" must be present and non-empty string.",
+		"severity": 1,
+		"range": {
+			"start": {
+				"line": 0,
+				"character": 26
+			},
+			"end": {
+				"line": 0,
+				"character": 52
+			}
+		},
+		"source": "/tmp/s/issues.json"
+	},
+	{
+		"code": "operation-description",
+		"path": [
+			"paths",
+			"/items",
+			"get"
+		],
+		"message": "Operation \"description\" must be present and non-empty string.",
+		"severity": 1,
+		"range": {
+			"start": {
+				"line": 0,
+				"character": 79
+			},
+			"end": {
+				"line": 0,
+				"character": 118
+			}
+		},
+		"source": "/tmp/s/issues.json"
+	},
+	{
+		"code": "operation-operationId",
+		"path": [
+			"paths",
+			"/items",
+			"get"
+		],
+		"message": "Operation must have \"operationId\".",
+		"severity": 1,
+		"range": {
+			"start": {
+				"line": 0,
+				"character": 79
+			},
+			"end": {
+				"line": 0,
+				"character": 118
+			}
+		},
+		"source": "/tmp/s/issues.json"
+	},
+	{
+		"code": "operation-tags",
+		"path": [
+			"paths",
+			"/items",
+			"get"
+		],
+		"message": "Operation must have non-empty \"tags\" array.",
+		"severity": 1,
+		"range": {
+			"start": {
+				"line": 0,
+				"character": 79
+			},
+			"end": {
+				"line": 0,
+				"character": 118
+			}
+		},
+		"source": "/tmp/s/issues.json"
+	}
+]

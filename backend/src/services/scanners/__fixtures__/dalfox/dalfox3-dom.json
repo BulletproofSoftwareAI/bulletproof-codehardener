@@ -1,0 +1,41 @@
+{
+  "findings": [
+    {
+      "confidence": "high",
+      "confidence_reason": "URL-carried source; inline script permitted",
+      "cwe": "CWE-79",
+      "data": "http://dalfox-srv:8080/dom?q=%3Cimg+src%3Dx+onerror%3Dalert%281%29+class%3Ddlx229ce537%3E",
+      "detection_method": "ast",
+      "evidence": "http://dalfox-srv:8080/dom?q=a:1:53 - DOM-based XSS via URLSearchParams.get(q) to innerHTML (Source: URLSearchParams.get(q), Sink: innerHTML)",
+      "inject_type": "DOM-XSS",
+      "message_id": 0,
+      "message_str": "DOM-based XSS via URLSearchParams.get(q) to innerHTML (needs runtime confirmation)",
+      "method": "GET",
+      "param": "q",
+      "payload": "q=<img src=x onerror=alert(1) class=dlx229ce537>",
+      "severity": "Medium",
+      "type": "A",
+      "type_description": "AST-detected DOM XSS - detection method label, pending migration to the confidence axis"
+    }
+  ],
+  "meta": {
+    "dalfox_version": "3.2.4",
+    "dedup_mode": "exact",
+    "failed_requests": 0,
+    "findings_count": 1,
+    "incomplete": false,
+    "scan_duration_ms": 115,
+    "target_summary": [
+      {
+        "findings_count": 1,
+        "status": "findings",
+        "target": "http://dalfox-srv:8080/dom?q=a"
+      }
+    ],
+    "targets": [
+      "http://dalfox-srv:8080/dom?q=a"
+    ],
+    "targets_deduplicated": 0,
+    "total_requests": 36
+  }
+}

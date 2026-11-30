@@ -1,0 +1,47 @@
+{
+  "README.md": [
+    {
+      "Action": {
+        "Name": "edit",
+        "Params": [
+          "truncate",
+          " "
+        ]
+      },
+      "Suggestions": [
+        "is"
+      ],
+      "Span": [
+        6,
+        10
+      ],
+      "Check": "Vale.Repetition",
+      "Description": "",
+      "Link": "",
+      "Message": "'is' is repeated!",
+      "Severity": "error",
+      "Match": "is is",
+      "Line": 3
+    },
+    {
+      "Action": {
+        "Name": "suggest",
+        "Params": [
+          "spellings"
+        ]
+      },
+      "Suggestions": [],
+      "Span": [
+        21,
+        23
+      ],
+      "Check": "Vale.Spelling",
+      "Description": "",
+      "Link": "",
+      "Message": "Did you really mean 'teh'?",
+      "Severity": "error",
+      "Match": "teh",
+      "Line": 3
+    }
+  ]
+}

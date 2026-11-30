@@ -1,0 +1,326 @@
+name: 'Code Hardener Security Scan'
+description: 'Run Code Hardener security scans in your CI/CD pipeline — 35 security tools, one command'
+author: 'Code Hardener'
+branding:
+  icon: 'shield'
+  color: 'blue'
+
+inputs:
+  api-url:
+    description: 'Code Hardener API URL'
+    required: false
+    default: 'http://localhost:4000'
+  api-key:
+    description: >-
+      Code Hardener API key (from secrets). Sent as `Authorization: ApiKey <key>`
+      (a key sent as `Bearer` is read as a JWT and answers 401). The key needs the
+      permissions scans:write, scans:read and reports:read (reports:read for the
+      SARIF download).
+    required: true
+  project-id:
+    description: >-
+      Required. The id (a UUID) of the Code Hardener project to scan, from the
+      dashboard or GET /api/v1/projects. POST /api/v1/scans requires it: without
+      it the backend answers 422 and no scan starts, so the step fails before
+      calling the API when it is empty or not a UUID. The backend clones the
+      project's own repository URL; it does not read the repositoryUrl sent here.
+    required: true
+  profile:
+    description: 'Scan profile: quick, standard, comprehensive, auto'
+    required: false
+    default: 'standard'
+  scanners:
+    description: 'Comma-separated list of specific scanners to run'
+    required: false
+  fail-on:
+    description: >-
+      Fail the check on: critical, high, medium, low, never. Selects which finding
+      SEVERITY blocks the build; each value fails on that severity AND everything
+      above it. An unrecognised value is a hard error, not a silent pass — see the
+      validation in the Check Threshold step. It does not govern the REQ-SB-061
+      coverage gate: a scan whose verdict is "unknown" (nothing was assessed)
+      fails the build on every setting, including "never", because that is the
+      absence of a result rather than a result you can choose to tolerate.
+    required: false
+    default: 'high'
+  sarif:
+    description: 'Upload SARIF results to GitHub Security tab'
+    required: false
+    default: 'true'
+
+outputs:
+  scan-id:
+    description: 'The scan ID for further reference'
+  score:
+    description: 'Security score (0-1000)'
+  risk-level:
+    description: 'Risk level: excellent, good, moderate, poor, critical, unknown'
+  quality-level:
+    description: >-
+      The scan's verdict, same value as risk-level. "unknown" is TERMINAL: the scan
+      was not assessed (REQ-SB-061 0-of-N coverage) and is never a pass.
+  findings-count:
+    description: 'Total number of findings'
+  critical-count:
+    description: 'Number of critical findings'
+  high-count:
+    description: 'Number of high findings'
+  medium-count:
+    description: 'Number of medium findings'
+  low-count:
+    description: 'Number of low findings'
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Run Code Hardener Scan
+      id: scan
+      shell: bash
+      env:
+        CODEHARDENER_URL: ${{ inputs.api-url }}
+        CODEHARDENER_API_KEY: ${{ inputs.api-key }}
+        INPUT_PROFILE: ${{ inputs.profile }}
+        INPUT_PROJECT_ID: ${{ inputs.project-id }}
+      run: |
+        # POST /api/v1/scans requires projectId (422 without it). GitHub does not
+        # enforce `required: true` on action inputs, so check it here.
+        if ! printf '%s' "$INPUT_PROJECT_ID" | grep -qx '[0-9a-fA-F]\{8\}-[0-9a-fA-F]\{4\}-[0-9a-fA-F]\{4\}-[0-9a-fA-F]\{4\}-[0-9a-fA-F]\{12\}'; then
+          echo "::error::The project-id input must be the UUID of the Code Hardener project to scan"
+          exit 1
+        fi
+
+        # Create scan (inputs passed via env to avoid shell injection)
+        RESPONSE=$(curl -sf -X POST "$CODEHARDENER_URL/api/v1/scans" \
+          -H "Authorization: ApiKey $CODEHARDENER_API_KEY" \
+          -H "Content-Type: application/json" \
+          -d "{
+            \"projectId\": \"$INPUT_PROJECT_ID\",
+            \"repositoryUrl\": \"$GITHUB_SERVER_URL/$GITHUB_REPOSITORY\",
+            \"branch\": \"${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}\",
+            \"commitSha\": \"$GITHUB_SHA\",
+            \"profile\": \"$INPUT_PROFILE\",
+            \"triggerType\": \"github-action\"
+          }")
+
+        SCAN_ID=$(echo "$RESPONSE" | jq -r '.data.id // .data.scanId // empty')
+        if [ -z "$SCAN_ID" ]; then
+          echo "::error::Failed to start scan"
+          echo "$RESPONSE"
+          exit 1
+        fi
+
+        echo "scan-id=$SCAN_ID" >> "$GITHUB_OUTPUT"
+        echo "Scan started: $SCAN_ID"
+
+        # Poll for completion (max 10 minutes)
+        for i in $(seq 1 200); do
+          sleep 3
+          STATUS=$(curl -sf "$CODEHARDENER_URL/api/v1/scans/$SCAN_ID" \
+            -H "Authorization: ApiKey $CODEHARDENER_API_KEY" | jq -r '.data.status // empty')
+
+          if [ "$STATUS" = "completed" ]; then
+            break
+          elif [ "$STATUS" = "failed" ]; then
+            echo "::error::Scan failed"
+            exit 1
+          fi
+          printf '.'
+        done
+        echo ""
+
+        # Get results
+        RESULTS=$(curl -sf "$CODEHARDENER_URL/api/v1/scans/$SCAN_ID" \
+          -H "Authorization: ApiKey $CODEHARDENER_API_KEY")
+
+        SCORE=$(echo "$RESULTS" | jq -r '.data.score // 0')
+        RISK=$(echo "$RESULTS" | jq -r '.data.riskLevel // "unknown"')
+        # ---- operator ruling Q34, DEFECT 2: read the shape the API SERVES -----
+        #
+        # These read `.data.findingsCount`, NOT `.data.findingsSummary`. They are
+        # different fields with different shapes and only one of them is a count:
+        #
+        #   findingsCount   {critical,high,medium,low,info} — the severity MAP.
+        #                   openapi.yaml:741-749, served by EVERY scans response.
+        #   findingsSummary ARRAY of open finding objects, or null when there are
+        #                   none. openapi.yaml:758-763, served by GET /scans/:id
+        #                   only, and pinned as an array by the frozen contract
+        #                   baseline in `openapi-contract.test.ts`.
+        #
+        # This step used to index the ARRAY as a map. `jq '.data.findingsSummary.critical'`
+        # against an array is not a zero — it is a jq ERROR, exit 5, which under
+        # `bash -eo pipefail` aborted this step. So the gate below never got to
+        # judge anything: the job died of a jq error, and the "critical findings"
+        # message it exists to print was unreachable. `// 0` does not save it —
+        # the alternative operator only substitutes for `null` and `false`, never
+        # for a type error.
+        #
+        # `TOTAL` was the same defect wearing display clothes: `.data.findingsCount`
+        # is an OBJECT with no `total` key, so `jq -r` printed the whole JSON blob
+        # into the step summary and into the `findings-count` output. It is summed
+        # from the severities here rather than read from a `total` field, because
+        # the API does not serve one and inventing a read for a field that does not
+        # exist is how this defect happened in the first place.
+        TOTAL=$(echo "$RESULTS" | jq -r '[.data.findingsCount | .critical, .high, .medium, .low, .info] | add // 0')
+        CRITICAL=$(echo "$RESULTS" | jq -r '.data.findingsCount.critical // 0')
+        HIGH=$(echo "$RESULTS" | jq -r '.data.findingsCount.high // 0')
+        MEDIUM=$(echo "$RESULTS" | jq -r '.data.findingsCount.medium // 0')
+        LOW=$(echo "$RESULTS" | jq -r '.data.findingsCount.low // 0')
+
+        # REQ-SB-061 / operator ruling Q2. `riskLevel` is the scan's qualityLevel,
+        # and 'unknown' is the TERMINAL not-assessed verdict — the scan ran, but no
+        # analyzer read anything. `// "unknown"` above already fails closed when the
+        # field is absent, which is the right default for a gate.
+        echo "score=$SCORE" >> "$GITHUB_OUTPUT"
+        echo "risk-level=$RISK" >> "$GITHUB_OUTPUT"
+        echo "quality-level=$RISK" >> "$GITHUB_OUTPUT"
+        echo "findings-count=$TOTAL" >> "$GITHUB_OUTPUT"
+        echo "critical-count=$CRITICAL" >> "$GITHUB_OUTPUT"
+        echo "high-count=$HIGH" >> "$GITHUB_OUTPUT"
+        echo "medium-count=$MEDIUM" >> "$GITHUB_OUTPUT"
+        echo "low-count=$LOW" >> "$GITHUB_OUTPUT"
+
+        echo "## Code Hardener Results" >> "$GITHUB_STEP_SUMMARY"
+        echo "| Metric | Value |" >> "$GITHUB_STEP_SUMMARY"
+        echo "|--------|-------|" >> "$GITHUB_STEP_SUMMARY"
+        echo "| Score | $SCORE/1000 |" >> "$GITHUB_STEP_SUMMARY"
+        echo "| Risk Level | $RISK |" >> "$GITHUB_STEP_SUMMARY"
+        echo "| Total Findings | $TOTAL |" >> "$GITHUB_STEP_SUMMARY"
+        echo "| Critical | $CRITICAL |" >> "$GITHUB_STEP_SUMMARY"
+        echo "| High | $HIGH |" >> "$GITHUB_STEP_SUMMARY"
+        echo "| Medium | $MEDIUM |" >> "$GITHUB_STEP_SUMMARY"
+        echo "| Low | $LOW |" >> "$GITHUB_STEP_SUMMARY"
+
+    - name: Download SARIF
+      if: inputs.sarif == 'true'
+      shell: bash
+      env:
+        CODEHARDENER_URL: ${{ inputs.api-url }}
+        CODEHARDENER_API_KEY: ${{ inputs.api-key }}
+        SCAN_ID: ${{ steps.scan.outputs.scan-id }}
+      run: |
+        curl -sf "$CODEHARDENER_URL/api/v1/scans/$SCAN_ID/report?format=sarif" \
+          -H "Authorization: ApiKey $CODEHARDENER_API_KEY" \
+          -o codehardener-results.sarif || true
+
+    - name: Upload SARIF
+      if: inputs.sarif == 'true'
+      # Pinned by commit SHA, not `@v3`. A mutable tag means whatever that tag
+      # points at on the day a consumer runs this action executes with the
+      # caller's `security-events: write` token — the supply-chain exposure
+      # Scorecard's Pinned-Dependencies check exists to flag, and the last
+      # unpinned `uses:` in this repository.
+      uses: github/codeql-action/upload-sarif@6f5948dfacef28e207b48d0905cf90c03365536d # v3
+      with:
+        sarif_file: codehardener-results.sarif
+      continue-on-error: true
+
+    - name: Check Threshold
+      shell: bash
+      env:
+        FAIL_ON: ${{ inputs.fail-on }}
+        CRITICAL: ${{ steps.scan.outputs.critical-count }}
+        HIGH: ${{ steps.scan.outputs.high-count }}
+        MEDIUM: ${{ steps.scan.outputs.medium-count }}
+        LOW: ${{ steps.scan.outputs.low-count }}
+        QUALITY_LEVEL: ${{ steps.scan.outputs.quality-level }}
+      run: |
+        # ---- REQ-SB-061: a scan that assessed NOTHING fails the build ----------
+        #
+        # Operator ruling Q2, `docs/operator-decisions-2026-08-07.md:59-61`, answers
+        # "what does hard FAIL mean?" with "a terminal qualityLevel, PLUS a non-zero
+        # CI exit code". This is that exit code, and it is the half that was missing:
+        # the gate below reads FINDING COUNTS only, and a zero-coverage scan has zero
+        # findings BY CONSTRUCTION — nothing was read, so nothing was found. The job
+        # therefore printed the score to the step summary and exited 0, GREEN. That
+        # is "silent under-scan reported as clean" surviving intact at the surface
+        # where it costs the most.
+        #
+        # DELIBERATELY BEFORE, AND INDEPENDENT OF, `fail-on`. `fail-on` selects which
+        # finding SEVERITY fails a build — it is a policy choice about results. This
+        # is not a result: it is the absence of one. `fail-on: never` says "do not
+        # block me on what you found", which cannot sensibly mean "do not tell me you
+        # found nothing because you read nothing". A user who genuinely wants this
+        # non-blocking should treat it as the broken scan it is.
+        # WHAT REACHES THIS GATE WIDENED ON 2026-08-17 — operator ruling Q22
+        # (`docs/operator-decisions-2026-08-17.md:30-35`). Until then `unknown` meant
+        # 0-of-N coverage (REQ-SB-061) or every-analyzer-skipped; a scan where every
+        # analyzer FAILED, or where none ran at all, was handed the graded band
+        # `critical` and — having zero findings by construction — sailed through the
+        # count gate below and exited 0, GREEN. Q22 maps those to `unknown` as well,
+        # so they now fail here. That is Q2's missing exit code arriving for them too.
+        #
+        # ...EXCEPT THAT Q22 SHIPPED AS A CONTROL THAT COULD NEVER FIRE, and this
+        # message shipped describing the world Q22 was supposed to create rather than
+        # the one it did (CISO B1, corrected 2026-08-17). `runScanPipeline` appends a
+        # `_file_inventory` audit pseudo-row to every result set; it is `success:
+        # true` with no `skipped` key, deliberately and correctly. Q22's predicate
+        # counted it as an assessment, so the terminal override returned "no override"
+        # on every completed run. Executed against the real functions at that commit:
+        #
+        #   every analyzer FAILED     -> shipped verdict `good`       (gate NOT reached)
+        #   every analyzer SKIPPED    -> shipped verdict `good`       (gate NOT reached)
+        #   analyzers read ZERO FILES -> shipped verdict `unknown`    (gate reached)
+        #   NONE dispatched at all    -> shipped verdict `excellent`  (gate NOT reached)
+        #
+        # Three of the four populations this message named could not reach it, and an
+        # all-failed scan was reporting `good` — the exact "silent under-scan reported
+        # as clean" this gate exists to stop, wearing the gate's own text as cover.
+        # `terminalVerdictForUnassessedScan` now excludes `_`-prefixed audit rows and
+        # all four populations reach the gate; the enumeration below is re-verified
+        # against the real functions, not asserted. A message naming a population that
+        # cannot reach it is the same masquerade class as the verdict it replaced, so
+        # this list is load-bearing: do not add a clause to it without executing the
+        # shape and watching it arrive here.
+        #
+        # The quantifier is also fixed. "Every analyzer either failed, skipped, read
+        # zero files, or none was dispatched" mixed a per-analyzer disjunction with a
+        # whole-scan fact; "none dispatched" is hoisted out, and the three that remain
+        # really are per-analyzer outcomes.
+        if [ "$QUALITY_LEVEL" = "unknown" ]; then
+          echo "::error::Code Hardener could not assess this code: verdict 'unknown' — no analyzer produced a usable reading (REQ-SB-061 / operator ruling Q22). Either no analyzer was dispatched at all, or every dispatched analyzer failed, skipped, or read zero files. This is a hard FAIL, not a clean result — the score is capped and the finding count is zero because nothing was assessed, not because nothing is wrong. Check the scan's coverage report for the per-analyzer reason."
+          echo "### :x: Not assessed — hard FAIL (REQ-SB-061 / Q22)" >> "$GITHUB_STEP_SUMMARY"
+          echo "The scan produced no usable reading: either no analyzer was dispatched at all, or every dispatched analyzer failed, skipped, or read no files. The zero finding count is an artefact of that, not a clean result. The scan's coverage report records the reason per analyzer." >> "$GITHUB_STEP_SUMMARY"
+          exit 1
+        fi
+
+        # ---- operator ruling Q34: `fail-on` means what it advertises ----------
+        #
+        # `fail-on` has advertised `medium` and `low` since this action shipped,
+        # and implemented arms for `never`, `critical` and `high` only. A user who
+        # set `fail-on: medium` therefore fell off the end of the if-chain and the
+        # step exited 0 — a build configured to be STRICTER than the default was
+        # silently the most permissive setting available, and looked green while
+        # being ungated. That is the same class as the SARIF defect above: a
+        # positive "pass" produced by a control that never ran.
+        #
+        # An unrecognised value is now a hard error rather than that same silent
+        # pass. A typo in `fail-on` is a broken gate, and a broken gate must be
+        # loud; nothing here can distinguish "the user meant `high`" from "the user
+        # meant no gate", so it refuses to guess.
+        case "$FAIL_ON" in
+          never|critical|high|medium|low) ;;
+          *)
+            echo "::error::Unsupported fail-on value '$FAIL_ON'. Valid values: never, critical, high, medium, low. Refusing to run an ungated check."
+            echo "### :x: Unsupported \`fail-on\` value: \`$FAIL_ON\`" >> "$GITHUB_STEP_SUMMARY"
+            echo "Valid values are \`never\`, \`critical\`, \`high\`, \`medium\`, \`low\`. The severity gate did not run." >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+            ;;
+        esac
+
+        # Each arm fails on its own severity AND everything above it, which is
+        # what "fail on medium" means to anyone who reads it.
+        if [ "$FAIL_ON" = "never" ]; then
+          exit 0
+        elif [ "$FAIL_ON" = "critical" ] && [ "$CRITICAL" -gt 0 ]; then
+          echo "::error::$CRITICAL critical findings found"
+          exit 1
+        elif [ "$FAIL_ON" = "high" ] && [ $(($CRITICAL + $HIGH)) -gt 0 ]; then
+          echo "::error::$CRITICAL critical and $HIGH high findings found"
+          exit 1
+        elif [ "$FAIL_ON" = "medium" ] && [ $(($CRITICAL + $HIGH + $MEDIUM)) -gt 0 ]; then
+          echo "::error::$CRITICAL critical, $HIGH high and $MEDIUM medium findings found"
+          exit 1
+        elif [ "$FAIL_ON" = "low" ] && [ $(($CRITICAL + $HIGH + $MEDIUM + $LOW)) -gt 0 ]; then
+          echo "::error::$CRITICAL critical, $HIGH high, $MEDIUM medium and $LOW low findings found"
+          exit 1
+        fi

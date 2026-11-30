@@ -1,0 +1,120 @@
+# Code Hardener - Checkov Configuration
+# Infrastructure-as-Code security scanning across multiple frameworks.
+# Reference: https://www.checkov.io/2.Basics/CLI%20Command%20Reference.html
+#
+# EVERY key here must be an option of the checkov in the scanner image
+# (`checkov --help`). checkov exits 2 and prints nothing on an option it does
+# not have: `no-guide`, `check-severity` and `parallelism` were here, and with
+# them every checkov run failed before reading a file.
+# backend/src/services/scanners/checkov.no-report.test.ts checks the keys.
+
+# ─────────────────────────────────────────────
+# Framework Selection
+# ─────────────────────────────────────────────
+
+# Scan all supported IaC frameworks.
+framework:
+  - terraform
+  - cloudformation
+  - kubernetes
+  - dockerfile
+  - helm
+  - serverless
+  - arm
+  - bicep
+  - kustomize
+  - github_actions
+  - gitlab_ci
+  - bitbucket_pipelines
+
+# ─────────────────────────────────────────────
+# Output Configuration
+# ─────────────────────────────────────────────
+
+# Compact output — show only failed checks.
+compact: true
+
+# Output format (overridden per-scan by the scanner adapter).
+output: json
+
+# ─────────────────────────────────────────────
+# Check Exclusions
+# ─────────────────────────────────────────────
+
+# NO check is skipped by default. This product does not decide for an operator
+# which findings do not matter: every check checkov has is evaluated and every
+# failure is reported, and findings are dispositioned per project (suppression
+# rules in the dashboard / API), where the decision is recorded and visible.
+# Do not add `skip-check`, `skip-framework`, `check` (an allow-list) or a
+# baseline here: backend/src/services/scanners/checkov.no-report.test.ts
+# refuses them.
+
+# ─────────────────────────────────────────────
+# Directory Configuration
+# ─────────────────────────────────────────────
+
+# Directories to skip during scanning.
+# Each entry is a REGULAR EXPRESSION searched for in the file's path, so a bare
+# name skips every path that contains it: `.git` skipped `.github/` (no GitHub
+# Actions workflow was ever checked) and `test` skipped `contest/` and
+# `latest/`. `/name/` matches the directory of that name at any depth
+# (measured with checkov 3.4.0, top level included).
+skip-path:
+  - '/node_modules/'
+  - '/\.git/'
+  - '/vendor/'
+  - '/__pycache__/'
+  - '/\.terraform/'
+  - '/\.terragrunt-cache/'
+  - '/dist/'
+  - '/build/'
+  - '/coverage/'
+  - '/test/'
+  - '/tests/'
+  - '/__tests__/'
+  - '/spec/'
+  - '/fixtures/'
+  - '/mocks/'
+
+# External custom checks directory.
+# Uncomment when custom checks are added.
+# external-checks-dir:
+#   - /etc/checkov/custom-checks
+
+# ─────────────────────────────────────────────
+# Severity & Filtering
+# ─────────────────────────────────────────────
+
+# Every severity is reported (checkov has no option to filter the report by
+# severity without a platform API key).
+
+# Soft fail — don't exit with error code on findings.
+# Set to false for strict enforcement in CI gates.
+soft-fail: true
+
+# ─────────────────────────────────────────────
+# Secrets Scanning
+# ─────────────────────────────────────────────
+
+# Enable secrets scanning within IaC files.
+enable-secret-scan-all-files: true
+
+# ─────────────────────────────────────────────
+# Performance
+# ─────────────────────────────────────────────
+
+# External Terraform modules are NOT downloaded: their sources are named by the
+# scanned repository, and fetching them would make the scanner request hosts
+# of the repository's choosing.
+download-external-modules: false
+
+# Variable evaluation depth.
+var-file: []
+
+# ─────────────────────────────────────────────
+# Baseline
+# ─────────────────────────────────────────────
+
+# Baseline file to suppress known/accepted findings.
+# Uncomment when baseline is established.
+# baseline: .checkov.baseline

@@ -1,0 +1,4 @@
+=========================== short test summary info ============================
+FAILED tests/runtime/test_single_writer_runtime.py::TestNoRuntimeScriptOpensTheDatabase::test_no_runtime_file_names_the_router_db_or_execs_into_the_container
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 51 passed, 1 skipped in 14.55s

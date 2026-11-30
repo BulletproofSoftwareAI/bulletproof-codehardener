@@ -1,0 +1,2 @@
+Error: GET https://index.docker.io/v2/library/thisimagedoesnotexist-zz9/manifests/latest: UNAUTHORIZED: authentication required; [map[Action:pull Class: Name:library/thisimagedoesnotexist-zz9 Type:repository]]
+error during command execution: GET https://index.docker.io/v2/library/thisimagedoesnotexist-zz9/manifests/latest: UNAUTHORIZED: authentication required; [map[Action:pull Class: Name:library/thisimagedoesnotexist-zz9 Type:repository]]

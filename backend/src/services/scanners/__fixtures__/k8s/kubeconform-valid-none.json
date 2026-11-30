@@ -1,0 +1,18 @@
+{
+  "resources": [
+    {
+      "filename": "/tmp/k/deploy/pod.yaml",
+      "kind": "Pod",
+      "name": "web",
+      "version": "v1",
+      "status": "statusError",
+      "msg": "failed downloading schema at https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/master-standalone/pod-v1.json: Get \"https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/master-standalone/pod-v1.json\": GET https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/master-standalone/pod-v1.json giving up after 3 attempt(s): Get \"https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/master-standalone/pod-v1.json\": dial tcp: lookup raw.githubusercontent.com on 192.0.2.53:53: dial udp 192.0.2.53:53: connect: network is unreachable"
+    }
+  ],
+  "summary": {
+    "valid": 0,
+    "invalid": 0,
+    "errors": 1,
+    "skipped": 0
+  }
+}

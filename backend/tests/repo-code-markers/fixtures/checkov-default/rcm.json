@@ -1,0 +1,6 @@
+{
+ "module": "checkov",
+ "fn": "runCheckov",
+ "kind": "neutralised",
+ "job": {}
+}

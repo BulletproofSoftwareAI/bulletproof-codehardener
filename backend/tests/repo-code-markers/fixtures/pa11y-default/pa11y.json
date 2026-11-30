@@ -1,0 +1,6 @@
+{
+ "reporter": "/scan-target/rep.js",
+ "runners": [
+  "/scan-target/rep.js"
+ ]
+}

@@ -1,0 +1,9 @@
+# pkg.mod.x_clamp__mutmut_1: survived
+--- src/pkg/mod.py
++++ src/pkg/mod.py
+@@ -1,4 +1,4 @@
+ def clamp(x, lo, hi):
+-    if x < lo:
++    if x <= lo:
+         return lo
+     return x

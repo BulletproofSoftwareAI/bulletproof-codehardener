@@ -1,0 +1,23 @@
+# /opt/scancode-venv closure (installed after scancode-venv-bootstrap.txt and
+# scancode-venv-setuptools.txt). The -c lines keep pip/wheel/setuptools and
+# anything else those two locks pin (packaging) on the same versions.
+-c scancode-venv-bootstrap.txt
+-c scancode-venv-setuptools.txt
+scancode-toolkit==32.0.2
+# Click 8.5 breaks scancode 32.0.2's mutually-exclusive options (see Dockerfile.scanner).
+click~=8.1.0
+# plugincode 32.0.0 fails at import under pluggy 1.7.0 (see Dockerfile.scanner).
+pluggy>=1.6,<1.7
+# Runtime need, not declared by any package: spdx-tools 0.7.0rc0 (scancode's
+# pin) calls pkg_resources.declare_namespace at import; pkg_resources is gone
+# from setuptools 81+, hence -c scancode-venv-setuptools.txt (setuptools<81).
+setuptools
+# 14-day supply-chain rule (no release uploaded within 14 days of locking;
+# checked 2026-11-15 against PyPI upload_time, cutoff 2026-11-01T00:00:00Z).
+# Each caps a transitive pin at the newest release older than the cutoff:
+importlib-metadata<10.2.0  # 10.2.0 uploaded 2026-11-09 -> 10.1.0 (2026-10-24)
+# EXCEPTION to the 14-day rule, granted by the owner on 2026-11-15 for this one package:
+# soupsieve 3.0.4 (the newest release older than the cutoff) carries GHSA-mmhr-3c5m-f64f
+# (CVE-2026-126190, high), fixed in 4.0. Pinned to exactly 4.0 (uploaded 2026-11-03), the
+# oldest fixed release; 4.0.1, 4.1 and 4.1.1 (2026-11-03..14) are not taken.
+soupsieve==4.0

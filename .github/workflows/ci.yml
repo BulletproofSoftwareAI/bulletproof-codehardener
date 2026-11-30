@@ -1,0 +1,297 @@
+name: CI
+
+# MINUTES BUDGET (operator decision 2026-08-10). This repo is PRIVATE under a
+# personal account, so every job minute is billed against the 2,000/month
+# allowance. A measured run cost 31 billable minutes — jobs are SUMMED, not
+# wall-clock — and on 2026-08-10 the account hit 90% (1,802/2,000) with 22 days
+# left in the cycle. Eight pushes in one session cost ~248 minutes, five of them
+# for commits that touched only `docs/`.
+#
+# No job below reads `docs/` or any `*.md`, so a documentation-only push was
+# paying full price for zero coverage. `workflow_dispatch` remains as the escape
+# hatch when a docs change genuinely needs a run.
+on:
+  push:
+    branches: [main, 'release/2026-11', 'release/0.2.2']
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
+      - '.gitignore'
+      - 'LICENSE'
+  pull_request:
+    branches: [main, 'release/2026-11', 'release/0.2.2']
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
+      - '.gitignore'
+      - 'LICENSE'
+  workflow_dispatch:
+
+jobs:
+  backend-check:
+    name: Backend Type Check & Test
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: codehardener
+          POSTGRES_USER: codehardener
+          POSTGRES_PASSWORD: test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U codehardener"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          # 22, not 20. worker_threads `execArgv` does not propagate `--import` on
+          # Node 20, so the grep worker's `--import tsx` was silently dropped and the
+          # .ts worker failed to load — 9 tests, every run. Measured in node:N-alpine
+          # with tsx installed natively: Node 20 -> "Unknown file extension .ts";
+          # Node 22 -> OK. Production is unaffected (node:22-alpine runs dist/*.js).
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      - run: npx tsc --noEmit
+
+      # CISO C10 / plan risk R10. `tsconfig.json` excludes `src/**/*.test.ts`,
+      # `src/**/*.spec.ts`, `src/**/__fixtures__/**` and `tests`, so the step
+      # above cannot see a test double that has drifted from the interface it
+      # doubles. That defect class escaped twice (PRD §12.16, §12.19) and three
+      # test files carried a comment saying so out loud. This is a SEPARATE
+      # invocation, not a replacement: the two configs cover different files
+      # under different module settings, and green here does not imply green
+      # above.
+      - run: npx tsc -p tsconfig.test.json --noEmit
+
+      - run: npx vitest run
+        id: backend-tests
+        env:
+          DB_HOST: localhost
+          DB_PORT: "5432"
+          DB_NAME: codehardener
+          DB_USER: codehardener
+          DB_PASSWORD: test
+          REDIS_HOST: localhost
+          REDIS_PORT: "6379"
+          JWT_SECRET: ci-test-secret
+          INTERNAL_API_KEY: ci-test-key
+          N8N_API_KEY: ci-test-n8n
+          NODE_ENV: test
+
+      # INC-N. The BRD §6.3 live acceptance gates (AC-001, the AC-002 family,
+      # MUST-FIND) live in `tests/acceptance/`, which the root `vitest.config.ts`
+      # does NOT include — it globs `src/**/*.test.ts` only. A separate config for
+      # them has existed since `f4584043` and even documents its own invocation, but
+      # no npm script and no CI step ever called it, so L1..L15 have NEVER EXECUTED
+      # on any branch. They were type-checked by the `tsconfig.test.json` arm above
+      # and nothing more.
+      #
+      # That is not a hypothetical gap. `AC-002.Z4` was PASSING the exact confabulation
+      # it exists to detect — `filesAnalyzed=0` against an empty read log satisfies its
+      # "count == read log" invariant vacuously by `0 == 0`, while 34 invented findings
+      # went through. A gate nothing runs cannot regress loudly, which is how it stayed
+      # broken. This step is what makes the repaired gate load-bearing.
+      #
+      # No database, no network, no Anthropic quota: everything in that suite is pure
+      # or reads a file already on disk.
+      #
+      # EXCEPT the NFR-SB-D004 fixture-replay tests (must-find G1, sharded-path
+      # P0-P8): they read the BRD §6.1 pinned checkout, a local tree no runner can
+      # hold. ACCEPTANCE_FIXTURE_OPTIONAL=1 skips them, with a banner, ONLY when
+      # nothing exists at the fixture path; a present-but-drifted fixture still
+      # fails. They remain verified by running this script on a host that has it.
+      # The same flag skips, with a banner, the ten must-find tests that read the
+      # recorded arms (reports/llm-scan-ab/), ONLY when that directory is absent:
+      # the arms are findings about another repository and are not in this one.
+      - run: npm run test:acceptance
+        env:
+          ACCEPTANCE_FIXTURE_OPTIONAL: '1'
+
+      # CISO C10 / plan risk R10. The integration suite exists BECAUSE the unit
+      # mock IS the database: `sso_sessions.updated_at` shipped missing under
+      # 641 green unit tests, since SQL naming a column that does not exist
+      # still passes against a mock. Until now it did not gate merges — and
+      # INC-L's acceptance criteria are written against `npm run test:db`.
+      #
+      # It does NOT use the `postgres` service above: `@testcontainers/postgresql`
+      # starts its own throwaway container per run, applies `postgres/init.sql`
+      # and every migration, and destroys it at teardown.
+      #
+      # INTEGRATION_DB_REQUIRED=1 because the suite otherwise skips LOUDLY and
+      # exits 0 when Docker is unavailable. That is right for a laptop and wrong
+      # for a merge gate — a skip that exits 0 is the vacuous-gate failure this
+      # increment exists to remove.
+      - run: npm run test:db
+        env:
+          INTEGRATION_DB_REQUIRED: "1"
+
+      # BRD Z.2 clause 5: "CI must record the negative-control result, not merely
+      # the positive one." The suite writes the artifact itself (INC1-06 §3.4) on
+      # every run, pass or fail; this step publishes it to the run's step summary
+      # so the negative result is durably attached to the CI run, and fails the job
+      # if the control did not run at all.
+      #
+      # `!cancelled()` rather than `always()`: this must still run when the test step
+      # FAILS (that is the case clause 5 cares about), but a cancelled run should not
+      # produce a spurious "control did not run" error. A bare `!` would be parsed as
+      # a YAML tag, so the condition is written as an explicit ${{ }} expression.
+      - name: Record negative-control result (BRD Z.2 clause 5)
+        if: ${{ !cancelled() && steps.backend-tests.conclusion != 'skipped' }}
+        working-directory: ${{ github.workspace }}
+        run: |
+          f=reports/inc1/negative-control.json
+          if [ ! -f "$f" ]; then
+            echo "::error::BRD Z.2 clause 5: $f was not written — the INC-1 negative control did not run."
+            exit 1
+          fi
+          {
+            echo '### INC-1 negative control (BRD Appendix Z.2 clause 5)'
+            echo ''
+            echo '```json'
+            cat "$f"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          cat "$f"
+
+  dashboard-build:
+    name: Dashboard Check & Build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: dashboard
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: dashboard/package-lock.json
+      - run: npm ci --legacy-peer-deps
+
+      # This package has NEVER been type-checked in CI. `type-check` has existed
+      # in dashboard/package.json the whole time and no workflow ever called it,
+      # so `tsc --noEmit` was a laptop-only gate. `next build` is not a
+      # substitute: it compiles per route and will not fail on a type error in a
+      # file no route imports.
+      - run: npx tsc --noEmit
+
+      # REQ-SB-065 / INT-005. `next lint` is gone in Next 16, so the arm above
+      # was this package's ONLY gate — and a compiler cannot see that a coverage
+      # GAP renders to an operator as "Not Applicable", which is the precise
+      # thing REQ-SB-065 forbids. The backend parity gate reads these files as
+      # text; this one mounts the real ScanDetailPage and asserts the DOM.
+      #
+      # Component-level by operator ruling 2026-08-18: no browser, no server, no
+      # database, ~1s. The literal INT-005 wording named Playwright "against the
+      # running dashboard", but that rig (tests/e2e/, 170 tests) declares an
+      # allure-playwright reporter that is not installed, so it throws before
+      # collecting a single test, and no CI job has ever run it. INT-005's
+      # acceptance criterion was amended to match what is actually proven, and
+      # the browser-level residual is recorded on the row rather than hidden.
+      #
+      # Placed BEFORE the build so a red test fails fast.
+      - run: npm test
+
+      - run: npx next build
+        env:
+          NEXT_PUBLIC_API_URL: http://localhost:4000/api/v1
+          NEXT_PUBLIC_DEV_MODE: "true"
+
+  # INC-G (operator decision D1, option 1b). Until now `cli/` was built and
+  # tested by NOTHING — not this workflow, not any script. A CLI change was
+  # ungated end to end.
+  #
+  # That is not a theoretical gap. `ch score` read five response keys that have
+  # never existed on `GET /projects/:id/stats` (the handler returns raw
+  # snake_case columns and `sendSuccess` does no key transformation), so it
+  # printed `Score: 0/1000, Risk: unknown` for every project since the command
+  # was written. No runner, no CI, no symptom — the defect survived indefinitely.
+  #
+  # STATED LIMITATION: the suite mocks `apiRequest`, so the mock IS the contract.
+  # This job gates the CLI against ITSELF, not against the controller. Drift
+  # between `getProjectStats` and what the CLI reads remains ungated; closing it
+  # needs a shared response fixture and is recorded as a residual.
+  cli-check:
+    name: CLI Type Check & Test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cli
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: cli/package-lock.json
+      - run: npm ci
+      - run: npx tsc --noEmit
+
+      # Second arm, same reasoning as CISO C10 on the backend job: tsconfig.json
+      # excludes `src/**/*.test.ts` so `npm run build` does not emit a compiled
+      # test into dist/, which also means the arm above cannot see a type error
+      # in a test. This config includes them.
+      - run: npx tsc -p tsconfig.test.json --noEmit
+
+      - run: npm test
+
+  # The images build on separate runners rather than serially on one, so a
+  # failure names the image that failed.
+  #
+  # THE SCANNER IMAGE IS NO LONGER BUILT HERE (operator decision 2026-08-10).
+  # It moved to `.github/workflows/scanner-image.yml`, which triggers only when
+  # something that actually affects that image changes. Rationale, measured:
+  # the scanner job took 25 of this workflow's 31 billable minutes and had
+  # FAILED on all 20 runs back to 2026-08-07, so ~81% of every run was spent
+  # producing a guaranteed red. Building it on a `dashboard/` or `docs/` change
+  # never told us anything.
+  docker-build:
+    name: Docker Build (${{ matrix.image }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [backend, dashboard]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Report runner disk space
+        run: df -h /
+
+      - name: Build backend
+        if: matrix.image == 'backend'
+        run: docker build -t codehardener-backend ./backend
+
+      - name: Build dashboard
+        if: matrix.image == 'dashboard'
+        run: docker build -t codehardener-dashboard ./dashboard --build-arg NEXT_PUBLIC_API_URL=http://localhost:4000/api/v1
+
+      # Deliberately only `df` and `free`, which return instantly. Do not add
+      # `docker system df` here: it walks every record in the BuildKit cache,
+      # and after a large build that cache is big enough that the command hung
+      # for three and a half minutes and took the runner down with it
+      # (exit 143) even though the build itself had already succeeded.
+      - name: Report runner resource usage
+        if: always()
+        run: |
+          df -h /
+          free -h || true

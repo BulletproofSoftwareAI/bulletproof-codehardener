@@ -1,0 +1,83 @@
+        ___
+       __H__
+ ___ ___[,]_____ ___ ___  {1.10.9#pip}
+|_ -| . [,]     | .'| . |
+|___|_  [.]_|_|_|__,|  _|
+      |_|V...       |_|   https://sqlmap.org
+
+[!] legal disclaimer: Usage of sqlmap for attacking targets without prior mutual consent is illegal. It is the end user's responsibility to obey all applicable local, state and federal laws. Developers assume no liability and are not responsible for any misuse or damage caused by this program
+
+[*] starting @ 19:04:18 /2026-10-29/
+
+[19:04:18] [WARNING] using '/out/clean-dir' as the output directory
+[19:04:18] [INFO] testing connection to the target URL
+[19:04:18] [WARNING] turning off pre-connect mechanism because of incompatible server ('BaseHTTP/0.6 Python/3.12.16')
+[19:04:18] [INFO] searching for forms
+[1/1] Form:
+GET http://127.0.0.1:8301/item?id=1
+do you want to test this form? [Y/n/q] 
+> Y
+Edit GET data [default: id=1]: id=1
+[19:04:18] [INFO] using '/out/clean-dir/results-10292026_0704pm.csv' as the CSV results file in multiple targets mode
+[19:04:18] [WARNING] turning off pre-connect mechanism because of incompatible server ('BaseHTTP/0.6 Python/3.12.16')
+[19:04:18] [INFO] checking if the target is protected by some kind of WAF/IPS
+[19:04:18] [INFO] testing if the target URL content is stable
+[19:04:19] [INFO] target URL content is stable
+[19:04:19] [INFO] testing if GET parameter 'id' is dynamic
+[19:04:19] [WARNING] GET parameter 'id' does not appear to be dynamic
+[19:04:19] [WARNING] heuristic (basic) test shows that GET parameter 'id' might not be SQL injectable
+[19:04:19] [INFO] testing for SQL injection on GET parameter 'id'
+[19:04:19] [INFO] testing 'AND boolean-based blind - WHERE or HAVING clause'
+[19:04:19] [INFO] testing 'AND boolean-based blind - WHERE or HAVING clause (subquery - comment)'
+[19:04:19] [INFO] testing 'AND boolean-based blind - WHERE or HAVING clause (comment)'
+[19:04:19] [INFO] testing 'MySQL RLIKE boolean-based blind - WHERE, HAVING, ORDER BY or GROUP BY clause'
+[19:04:19] [INFO] testing 'PostgreSQL AND boolean-based blind - WHERE or HAVING clause (CAST)'
+[19:04:19] [INFO] testing 'Oracle AND boolean-based blind - WHERE or HAVING clause (CTXSYS.DRITHSX.SN)'
+[19:04:19] [INFO] testing 'SQLite AND boolean-based blind - WHERE or HAVING clause (JSON)'
+[19:04:19] [INFO] testing 'Boolean-based blind - Parameter replace (original value)'
+[19:04:19] [INFO] testing 'Boolean-based blind - Parameter replace (DUAL)'
+[19:04:19] [INFO] testing 'Boolean-based blind - Parameter replace (CASE)'
+[19:04:19] [INFO] testing 'MySQL >= 5.0 boolean-based blind - ORDER BY, GROUP BY clause'
+[19:04:19] [INFO] testing 'PostgreSQL boolean-based blind - ORDER BY, GROUP BY clause'
+[19:04:19] [INFO] testing 'MySQL >= 5.6 AND error-based - WHERE, HAVING, ORDER BY or GROUP BY clause (GTID_SUBSET)'
+[19:04:19] [INFO] testing 'MySQL >= 5.1 AND error-based - WHERE, HAVING, ORDER BY or GROUP BY clause (EXTRACTVALUE)'
+[19:04:19] [INFO] testing 'PostgreSQL AND error-based - WHERE or HAVING clause'
+[19:04:19] [INFO] testing 'Microsoft SQL Server/Sybase AND error-based - WHERE or HAVING clause (IN)'
+[19:04:19] [INFO] testing 'Microsoft SQL Server/Sybase AND error-based - WHERE or HAVING clause (CONVERT)'
+[19:04:19] [INFO] testing 'Microsoft SQL Server/Sybase AND error-based - WHERE or HAVING clause (CONCAT)'
+[19:04:19] [INFO] testing 'Oracle AND error-based - WHERE or HAVING clause (XMLType)'
+[19:04:19] [INFO] testing 'Oracle AND error-based - WHERE or HAVING clause (DBMS_UTILITY.SQLID_TO_SQLHASH)'
+[19:04:19] [INFO] testing 'H2 AND error-based - WHERE, HAVING, ORDER BY or GROUP BY clause (CAST)'
+[19:04:19] [INFO] testing 'SQLite >= 3.9 AND error-based - WHERE, HAVING, ORDER BY or GROUP BY clause (JSON path)'
+[19:04:19] [INFO] testing 'MySQL >= 5.1 error-based - Parameter replace (EXTRACTVALUE)'
+[19:04:19] [INFO] testing 'PostgreSQL error-based - Parameter replace'
+[19:04:19] [INFO] testing 'Microsoft SQL Server error-based - Stacking (RAISERROR)'
+[19:04:19] [INFO] testing 'Microsoft SQL Server/Sybase error-based - Stacking (EXEC)'
+[19:04:19] [INFO] testing 'Generic inline queries'
+[19:04:19] [INFO] testing 'MySQL inline queries'
+[19:04:19] [INFO] testing 'PostgreSQL inline queries'
+[19:04:19] [INFO] testing 'Microsoft SQL Server/Sybase inline queries'
+[19:04:19] [INFO] testing 'Oracle inline queries'
+[19:04:19] [INFO] testing 'MySQL >= 5.0.12 stacked queries (comment)'
+[19:04:19] [INFO] testing 'PostgreSQL > 8.1 stacked queries (comment)'
+[19:04:19] [INFO] testing 'Microsoft SQL Server/Sybase stacked queries (comment)'
+[19:04:19] [INFO] testing 'Microsoft SQL Server/Sybase stacked queries (DECLARE - comment)'
+[19:04:19] [INFO] testing 'Oracle stacked queries (DBMS_PIPE.RECEIVE_MESSAGE - comment)'
+[19:04:19] [INFO] testing 'MySQL >= 5.0.12 AND time-based blind (query SLEEP)'
+[19:04:19] [INFO] testing 'MySQL >= 5.0.12 AND time-based blind (SLEEP)'
+[19:04:19] [INFO] testing 'MySQL >= 5.0.12 RLIKE time-based blind'
+[19:04:19] [INFO] testing 'PostgreSQL > 8.1 AND time-based blind'
+[19:04:19] [INFO] testing 'Microsoft SQL Server/Sybase time-based blind (IF)'
+[19:04:19] [INFO] testing 'Oracle AND time-based blind'
+[19:04:19] [INFO] testing 'CUBRID AND time-based blind (SLEEP)'
+[19:04:19] [INFO] testing 'CUBRID OR time-based blind (SLEEP)'
+[19:04:19] [INFO] testing 'MySQL >= 5.0.12 time-based blind - Parameter replace'
+it is recommended to perform only basic UNION tests if there is not at least one other (potential) technique found. Do you want to reduce the number of requests? [Y/n] Y
+[19:04:19] [INFO] testing 'Generic UNION query (NULL) - 1 to 10 columns'
+[19:04:19] [INFO] testing 'MySQL UNION query (NULL) - 1 to 10 columns'
+[19:04:19] [WARNING] GET parameter 'id' does not seem to be injectable
+[19:04:19] [ERROR] all tested parameters do not appear to be injectable. Try to increase values for '--level'/'--risk' options if you wish to perform more tests. If you suspect that there is some kind of protection mechanism involved (e.g. WAF) maybe you could try to use option '--tamper' (e.g. '--tamper=space2comment') and/or switch '--random-agent', skipping to the next target
+[19:04:19] [INFO] you can find results of scanning in multiple targets mode inside the CSV file '/out/clean-dir/results-10292026_0704pm.csv'
+
+[*] ending @ 19:04:19 /2026-10-29/
+

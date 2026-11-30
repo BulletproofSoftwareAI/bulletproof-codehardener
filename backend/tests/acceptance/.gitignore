@@ -1,0 +1,5 @@
+# Vitest writes its cache under `<root>/node_modules/.vite`, and this suite sets
+# `root: import.meta.dirname` (see vitest.config.ts) so that root is HERE, not
+# backend/. Without this file a `git add backend/tests/acceptance/` would commit
+# the cache.
+node_modules/

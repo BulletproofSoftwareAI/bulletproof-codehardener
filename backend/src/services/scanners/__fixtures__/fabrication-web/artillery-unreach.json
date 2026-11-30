@@ -1,0 +1,45 @@
+{
+  "aggregate": {
+    "counters": {
+      "vusers.created_by_name.0": 4,
+      "vusers.created": 4,
+      "http.requests": 4,
+      "plugins.metrics-by-endpoint./.errors.ECONNREFUSED": 4,
+      "errors.ECONNREFUSED": 4,
+      "vusers.failed": 4
+    },
+    "rates": {
+      "http.request_rate": 4
+    },
+    "firstCounterAt": 1793294094527,
+    "lastCounterAt": 1793294095580,
+    "firstMetricAt": 1793294094527,
+    "lastMetricAt": 1793294095580,
+    "period": 1793294090000,
+    "summaries": {},
+    "histograms": {}
+  },
+  "intermediate": [
+    {
+      "counters": {
+        "vusers.created_by_name.0": 4,
+        "vusers.created": 4,
+        "http.requests": 4,
+        "plugins.metrics-by-endpoint./.errors.ECONNREFUSED": 4,
+        "errors.ECONNREFUSED": 4,
+        "vusers.failed": 4
+      },
+      "rates": {
+        "http.request_rate": 4
+      },
+      "http.request_rate": null,
+      "firstCounterAt": 1793294094527,
+      "lastCounterAt": 1793294095580,
+      "firstMetricAt": 1793294094527,
+      "lastMetricAt": 1793294095580,
+      "period": "1793294090000",
+      "summaries": {},
+      "histograms": {}
+    }
+  ]
+}

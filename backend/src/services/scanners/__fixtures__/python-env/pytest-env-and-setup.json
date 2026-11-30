@@ -1,0 +1,492 @@
+{
+ "exitcode": 1,
+ "root": "/scan-target",
+ "summary": {
+  "failed": 10,
+  "error": 2,
+  "passed": 1,
+  "total": 13,
+  "collected": 13
+ },
+ "collectors": [
+  {
+   "nodeid": "",
+   "outcome": "passed",
+   "result": [
+    {
+     "nodeid": ".",
+     "type": "Dir"
+    }
+   ]
+  },
+  {
+   "nodeid": "tests/test_env.py",
+   "outcome": "passed",
+   "result": [
+    {
+     "nodeid": "tests/test_env.py::test_needs_dash",
+     "type": "Function",
+     "lineno": 5
+    },
+    {
+     "nodeid": "tests/test_env.py::test_needs_shellcheck",
+     "type": "Function",
+     "lineno": 9
+    },
+    {
+     "nodeid": "tests/test_env.py::test_suite_refuses_without_docker",
+     "type": "Function",
+     "lineno": 13
+    },
+    {
+     "nodeid": "tests/test_env.py::test_suite_refuses_one_group",
+     "type": "Function",
+     "lineno": 17
+    },
+    {
+     "nodeid": "tests/test_env.py::test_group_lookup",
+     "type": "Function",
+     "lineno": 21
+    },
+    {
+     "nodeid": "tests/test_env.py::test_shell_not_found",
+     "type": "Function",
+     "lineno": 25
+    },
+    {
+     "nodeid": "tests/test_env.py::test_setup_error_docker",
+     "type": "Function",
+     "lineno": 35
+    },
+    {
+     "nodeid": "tests/test_env.py::test_setup_error_real",
+     "type": "Function",
+     "lineno": 44
+    },
+    {
+     "nodeid": "tests/test_env.py::test_real_assertion",
+     "type": "Function",
+     "lineno": 49
+    },
+    {
+     "nodeid": "tests/test_env.py::test_real_missing_data_file",
+     "type": "Function",
+     "lineno": 53
+    },
+    {
+     "nodeid": "tests/test_env.py::test_real_missing_repo_script",
+     "type": "Function",
+     "lineno": 57
+    },
+    {
+     "nodeid": "tests/test_env.py::test_real_assertion_mentions_not_installed",
+     "type": "Function",
+     "lineno": 61
+    },
+    {
+     "nodeid": "tests/test_env.py::test_passes",
+     "type": "Function",
+     "lineno": 66
+    }
+   ]
+  },
+  {
+   "nodeid": "tests",
+   "outcome": "passed",
+   "result": [
+    {
+     "nodeid": "tests/test_env.py",
+     "type": "Module"
+    }
+   ]
+  },
+  {
+   "nodeid": ".",
+   "outcome": "passed",
+   "result": [
+    {
+     "nodeid": "tests",
+     "type": "Dir"
+    }
+   ]
+  }
+ ],
+ "tests": [
+  {
+   "nodeid": "tests/test_env.py::test_needs_dash",
+   "lineno": 5,
+   "outcome": "failed",
+   "keywords": [
+    "test_needs_dash",
+    "test_env.py",
+    "tests",
+    "envproj1",
+    ""
+   ],
+   "setup": {
+    "duration": 6.40420475974679e-05,
+    "outcome": "passed"
+   },
+   "call": {
+    "duration": 0.0018894580425694585,
+    "outcome": "failed",
+    "crash": {
+     "path": "/usr/lib/python3.12/subprocess.py",
+     "lineno": 1991,
+     "message": "FileNotFoundError: [Errno 2] No such file or directory: '/bin/dash-codehardener-absent'"
+    },
+    "longrepr": "tests/test_env.py:7: in test_needs_dash\n    subprocess.run([\"/bin/dash-codehardener-absent\", \"-c\", \"true\"], check=True)\n/usr/lib/python3.12/subprocess.py:554: in run\n    with Popen(*popenargs, **kwargs) as process:\n         ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n/usr/lib/python3.12/subprocess.py:1039: in __init__\n    self._execute_child(args, executable, preexec_fn, close_fds,\n/usr/lib/python3.12/subprocess.py:1991: in _execute_child\n    raise child_exception_type(errno_num, err_msg, err_filename)\nE   FileNotFoundError: [Errno 2] No such file or directory: '/bin/dash-codehardener-absent'"
+   },
+   "teardown": {
+    "duration": 8.170795626938343e-05,
+    "outcome": "passed"
+   }
+  },
+  {
+   "nodeid": "tests/test_env.py::test_needs_shellcheck",
+   "lineno": 9,
+   "outcome": "failed",
+   "keywords": [
+    "test_needs_shellcheck",
+    "test_env.py",
+    "tests",
+    "envproj1",
+    ""
+   ],
+   "setup": {
+    "duration": 5.245895590633154e-05,
+    "outcome": "passed"
+   },
+   "call": {
+    "duration": 0.0024666249519214034,
+    "outcome": "failed",
+    "crash": {
+     "path": "/usr/lib/python3.12/subprocess.py",
+     "lineno": 1991,
+     "message": "FileNotFoundError: [Errno 2] No such file or directory: 'shellcheck-codehardener-absent'"
+    },
+    "longrepr": "tests/test_env.py:11: in test_needs_shellcheck\n    subprocess.run([\"shellcheck-codehardener-absent\", \"-s\", \"sh\", \"x\"], capture_output=True)\n/usr/lib/python3.12/subprocess.py:554: in run\n    with Popen(*popenargs, **kwargs) as process:\n         ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n/usr/lib/python3.12/subprocess.py:1039: in __init__\n    self._execute_child(args, executable, preexec_fn, close_fds,\n/usr/lib/python3.12/subprocess.py:1991: in _execute_child\n    raise child_exception_type(errno_num, err_msg, err_filename)\nE   FileNotFoundError: [Errno 2] No such file or directory: 'shellcheck-codehardener-absent'"
+   },
+   "teardown": {
+    "duration": 8.512497879564762e-05,
+    "outcome": "passed"
+   }
+  },
+  {
+   "nodeid": "tests/test_env.py::test_suite_refuses_without_docker",
+   "lineno": 13,
+   "outcome": "failed",
+   "keywords": [
+    "test_suite_refuses_without_docker",
+    "test_env.py",
+    "tests",
+    "envproj1",
+    ""
+   ],
+   "setup": {
+    "duration": 4.7749956138432026e-05,
+    "outcome": "passed"
+   },
+   "call": {
+    "duration": 6.141699850559235e-05,
+    "outcome": "failed",
+    "crash": {
+     "path": "/scan-target/tests/test_env.py",
+     "lineno": 15,
+     "message": "Failed: docker is not on PATH; container tests need Docker with compose v2"
+    },
+    "longrepr": "tests/test_env.py:15: in test_suite_refuses_without_docker\n    pytest.fail(\"docker is not on PATH; container tests need Docker with compose v2\")\nE   Failed: docker is not on PATH; container tests need Docker with compose v2"
+   },
+   "teardown": {
+    "duration": 3.966700751334429e-05,
+    "outcome": "passed"
+   }
+  },
+  {
+   "nodeid": "tests/test_env.py::test_suite_refuses_one_group",
+   "lineno": 17,
+   "outcome": "failed",
+   "keywords": [
+    "test_suite_refuses_one_group",
+    "test_env.py",
+    "tests",
+    "envproj1",
+    ""
+   ],
+   "setup": {
+    "duration": 3.945804201066494e-05,
+    "outcome": "passed"
+   },
+   "call": {
+    "duration": 4.0708109736442566e-05,
+    "outcome": "failed",
+    "crash": {
+     "path": "/scan-target/tests/test_env.py",
+     "lineno": 19,
+     "message": "Failed: the copy tests need a test user with at least two groups"
+    },
+    "longrepr": "tests/test_env.py:19: in test_suite_refuses_one_group\n    pytest.fail(\"the copy tests need a test user with at least two groups\")\nE   Failed: the copy tests need a test user with at least two groups"
+   },
+   "teardown": {
+    "duration": 3.716698847711086e-05,
+    "outcome": "passed"
+   }
+  },
+  {
+   "nodeid": "tests/test_env.py::test_group_lookup",
+   "lineno": 21,
+   "outcome": "failed",
+   "keywords": [
+    "test_group_lookup",
+    "test_env.py",
+    "tests",
+    "envproj1",
+    ""
+   ],
+   "setup": {
+    "duration": 3.4917029552161694e-05,
+    "outcome": "passed"
+   },
+   "call": {
+    "duration": 0.0017207919154316187,
+    "outcome": "failed",
+    "crash": {
+     "path": "/scan-target/tests/test_env.py",
+     "lineno": 23,
+     "message": "KeyError: \"getgrnam(): name not found: 'codehardener-absent-group'\""
+    },
+    "longrepr": "tests/test_env.py:23: in test_group_lookup\n    grp.getgrnam(\"codehardener-absent-group\")\nE   KeyError: \"getgrnam(): name not found: 'codehardener-absent-group'\""
+   },
+   "teardown": {
+    "duration": 4.2792060412466526e-05,
+    "outcome": "passed"
+   }
+  },
+  {
+   "nodeid": "tests/test_env.py::test_shell_not_found",
+   "lineno": 25,
+   "outcome": "failed",
+   "keywords": [
+    "test_shell_not_found",
+    "test_env.py",
+    "tests",
+    "envproj1",
+    ""
+   ],
+   "setup": {
+    "duration": 3.2207928597927094e-05,
+    "outcome": "passed"
+   },
+   "call": {
+    "duration": 0.005584749975241721,
+    "outcome": "failed",
+    "crash": {
+     "path": "/scan-target/tests/test_env.py",
+     "lineno": 28,
+     "message": "AssertionError: /bin/sh: shellcheck-codehardener-absent: command not found\n  \nassert 127 == 0\n +  where 127 = CompletedProcess(args=['/bin/sh', '-c', 'shellcheck-codehardener-absent -s sh x'], returncode=127, stdout='', stderr='/bin/sh: shellcheck-codehardener-absent: command not found\\n').returncode"
+    },
+    "longrepr": "tests/test_env.py:28: in test_shell_not_found\n    assert proc.returncode == 0, proc.stdout + proc.stderr\nE   AssertionError: /bin/sh: shellcheck-codehardener-absent: command not found\nE     \nE   assert 127 == 0\nE    +  where 127 = CompletedProcess(args=['/bin/sh', '-c', 'shellcheck-codehardener-absent -s sh x'], returncode=127, stdout='', stderr='/bin/sh: shellcheck-codehardener-absent: command not found\\n').returncode"
+   },
+   "teardown": {
+    "duration": 7.833295967429876e-05,
+    "outcome": "passed"
+   }
+  },
+  {
+   "nodeid": "tests/test_env.py::test_setup_error_docker",
+   "lineno": 35,
+   "outcome": "error",
+   "keywords": [
+    "test_setup_error_docker",
+    "test_env.py",
+    "tests",
+    "envproj1",
+    ""
+   ],
+   "setup": {
+    "duration": 0.0022869999520480633,
+    "outcome": "failed",
+    "crash": {
+     "path": "/usr/lib/python3.12/subprocess.py",
+     "lineno": 1991,
+     "message": "FileNotFoundError: [Errno 2] No such file or directory: 'docker-codehardener-absent'"
+    },
+    "longrepr": "tests/test_env.py:33: in needs_docker\n    subprocess.run([\"docker-codehardener-absent\", \"compose\", \"version\"], check=True)\n/usr/lib/python3.12/subprocess.py:554: in run\n    with Popen(*popenargs, **kwargs) as process:\n         ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n/usr/lib/python3.12/subprocess.py:1039: in __init__\n    self._execute_child(args, executable, preexec_fn, close_fds,\n/usr/lib/python3.12/subprocess.py:1991: in _execute_child\n    raise child_exception_type(errno_num, err_msg, err_filename)\nE   FileNotFoundError: [Errno 2] No such file or directory: 'docker-codehardener-absent'"
+   },
+   "teardown": {
+    "duration": 9.14580887183547e-05,
+    "outcome": "passed"
+   }
+  },
+  {
+   "nodeid": "tests/test_env.py::test_setup_error_real",
+   "lineno": 44,
+   "outcome": "error",
+   "keywords": [
+    "test_setup_error_real",
+    "test_env.py",
+    "tests",
+    "envproj1",
+    ""
+   ],
+   "setup": {
+    "duration": 9.329093154519796e-05,
+    "outcome": "failed",
+    "crash": {
+     "path": "/scan-target/tests/test_env.py",
+     "lineno": 42,
+     "message": "RuntimeError: the fixture could not open its database"
+    },
+    "longrepr": "tests/test_env.py:42: in broken_fixture\n    raise RuntimeError(\"the fixture could not open its database\")\nE   RuntimeError: the fixture could not open its database"
+   },
+   "teardown": {
+    "duration": 5.645793862640858e-05,
+    "outcome": "passed"
+   }
+  },
+  {
+   "nodeid": "tests/test_env.py::test_real_assertion",
+   "lineno": 49,
+   "outcome": "failed",
+   "keywords": [
+    "test_real_assertion",
+    "test_env.py",
+    "tests",
+    "envproj1",
+    ""
+   ],
+   "setup": {
+    "duration": 3.658304922282696e-05,
+    "outcome": "passed"
+   },
+   "call": {
+    "duration": 0.00012729200534522533,
+    "outcome": "failed",
+    "crash": {
+     "path": "/scan-target/tests/test_env.py",
+     "lineno": 51,
+     "message": "assert (1 + 1) == 3"
+    },
+    "longrepr": "tests/test_env.py:51: in test_real_assertion\n    assert 1 + 1 == 3\nE   assert (1 + 1) == 3"
+   },
+   "teardown": {
+    "duration": 4.21660952270031e-05,
+    "outcome": "passed"
+   }
+  },
+  {
+   "nodeid": "tests/test_env.py::test_real_missing_data_file",
+   "lineno": 53,
+   "outcome": "failed",
+   "keywords": [
+    "test_real_missing_data_file",
+    "test_env.py",
+    "tests",
+    "envproj1",
+    ""
+   ],
+   "setup": {
+    "duration": 3.587501123547554e-05,
+    "outcome": "passed"
+   },
+   "call": {
+    "duration": 5.362497176975012e-05,
+    "outcome": "failed",
+    "crash": {
+     "path": "/scan-target/tests/test_env.py",
+     "lineno": 55,
+     "message": "FileNotFoundError: [Errno 2] No such file or directory: 'data/limits.json'"
+    },
+    "longrepr": "tests/test_env.py:55: in test_real_missing_data_file\n    open(\"data/limits.json\").read()\n    ^^^^^^^^^^^^^^^^^^^^^^^^\nE   FileNotFoundError: [Errno 2] No such file or directory: 'data/limits.json'"
+   },
+   "teardown": {
+    "duration": 4.291697405278683e-05,
+    "outcome": "passed"
+   }
+  },
+  {
+   "nodeid": "tests/test_env.py::test_real_missing_repo_script",
+   "lineno": 57,
+   "outcome": "failed",
+   "keywords": [
+    "test_real_missing_repo_script",
+    "test_env.py",
+    "tests",
+    "envproj1",
+    ""
+   ],
+   "setup": {
+    "duration": 3.562506753951311e-05,
+    "outcome": "passed"
+   },
+   "call": {
+    "duration": 0.002036042045801878,
+    "outcome": "failed",
+    "crash": {
+     "path": "/usr/lib/python3.12/subprocess.py",
+     "lineno": 1991,
+     "message": "FileNotFoundError: [Errno 2] No such file or directory: './scripts/does-not-exist.sh'"
+    },
+    "longrepr": "tests/test_env.py:59: in test_real_missing_repo_script\n    subprocess.run([\"./scripts/does-not-exist.sh\"], check=True)\n/usr/lib/python3.12/subprocess.py:554: in run\n    with Popen(*popenargs, **kwargs) as process:\n         ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n/usr/lib/python3.12/subprocess.py:1039: in __init__\n    self._execute_child(args, executable, preexec_fn, close_fds,\n/usr/lib/python3.12/subprocess.py:1991: in _execute_child\n    raise child_exception_type(errno_num, err_msg, err_filename)\nE   FileNotFoundError: [Errno 2] No such file or directory: './scripts/does-not-exist.sh'"
+   },
+   "teardown": {
+    "duration": 0.00011462497059255838,
+    "outcome": "passed"
+   }
+  },
+  {
+   "nodeid": "tests/test_env.py::test_real_assertion_mentions_not_installed",
+   "lineno": 61,
+   "outcome": "failed",
+   "keywords": [
+    "test_real_assertion_mentions_not_installed",
+    "test_env.py",
+    "tests",
+    "envproj1",
+    ""
+   ],
+   "setup": {
+    "duration": 5.179096478968859e-05,
+    "outcome": "passed"
+   },
+   "call": {
+    "duration": 0.00017300003673881292,
+    "outcome": "failed",
+    "crash": {
+     "path": "/scan-target/tests/test_env.py",
+     "lineno": 64,
+     "message": "AssertionError: the tool printed: shellcheck is not installed\nassert 'the tool pri...not installed' == 'ok'\n  \n  - ok\n  + the tool printed: shellcheck is not installed"
+    },
+    "longrepr": "tests/test_env.py:64: in test_real_assertion_mentions_not_installed\n    assert out == \"ok\", out\nE   AssertionError: the tool printed: shellcheck is not installed\nE   assert 'the tool pri...not installed' == 'ok'\nE     \nE     - ok\nE     + the tool printed: shellcheck is not installed"
+   },
+   "teardown": {
+    "duration": 4.066701512783766e-05,
+    "outcome": "passed"
+   }
+  },
+  {
+   "nodeid": "tests/test_env.py::test_passes",
+   "lineno": 66,
+   "outcome": "passed",
+   "keywords": [
+    "test_passes",
+    "test_env.py",
+    "tests",
+    "envproj1",
+    ""
+   ],
+   "setup": {
+    "duration": 3.687501884996891e-05,
+    "outcome": "passed"
+   },
+   "call": {
+    "duration": 3.945804201066494e-05,
+    "outcome": "passed"
+   },
+   "teardown": {
+    "duration": 2.804095856845379e-05,
+    "outcome": "passed"
+   }
+  }
+ ]
+}

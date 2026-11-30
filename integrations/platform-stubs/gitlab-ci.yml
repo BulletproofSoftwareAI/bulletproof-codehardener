@@ -1,0 +1,266 @@
+# Code Hardener GitLab CI Template
+#
+# Usage in .gitlab-ci.yml:
+#   include:
+#     - remote: 'https://raw.githubusercontent.com/codehardener/codehardener/main/integrations/platform-stubs/gitlab-ci.yml'
+#
+# Required CI/CD variables:
+#   CODEHARDENER_API_KEY - API key from Code Hardener dashboard. Sent as
+#     `Authorization: ApiKey <key>` (a key sent as `Bearer` is read as a JWT and
+#     answers 401). Needs the permissions scans:write, scans:read, reports:read.
+#   CODEHARDENER_PROJECT_ID - the id (a UUID) of the Code Hardener project to
+#     scan, from the dashboard or GET /api/v1/projects. POST /api/v1/scans
+#     requires it (422 without it); the job fails before calling the API when it
+#     is empty or not a UUID. The backend clones the project's own repository URL.
+#
+# ---------------------------------------------------------------------------
+# WHAT FILLS `artifacts:reports:sast` HERE, AND WHY IT IS SAFE TO DECLARE
+# ---------------------------------------------------------------------------
+#
+# `reports:sast` is defined against GitLab's OWN SAST report schema —
+# `security-report-schemas/dist/sast-report-format.json`, whose top level
+# REQUIRES `scan`, `version` and `vulnerabilities` and whose `version` must match
+# `^[0-9]+\.[0-9]+\.[0-9]+$`. GitLab does NOT ingest SARIF under that key: a
+# SARIF 2.1.0 log has none of those members, so it fails schema validation, and
+# GitLab's own integration guide is explicit about what happens next:
+#
+#     "Reports that don't pass validation are not ingested by GitLab, and an
+#      error message displays on the corresponding pipeline."
+#     -- https://docs.gitlab.com/development/integrations/secure/
+#
+# This template used to declare `sast: gl-codehardener-results.json` and fill
+# that file with SARIF, so the SAST widget never rendered a single Code Hardener
+# finding, on any project, on any GitLab version — the payload never arrived. The
+# declaration was then REMOVED rather than repaired, because there was nothing
+# conformant to put in it.
+#
+# There is now. `backend/src/services/reports/gitlab-sast-generator.ts` emits
+# GitLab's own SAST schema, and the API serves it at
+# `GET /api/v1/scans/:id/report?format=gitlab-sast`
+# (`backend/src/routes/scans.routes.ts`), as plain `application/json`, which is
+# what GitLab's artifact parser expects. Conformance is not a claim: that
+# generator's test validates real output with ajv against the VENDORED copy of
+# the schema (v15.2.4) and pins the schema file's sha256, so the report and the
+# check that passes it cannot drift apart.
+#
+# The `curl` in the script below writes exactly that payload to
+# `gl-sast-report.json`, and `gl-sast-report.json` is the file declared under
+# `reports:sast`. The SAME name in both places, deliberately: a `reports:` key
+# pointing at a file the job never writes leaves the widget empty and reports
+# nothing about why, which is the failure this whole change exists to end.
+#
+# Declared UNCONDITIONALLY, unlike `sarif` below, because `reports:sast` is a
+# keyword every GitLab version parses. Rendering the results is an Ultimate
+# feature, but an un-ingested-yet-VALID report is not a CI config error and does
+# not break a pipeline on a lower tier or an older version.
+#
+# The SARIF artifact is unchanged and still published as a plain `paths:`
+# artifact, which every GitLab version and every tier can download. It is a
+# separate, working channel; nothing here feeds SARIF to a report type that
+# rejects it.
+#
+# ---------------------------------------------------------------------------
+# OPT-IN: native SARIF ingestion, for those who can actually use it
+# ---------------------------------------------------------------------------
+#
+# GitLab now ingests SARIF natively, under its own key — `reports:sarif`, not
+# `reports:sast`:
+#
+#     "The `sarif` report collects security findings from tools that emit
+#      SARIF 2.1.0 output."
+#     -- https://docs.gitlab.com/ci/yaml/artifacts_reports/
+#
+#     "Introduced in GitLab 18.11 with a feature flag named `sarif_ingestion`.
+#      Disabled by default. Enabled by default in GitLab 19.1. Generally
+#      available in GitLab 19.2."   Tier: Ultimate
+#     -- https://docs.gitlab.com/user/application_security/detect/sarif/
+#
+# That is exactly the format this job already produces, so no lossy re-encoding
+# is involved. It is NOT declared here because this template is consumed by
+# `include: remote:` from GitLab instances of unknown version and tier, and an
+# unrecognised `artifacts:reports:` key is a CI CONFIG ERROR — declaring `sarif`
+# unconditionally would hard-break every pipeline on GitLab older than 18.11.
+#
+# If you are on GitLab >= 19.1 with an Ultimate subscription, add the key in
+# YOUR OWN `.gitlab-ci.yml`, after the `include:`, to light up the Vulnerability
+# report and the pipeline Security tab:
+#
+#     codehardener:scan:
+#       artifacts:
+#         reports:
+#           sarif: codehardener-results.sarif
+#
+# The SARIF is deliberately NOT converted to GitLab's SAST schema IN-JOB.
+# GitLab's own guidance on that route warns conversion "is not a 1-to-1 field
+# mapping and may cause unexpected behavior", and a hand-rolled converter inside
+# a `curl` image would put a lossy, untested re-encoding between the artifact we
+# validate and the bytes GitLab parses — reintroducing "the report silently did
+# not say what we think it said" in a new costume. The two formats are instead
+# generated server-side from the same stored scan, each against its own schema,
+# and downloaded separately below.
+
+codehardener:scan:
+  stage: test
+  image: curlimages/curl:latest
+  variables:
+    CODEHARDENER_URL: "http://localhost:4000"
+    SCAN_PROFILE: "standard"
+    FAIL_ON: "high"
+  script:
+    - |
+      # `curlimages/curl` is Alpine with curl and CA certificates, and NOTHING
+      # else — it ships no `jq`. Every `jq` call below therefore used to die with
+      # "jq: not found", leaving SCAN_ID and every count empty. Installing it is
+      # what makes the gates further down reachable at all; without this line
+      # they are unreachable code and the job's verdict is meaningless.
+      apk add --no-cache jq >/dev/null
+
+      # POST /api/v1/scans requires projectId (422 without it).
+      if ! printf '%s' "$CODEHARDENER_PROJECT_ID" | grep -qx '[0-9a-fA-F]\{8\}-[0-9a-fA-F]\{4\}-[0-9a-fA-F]\{4\}-[0-9a-fA-F]\{4\}-[0-9a-fA-F]\{12\}'; then
+        echo "FAILED: CODEHARDENER_PROJECT_ID must be the UUID of the Code Hardener project to scan"
+        exit 1
+      fi
+
+      # Start scan
+      RESPONSE=$(curl -sf -X POST "$CODEHARDENER_URL/api/v1/scans" \
+        -H "Authorization: ApiKey $CODEHARDENER_API_KEY" \
+        -H "Content-Type: application/json" \
+        -d "{
+          \"projectId\": \"$CODEHARDENER_PROJECT_ID\",
+          \"repositoryUrl\": \"$CI_PROJECT_URL\",
+          \"branch\": \"$CI_COMMIT_REF_NAME\",
+          \"commitSha\": \"$CI_COMMIT_SHA\",
+          \"profile\": \"$SCAN_PROFILE\",
+          \"triggerType\": \"gitlab-ci\"
+        }")
+
+      SCAN_ID=$(echo "$RESPONSE" | jq -r '.data.id // empty')
+      if [ -z "$SCAN_ID" ]; then
+        echo "FAILED: could not start scan"
+        echo "$RESPONSE"
+        exit 1
+      fi
+      echo "Scan started: $SCAN_ID"
+
+      # Poll for completion.
+      #
+      # `COMPLETED` records whether the loop actually SAW a terminal `completed`
+      # status. Falling out of the loop on exhaustion used to be indistinguishable
+      # from success: the job carried on, read counts from a still-running scan,
+      # got zeros or nulls, and passed. A poll timeout is not a clean result — it
+      # is no result — so it is now its own hard failure below.
+      COMPLETED=no
+      for i in $(seq 1 200); do
+        sleep 3
+        STATUS=$(curl -sf "$CODEHARDENER_URL/api/v1/scans/$SCAN_ID" \
+          -H "Authorization: ApiKey $CODEHARDENER_API_KEY" | jq -r '.data.status // empty')
+
+        [ "$STATUS" = "completed" ] && COMPLETED=yes && break
+        [ "$STATUS" = "failed" ] && echo "Scan failed" && exit 1
+      done
+
+      if [ "$COMPLETED" != "yes" ]; then
+        echo "FAILED: scan $SCAN_ID did not complete within the poll window (last status: '${STATUS:-unknown}')."
+        echo "No verdict was produced, so this build is not passing on one. Re-run, or check the scan in the Code Hardener dashboard."
+        exit 1
+      fi
+
+      # Get results
+      RESULTS=$(curl -sf "$CODEHARDENER_URL/api/v1/scans/$SCAN_ID" \
+        -H "Authorization: ApiKey $CODEHARDENER_API_KEY")
+
+      echo "$RESULTS" | jq '.data | {score, riskLevel, findingsCount}'
+
+      # Download the SARIF report.
+      #
+      # DELIBERATELY BEFORE THE GATES BELOW. This used to be the last thing in the
+      # script, after every `exit 1`, so on the one outcome where the report matters
+      # most — a failing gate — the file was never fetched. `when: always` then
+      # published an artifact that did not exist, and the job that had just blocked a
+      # merge offered nothing to explain why.
+      curl -sf "$CODEHARDENER_URL/api/v1/scans/$SCAN_ID/report?format=sarif" \
+        -H "Authorization: ApiKey $CODEHARDENER_API_KEY" \
+        -o codehardener-results.sarif || echo "WARNING: SARIF report could not be downloaded"
+
+      # Download the GitLab SAST report — GitLab's OWN schema, not SARIF, and the
+      # file `artifacts:reports:sast` below points at. Same placement rule as the
+      # SARIF download above, and for the same reason: BEFORE every gate that can
+      # `exit 1`, so the report is on the pipeline for the outcome where it is
+      # most needed.
+      curl -sf "$CODEHARDENER_URL/api/v1/scans/$SCAN_ID/report?format=gitlab-sast" \
+        -H "Authorization: ApiKey $CODEHARDENER_API_KEY" \
+        -o gl-sast-report.json || echo "WARNING: GitLab SAST report could not be downloaded"
+
+      # Read the verdict and the counts.
+      #
+      # Operator ruling Q34, DEFECT 2. These read `.data.findingsCount` — the
+      # severity MAP {critical,high,medium,low,info} the API actually serves
+      # (openapi.yaml:741-749) — and NOT `.data.findingsSummary`, which is an
+      # ARRAY of open finding objects (openapi.yaml:758-763). Indexing that array
+      # as a map is a jq TYPE ERROR (exit 5), not a zero, and `// 0` does not
+      # substitute for a type error. The gate below never judged anything.
+      RISK=$(echo "$RESULTS" | jq -r '.data.riskLevel // "unknown"')
+      CRITICAL=$(echo "$RESULTS" | jq -r '.data.findingsCount.critical // 0')
+      HIGH=$(echo "$RESULTS" | jq -r '.data.findingsCount.high // 0')
+      MEDIUM=$(echo "$RESULTS" | jq -r '.data.findingsCount.medium // 0')
+      LOW=$(echo "$RESULTS" | jq -r '.data.findingsCount.low // 0')
+
+      # ---- REQ-SB-061 / Q22: a scan that assessed NOTHING fails the build ----
+      #
+      # Ported verbatim in intent from `github-action/action.yml`, which was the
+      # only surface that had it. `riskLevel` was READ here before this change and
+      # printed for display only — never compared — so a zero-coverage scan
+      # printed its own terminal verdict to the log and exited 0.
+      #
+      # DELIBERATELY BEFORE, AND INDEPENDENT OF, `FAIL_ON`. `FAIL_ON` selects which
+      # finding SEVERITY fails a build — a policy choice about results. This is not
+      # a result: it is the absence of one. `FAIL_ON=never` says "do not block me on
+      # what you found", which cannot sensibly mean "do not tell me you found
+      # nothing because you read nothing". `// "unknown"` above fails closed when
+      # the field is absent, which is the right default for a gate.
+      if [ "$RISK" = "unknown" ]; then
+        echo "FAILED: Code Hardener could not assess this code: verdict 'unknown' — no analyzer produced a usable reading (REQ-SB-061 / operator ruling Q22)."
+        echo "Either no analyzer was dispatched at all, or every dispatched analyzer failed, skipped, or read zero files."
+        echo "This is a hard FAIL, not a clean result — the score is capped and the finding count is zero because nothing was assessed, not because nothing is wrong."
+        echo "Check the scan's coverage report for the per-analyzer reason."
+        exit 1
+      fi
+
+      # Check threshold
+      #
+      # Operator ruling Q34. `FAIL_ON` is a documented CI/CD variable, so an
+      # unrecognised value must be a hard error and not a silent pass: falling off
+      # the end of an if-chain made a stricter-looking setting the most permissive
+      # one available. `medium` and `low` now have arms; anything else refuses.
+      case "$FAIL_ON" in
+        never|critical|high|medium|low) ;;
+        *)
+          echo "FAILED: unsupported FAIL_ON value '$FAIL_ON'. Valid values: never, critical, high, medium, low. Refusing to run an ungated check."
+          exit 1
+          ;;
+      esac
+
+      if [ "$FAIL_ON" = "never" ]; then
+        echo "FAIL_ON=never — severity gate not applied"
+      elif [ "$FAIL_ON" = "critical" ] && [ "$CRITICAL" -gt 0 ]; then
+        echo "FAILED: $CRITICAL critical findings"
+        exit 1
+      elif [ "$FAIL_ON" = "high" ] && [ $(($CRITICAL + $HIGH)) -gt 0 ]; then
+        echo "FAILED: $CRITICAL critical, $HIGH high findings"
+        exit 1
+      elif [ "$FAIL_ON" = "medium" ] && [ $(($CRITICAL + $HIGH + $MEDIUM)) -gt 0 ]; then
+        echo "FAILED: $CRITICAL critical, $HIGH high, $MEDIUM medium findings"
+        exit 1
+      elif [ "$FAIL_ON" = "low" ] && [ $(($CRITICAL + $HIGH + $MEDIUM + $LOW)) -gt 0 ]; then
+        echo "FAILED: $CRITICAL critical, $HIGH high, $MEDIUM medium, $LOW low findings"
+        exit 1
+      fi
+  artifacts:
+    paths:
+      - codehardener-results.sarif
+    reports:
+      sast: gl-sast-report.json
+    when: always
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'

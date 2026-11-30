@@ -1,0 +1,24 @@
+{
+  "resources": [
+    {
+      "filename": "/tmp/k/bad/pod.yaml",
+      "kind": "Pod",
+      "name": "broken",
+      "version": "v1",
+      "status": "statusInvalid",
+      "msg": "problem validating schema. Check JSON formatting: jsonschema validation failed with 'https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/master-standalone/pod-v1.json#' - at '/spec/containers': got string, want array",
+      "validationErrors": [
+        {
+          "path": "/spec/containers",
+          "msg": "got string, want array"
+        }
+      ]
+    }
+  ],
+  "summary": {
+    "valid": 0,
+    "invalid": 1,
+    "errors": 0,
+    "skipped": 0
+  }
+}

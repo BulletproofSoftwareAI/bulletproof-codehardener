@@ -1,0 +1,1 @@
+Error: running test: parse configurations: parser unmarshal: unmarshal yaml: error converting YAML to JSON: yaml: line 1: did not find expected ',' or ']', path: /w/broken.yaml

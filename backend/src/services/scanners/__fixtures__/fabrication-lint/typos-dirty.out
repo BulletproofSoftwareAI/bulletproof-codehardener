@@ -1,0 +1,3 @@
+{"type":"typo","path":"./a.txt","line_num":1,"byte_offset":0,"typo":"teh","corrections":["the"]}
+{"type":"typo","path":"./a.txt","line_num":1,"byte_offset":4,"typo":"recieve","corrections":["receive"]}
+typos-exit:2

@@ -1,0 +1,633 @@
+# Code Hardener - Self-Contained Security Platform
+# Usage: docker compose up -d
+# Core services: postgres, redis, backend, scanner, n8n, init, dashboard
+# Optional profiles: defectdojo, llm-runner (AI stages on your own Claude subscription; docs/AI-TRANSPORTS.md),
+#                    repo-code (the container that runs a scanned repository's own code; docs/security/repo-code-isolation.md)
+
+services:
+  # ============================================================
+  # PostgreSQL - Single instance, 3 databases (codehardener, defectdojo, n8n)
+  # ============================================================
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: codehardener
+      POSTGRES_USER: codehardener
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+    ports:
+      - "${BIND_ADDR:-127.0.0.1}:${DB_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./scripts/pg-create-databases.sh:/docker-entrypoint-initdb.d/00-create-dbs.sh
+      - ./postgres/init.sql:/docker-entrypoint-initdb.d/01-schema.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U codehardener"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - codehardener
+
+  # ============================================================
+  # Redis - Queue + cache
+  # ============================================================
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: redis-server --appendonly yes
+    ports:
+      - "${BIND_ADDR:-127.0.0.1}:${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - codehardener
+
+  # ============================================================
+  # Backend API + MCP SSE endpoint
+  # ============================================================
+  backend:
+    # Published image; `docker compose up` pulls it, `docker compose build` builds it from ./backend.
+    image: ${CH_IMAGE_REGISTRY:-ghcr.io/bulletproofsoftwareai}/codehardener-backend:${CH_VERSION:-0.2.2}
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      # production, like the scanner below. This was development, which (a) let
+      # any `X-User-Id` header log in as any user (that login now also needs
+      # CODEHARDENER_DEV_HEADER_AUTH=1 and is refused in production), (b) let the
+      # CORS check accept every loopback origin, (c) returned internal error
+      # messages to clients, (d) let the GitHub repository SSRF check accept
+      # http:// URLs, (e) skipped the refusal of the published placeholder
+      # secrets, and (f) switched the logs to pino-pretty. JWT_SECRET,
+      # INTERNAL_API_KEY and DB_PASSWORD must be real values: production refuses
+      # their published placeholders (config/env.ts PUBLISHED_PLACEHOLDERS) and an
+      # empty JWT_SECRET, and this file does not render without them set.
+      NODE_ENV: production
+      PORT: 4000
+      HOST: 0.0.0.0
+      # Clients reach this port directly (published below), so no proxy hop is
+      # trusted and X-Forwarded-For is ignored. Put a reverse proxy in front and
+      # set this to its hop count or address (backend/src/config/trust-proxy.ts).
+      TRUST_PROXY: ${TRUST_PROXY:-0}
+      # Hosts (and their subdomains) the link check must not request; the scanner
+      # service below is the one that runs lychee. Empty = none (.env.example).
+      LYCHEE_EXCLUDE_HOSTS: ${LYCHEE_EXCLUDE_HOSTS:-}
+      # Per client address, every route (only 127.0.0.1 / ::1 and the health
+      # paths are exempt). Behind Docker's port publishing every host client
+      # shares the gateway address, so raise this for many local users.
+      RATE_LIMIT_MAX_REQUESTS: ${RATE_LIMIT_MAX_REQUESTS:-100}
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: codehardener
+      DB_USER: codehardener
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      JWT_SECRET: ${JWT_SECRET:-dev-secret-change-in-production}
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:3000,http://localhost:3001}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      DEFECTDOJO_URL: http://defectdojo:8080
+      DEFECTDOJO_API_KEY: ${DEFECTDOJO_API_KEY:-}
+      DEFECTDOJO_ENABLED: ${DEFECTDOJO_ENABLED:-false}
+      N8N_URL: http://n8n:5678
+      N8N_ENABLED: ${N8N_ENABLED:-false}
+      N8N_WEBHOOK_BASE: http://n8n:5678/webhook
+      N8N_API_KEY: ${N8N_API_KEY:?Set N8N_API_KEY in .env}
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:?Set INTERNAL_API_KEY in .env}
+      SIGNING_KEYS_DIR: /data/keys
+      # ── AI stages (llm-threatmodel, llm-vuln-scan, llm-triage, llm-patch, llm-verifier) ──
+      # OFF by default: all three values below are empty unless YOU set them in .env,
+      # and a project must also opt in (llm_analysis_enabled). docs/AI-TRANSPORTS.md.
+      #
+      # Route A, API key. Your own Anthropic API key, passed through as you set it.
+      # Billed to that key. Nothing in this file supplies a value.
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      # Route B, your own Claude subscription through the optional `llm-runner`
+      # service below (self-hosted installs only). Set CLAUDE_BRIDGE_URL to
+      # http://llm-runner:7010 and start the `llm-runner` profile.
+      CLAUDE_BRIDGE_URL: ${CLAUDE_BRIDGE_URL:-}
+      # YOUR CHOICE of route: `api-key` or `runner`. Nothing runs until this is set,
+      # whatever else is present: Compose also fills the two variables above from the
+      # shell you run it in, so a key exported for another tool can arrive here
+      # unasked. It is then NOT used; the AI stages skip and say that a transport is
+      # configured but none is chosen (skip reason llm_transport_misconfigured).
+      LLM_TRANSPORT: ${LLM_TRANSPORT:-}
+      # REQ-SB-SEC-002 / -003 — NO RUNNER CREDENTIAL HERE, deliberately.
+      #
+      # `backend` does not run the scan worker: createScanWorker() is called only
+      # in worker.ts, which is Dockerfile.scanner CMD. This container runs
+      # dist/index.js, the API server, and no route or controller imports
+      # llm-agent, llm-verifier or claude-bridge-client. It never calls the runner,
+      # is not on the runner's network, and does not mount the runner's secrets.
+      #
+      # The three variables above are here because attestations.controller.ts reads
+      # them into the signed attestation, mirroring scan.queue.ts. Leaving them off
+      # would make the on-demand attestation path report a different configuration
+      # from the worker path for the SAME scan. Those fields describe THIS CONTAINER
+      # ENVIRONMENT, not the transport a scan used.
+      LLM_THREATMODEL_MAX_TOKENS: ${LLM_THREATMODEL_MAX_TOKENS:-150000}
+      LLM_SCAN_MAX_TOTAL_TOKENS: ${LLM_SCAN_MAX_TOTAL_TOKENS:-2000000}
+    ports:
+      - "${BIND_ADDR:-127.0.0.1}:${BACKEND_PORT:-4000}:4000"
+    volumes:
+      - signing_keys:/data/keys
+      - ${LOCAL_CODE_DIR:-~/Code}:/repos
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:4000/health || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    networks:
+      - codehardener
+
+  # ============================================================
+  # Scanner Worker - default scanner image (see Dockerfile.scanner)
+  # ============================================================
+  scanner:
+    # Published image; `docker compose up` pulls it, `docker compose build` builds it from ./backend.
+    image: ${CH_IMAGE_REGISTRY:-ghcr.io/bulletproofsoftwareai}/codehardener-scanner:${CH_VERSION:-0.2.2}
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.scanner
+      # The default scanner image. The opt-in scanner-extended image (tools with
+      # unfixed advisories) is selected by docker-compose.scanner-extended.yml.
+      target: scanner
+    # The image's ENTRYPOINT is tini (Dockerfile.scanner), a subreaper that reaps
+    # killed or orphaned children; `init: true` puts Docker's init in front of it as
+    # PID 1. deploy.resources.limits.pids (below) caps the processes and threads this
+    # container may hold, so a fork storm (repository code under the opt-in, or a
+    # runaway tool) fails with EAGAIN here instead of exhausting the Docker host's
+    # process table and taking other containers down with it. The default, 2400, is
+    # 3.4x the largest pids.peak measured for five full-profile scans at once in one
+    # scanner container (705 in an independent check, 609 on an earlier image), measured
+    # when the scan worker ran up to 5 jobs; it now runs one at a time (README, "Scans
+    # run one at a time"), so one scan's peak (142 to 183 measured) is the usual load.
+    # Raise it with SCANNER_PIDS_LIMIT on EAGAIN. The cap is under deploy limits, not a
+    # top-level pids_limit: with a deploy limits block present, Compose rejects
+    # pids_limit ("can't set distinct values on 'pids_limit' and
+    # 'deploy.resources.limits.pids'").
+    init: true
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: codehardener
+      DB_USER: codehardener
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      # 720s, above SCANNER_EXEC_TIMEOUT_HEAVY_MS (600s) so a scanner's own
+      # bound fires first and the failure names the tool. Was 300s, which trivy
+      # never once completed within — see exec-timeouts.ts for the measurement.
+      SCANNER_TIMEOUT_MS: 720000
+      SCANNER_MAX_CONCURRENT: 5
+      # Comma-separated hostnames (each also covers its subdomains) whose links
+      # lychee must not request. Hostnames only; anything else refuses to start.
+      # Excluded links are reported as not checked, with their count. Empty = none.
+      LYCHEE_EXCLUDE_HOSTS: ${LYCHEE_EXCLUDE_HOSTS:-}
+      # Scanners that run the scanned repository's own code (npm install and its
+      # lifecycle scripts, jest, pytest, stryker, mutmut, ...) are OFF unless this
+      # is exactly 1; off, they report "skipped: runs repository code".
+      #
+      # That code NEVER runs in this container. With this set to 1 it runs in the
+      # `repo-runner` service below, which you start with the `repo-code` profile:
+      #     docker compose --profile repo-code up -d --build
+      # Set to 1 WITHOUT that profile running, those scanners report "skipped:
+      # repository code runs only in the repo-runner, which is not available"
+      # (repo_code_isolation_unavailable); they do not run here instead.
+      CODEHARDENER_RUN_REPO_CODE: ${CODEHARDENER_RUN_REPO_CODE:-0}
+      # Where the repo-runner is, and the key this service proves to it. The key is
+      # written by `repo-runner` on its first start into the `repo_runner_auth`
+      # volume (mounted read-only below). It opens the runner, nothing else.
+      REPO_CODE_RUNNER_ADDR: repo-runner:7020
+      REPO_CODE_RUNNER_KEY_FILE: /run/repo-runner/key
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:?Set INTERNAL_API_KEY in .env}
+      # The scanner runs NODE_ENV=production and shares the backend's fail-fast
+      # check on placeholder secrets, so it needs the real JWT_SECRET. Without
+      # this it falls back to the zod default in config/env.ts -- which IS the
+      # placeholder -- and the container restart-loops.
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      # ── AI stages: same three settings as `backend`, see the notes there ──────────
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      CLAUDE_BRIDGE_URL: ${CLAUDE_BRIDGE_URL:-}
+      LLM_TRANSPORT: ${LLM_TRANSPORT:-}
+      # Route B only. The scanner authenticates to `llm-runner` with a bearer token
+      # and signs every request with a second key. `llm-runner` generates both on
+      # its first start and writes them, 0600, into the `llm_runner_auth` volume,
+      # which is mounted read-only here. With the runner off the volume is empty and
+      # the AI stages skip. Neither value is the Claude credential: that is given to
+      # `llm-runner` alone and never reaches this container.
+      CLAUDE_BRIDGE_TOKEN_FILE: /run/claude-bridge/token
+      # REQ-SB-SEC-002 — the SECOND secret, and the reason there are two.
+      # The bearer travels in the Authorization header of every request, so
+      # keying the MAC with it would mean a captured request also captures the
+      # signing key. This one never crosses the wire. Operator ruling R-1,
+      # 2026-08-11. Of the services that CALL the runner, both secrets live in
+      # THIS SERVICE ONLY; the only other holder is `llm-runner`, which issues them.
+      CLAUDE_BRIDGE_HMAC_KEY_FILE: /run/claude-bridge/hmac-key
+      LLM_THREATMODEL_MAX_TOKENS: ${LLM_THREATMODEL_MAX_TOKENS:-150000}
+      LLM_SCAN_MAX_TOTAL_TOKENS: ${LLM_SCAN_MAX_TOTAL_TOKENS:-2000000}
+    volumes:
+      # Route B: the runner's bearer token and HMAC key, read-only (see above).
+      - llm_runner_auth:/run/claude-bridge:ro
+      # The repo-runner's channel key, read-only (REPO_CODE_RUNNER_KEY_FILE above).
+      - repo_runner_auth:/run/repo-runner:ro
+      # The attestation signing key, shared with the backend (which mounts the same
+      # volume at /data/keys). The worker signs each finished scan and the API verifies
+      # with its own key, so both must hold one key pair. /app/keys is where the worker
+      # looks when SIGNING_KEYS_DIR is unset; both images run as uid 1001.
+      - signing_keys:/app/keys
+      - scan_targets:/scan-target
+      - scan_results:/scan-results
+      - ./scanner-configs:/configs:ro
+      # Operator nuclei templates are OFF by default: a default scan runs only the
+      # pinned template store baked into the image. To run your own, uncomment
+      # this mount AND set NUCLEI_OPERATOR_TEMPLATES=1 on this service. They then
+      # run as written, with no guarantee about what they contact (README,
+      # "What leaves the scanner container (nuclei)").
+      # - ./nuclei-templates:/nuclei-templates:ro
+      # Mount host code directory so file:// URLs resolve inside the container
+      - ${LOCAL_CODE_DIR:-~/Code}:/host-code:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: "2"
+          memory: 4G
+          pids: ${SCANNER_PIDS_LIMIT:-2400}
+    networks:
+      - codehardener
+      # The only other member of this network is `llm-runner` (when its profile is on).
+      - llm_runner
+      # Internal (no route out). Its other members are `repo-runner` and `repo-egress`
+      # (profile repo-code). This service listens on no port.
+      - repo_code
+
+  # ============================================================
+  # repo-runner - OPTIONAL: the ONLY place a scanned repository's own code runs
+  # Enable: set CODEHARDENER_RUN_REPO_CODE=1 in .env, then
+  #         docker compose --profile repo-code up -d --build
+  # Read docs/security/repo-code-isolation.md first.
+  #
+  # What it is: the scanner image started with another command (the agent). It is
+  # given a copy of the scan target by `scanner` and runs the argument vectors
+  # `scanner` sends, each as an unprivileged uid chosen for that scan. What it is
+  # NOT given is the point: no secret in its environment (it refuses to start with
+  # one), no scan volume, no /configs, no host code directory, no Docker socket,
+  # and no network but `repo_code`, which is internal: no route to postgres, redis,
+  # backend, n8n, llm-runner, the host or the internet. Its one way out is
+  # `repo-egress` below.
+  #
+  # user 0 + six capabilities: the agent needs SETUID/SETGID to start each step as
+  # the scan's own uid (so repository code cannot read or signal the agent), KILL to
+  # end every process of that uid when the scan ends, and CHOWN/DAC_OVERRIDE/FOWNER
+  # to hand the workspace to that uid and empty it afterwards. no-new-privileges
+  # keeps a setuid binary from giving a step anything back. Root filesystem
+  # read-only; the two tmpfs mounts (and the container's own /dev/shm and /dev/mqueue)
+  # are the only writable places and are emptied
+  # between scans. tmpfs is memory: both sizes count against the memory limit.
+  # ============================================================
+  repo-runner:
+    profiles: ["repo-code"]
+    image: ${CH_IMAGE_REGISTRY:-ghcr.io/bulletproofsoftwareai}/codehardener-scanner:${CH_VERSION:-0.2.2}
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.scanner
+      target: scanner
+    command: ["node", "dist/repo-runner/agent-main.js"]
+    init: true
+    restart: unless-stopped
+    user: "0:0"
+    read_only: true
+    cap_drop:
+      - ALL
+    cap_add:
+      - SETUID
+      - SETGID
+      - KILL
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /scan-target:exec,mode=0700,size=${REPO_CODE_WORKSPACE_SIZE:-2g}
+      - /tmp:exec,mode=1777,size=${REPO_CODE_TMP_SIZE:-2g}
+    environment:
+      NODE_ENV: production
+      REPO_CODE_RUNNER_KEY_FILE: /run/repo-runner/key
+      REPO_CODE_EGRESS_PROXY: http://repo-egress:3128
+    volumes:
+      # The channel key the agent issues and `scanner` reads (read-only there).
+      - repo_runner_auth:/run/repo-runner
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('net').connect(7020,'127.0.0.1').on('connect',()=>process.exit(0)).on('error',()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    depends_on:
+      - repo-egress
+    deploy:
+      resources:
+        limits:
+          cpus: "${REPO_CODE_CPUS:-2}"
+          memory: ${REPO_CODE_MEMORY:-6G}
+          pids: ${REPO_CODE_PIDS_LIMIT:-1024}
+    # NO `ports:`. Reachable only from `scanner`, over `repo_code`.
+    networks:
+      - repo_code
+
+  # The repo-runner's only way out: an HTTP proxy that forwards to the package
+  # indexes dependency installs need (npm, PyPI, Maven Central, Gradle plugins,
+  # RubyGems, Packagist, Go, crates.io; port 443) and to the exact host:port
+  # entries YOU list in REPO_CODE_EGRESS_ALLOW (comma-separated; e.g. the
+  # application a repository's load or browser tests must reach). Everything else
+  # gets 403 and a line in this service's log. Holds no secret.
+  repo-egress:
+    profiles: ["repo-code"]
+    image: ${CH_IMAGE_REGISTRY:-ghcr.io/bulletproofsoftwareai}/codehardener-scanner:${CH_VERSION:-0.2.2}
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.scanner
+      target: scanner
+    command: ["node", "dist/repo-runner/egress-proxy-main.js"]
+    init: true
+    restart: unless-stopped
+    user: "1001:1001"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      NODE_ENV: production
+      REPO_CODE_EGRESS_ALLOW: ${REPO_CODE_EGRESS_ALLOW:-}
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('net').connect(3128,'127.0.0.1').on('connect',()=>process.exit(0)).on('error',()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 256M
+          pids: 128
+    networks:
+      - repo_code
+      - repo_egress
+
+  # ============================================================
+  # llm-runner - OPTIONAL "subscription route" for the AI stages (off by default)
+  # Enable: set LLM_TRANSPORT=runner, CLAUDE_BRIDGE_URL=http://llm-runner:7010 and CLAUDE_CODE_OAUTH_TOKEN
+  #         in .env, then  docker compose --profile llm-runner up -d --build
+  # Read docs/AI-TRANSPORTS.md first: this route is for an install you host yourself,
+  # signed in with your own Claude subscription. It is not for a hosted service.
+  #
+  # What it is: the pinned, unmodified Claude Code CLI plus scripts/claude-bridge.mjs,
+  # the authenticated single-shot bridge the scanner calls. It is handed a prompt and
+  # returns text; it is given no file tools, no source mount and no scan volume.
+  # ============================================================
+  # One-shot: make the shared secrets volume writable by the runner's uid. The volume
+  # is first created by `scanner` (which always mounts it), so it starts root-owned.
+  # Root, but with no network, a read-only root filesystem and only the two
+  # capabilities chown/chmod need.
+  llm-runner-init:
+    profiles: ["llm-runner"]
+    image: codehardener-llm-runner:local
+    build:
+      context: .
+      dockerfile: llm-runner/Dockerfile
+    user: "0:0"
+    network_mode: none
+    read_only: true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - FOWNER
+    security_opt:
+      - no-new-privileges:true
+    entrypoint: ["/bin/sh", "-c", "chown 1001:1001 /run/claude-bridge && chmod 0700 /run/claude-bridge"]
+    volumes:
+      - llm_runner_auth:/run/claude-bridge
+    restart: "no"
+
+  llm-runner:
+    profiles: ["llm-runner"]
+    image: codehardener-llm-runner:local
+    build:
+      context: .
+      dockerfile: llm-runner/Dockerfile
+    init: true
+    restart: unless-stopped
+    user: "1001:1001"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp
+    environment:
+      # YOUR Claude credential, for THIS service only. No value is written here: a
+      # variable listed without one is copied from .env / your shell if you set it
+      # there, and is absent otherwise. Generate it with `claude setup-token`
+      # (https://code.claude.com/docs/en/authentication#generate-a-long-lived-token).
+      # It is not declared on backend or scanner, is never written to the database,
+      # and the bridge passes its environment to the CLI without reading it.
+      # The CLI's other sign-in methods are not removed: to use one, add its
+      # variables to this service in a compose override file.
+      CLAUDE_CODE_OAUTH_TOKEN:
+    volumes:
+      # Bearer token + HMAC key the runner issues and `scanner` reads (read-only there).
+      - llm_runner_auth:/run/claude-bridge
+      # Metadata-only audit log (never prompts, never answers) and the CLI version pin.
+      - llm_runner_audit:/var/lib/llm-runner
+    depends_on:
+      llm-runner-init:
+        condition: service_completed_successfully
+    deploy:
+      resources:
+        limits:
+          cpus: "2"
+          memory: 4G
+          pids: 512
+    # NO `ports:` — nothing is published on the host. Reachable only from `scanner`,
+    # the one other service on this network.
+    networks:
+      - llm_runner
+
+  # ============================================================
+  # n8n - Workflow automation backbone (own instance)
+  # ============================================================
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:latest
+    restart: unless-stopped
+    environment:
+      DB_TYPE: postgresdb
+      DB_POSTGRESDB_HOST: postgres
+      DB_POSTGRESDB_PORT: 5432
+      DB_POSTGRESDB_DATABASE: n8n
+      DB_POSTGRESDB_USER: codehardener
+      DB_POSTGRESDB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      N8N_BASIC_AUTH_ACTIVE: "true"
+      N8N_BASIC_AUTH_USER: ${N8N_USER:-admin}
+      # No published default: set N8N_PASSWORD in .env.
+      N8N_BASIC_AUTH_PASSWORD: ${N8N_PASSWORD:?Set N8N_PASSWORD in .env}
+      N8N_HOST: 0.0.0.0
+      N8N_PORT: 5678
+      N8N_PROTOCOL: http
+      WEBHOOK_URL: http://n8n:5678/
+      N8N_API_KEY: ${N8N_API_KEY:?Set N8N_API_KEY in .env}
+      GENERIC_TIMEZONE: UTC
+      BACKEND_URL: http://backend:4000
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:?Set INTERNAL_API_KEY in .env}
+    volumes:
+      - n8n_data:/home/node/.n8n
+      - ./n8n-workflows:/home/node/workflows:ro
+    ports:
+      - "${BIND_ADDR:-127.0.0.1}:${N8N_PORT:-5678}:5678"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:5678/healthz || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    networks:
+      - codehardener
+
+  # ============================================================
+  # DefectDojo - Vulnerability management UI (optional)
+  # Enable: docker compose --profile defectdojo up -d
+  # Note: DefectDojo requires a multi-container setup (uwsgi+nginx+celery).
+  # This provides the Django app container. See docs/deployment.md for full setup.
+  # ============================================================
+  defectdojo:
+    image: defectdojo/defectdojo-django:latest
+    profiles: ["defectdojo"]
+    restart: unless-stopped
+    environment:
+      DD_DATABASE_URL: postgresql://codehardener:${DB_PASSWORD:?Set DB_PASSWORD in .env}@postgres:5432/defectdojo
+      # No published defaults. Compose interpolates every service, profile or not,
+      # so these two must be set in .env even when the defectdojo profile is off.
+      DD_SECRET_KEY: ${DD_SECRET_KEY:?Set DD_SECRET_KEY in .env}
+      DD_CREDENTIAL_AES_256_KEY: ${DD_AES_KEY:?Set DD_AES_KEY in .env}
+      DD_ALLOWED_HOSTS: "*"
+      DD_DEBUG: "False"
+    ports:
+      - "${BIND_ADDR:-127.0.0.1}:${DEFECTDOJO_PORT:-8083}:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8080/api/v2/ || exit 1"]
+      interval: 30s
+      timeout: 15s
+      retries: 10
+      start_period: 120s
+    networks:
+      - codehardener
+
+  # ============================================================
+  # Init - One-shot setup (migrations, workflow import)
+  # ============================================================
+  init:
+    image: postgres:16-alpine
+    entrypoint: ["/bin/sh", "/app/scripts/init-all.sh"]
+    environment:
+      DB_HOST: postgres
+      DB_USER: codehardener
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      DB_NAME: codehardener
+      N8N_URL: http://n8n:5678
+      N8N_USER: ${N8N_USER:-admin}
+      N8N_PASSWORD: ${N8N_PASSWORD:?Set N8N_PASSWORD in .env}
+    volumes:
+      - ./postgres/migrations:/app/migrations:ro
+      - ./scripts:/app/scripts:ro
+      - ./n8n-workflows:/app/n8n-workflows:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+    networks:
+      - codehardener
+
+  # ============================================================
+  # Dashboard - Next.js frontend
+  # ============================================================
+  dashboard:
+    # No published image: held until a stable Next.js ships the React fix for GHSA-xqc2-xf4c-x3h3, so this builds locally.
+    build:
+      context: ./dashboard
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: http://localhost:${BACKEND_PORT:-4000}/api/v1
+        # Dev mode. "true" shows a mock user, disables all redirect logic (the
+        # /login page goes inert) and sends `X-User-Id` instead of a token. The
+        # backend above runs NODE_ENV=production and never honours that header,
+        # so with THIS file "true" leaves the dashboard unauthenticated. It is
+        # for a backend run outside production with CODEHARDENER_DEV_HEADER_AUTH=1.
+        NEXT_PUBLIC_DEV_MODE: "${DASHBOARD_DEV_MODE:-false}"
+    environment:
+      NODE_ENV: production
+      API_URL: http://backend:4000
+      NEXT_PUBLIC_API_URL: http://localhost:${BACKEND_PORT:-4000}/api/v1
+    ports:
+      - "${BIND_ADDR:-127.0.0.1}:${DASHBOARD_PORT:-3001}:3000"
+    depends_on:
+      - backend
+    networks:
+      - codehardener
+
+networks:
+  codehardener:
+    driver: bridge
+  # Private to `scanner` and `llm-runner`. Not `internal`: the runner must reach
+  # api.anthropic.com. n8n, dashboard, postgres, redis and backend are not on it.
+  llm_runner:
+    driver: bridge
+  # `scanner`, `repo-runner` and `repo-egress`. internal: Docker gives its members
+  # no route to the host, the internet or another network.
+  repo_code:
+    driver: bridge
+    internal: true
+  # `repo-egress` alone: its way to the package indexes.
+  repo_egress:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  redis_data:
+  n8n_data:
+  scan_targets:
+  scan_results:
+  signing_keys:
+  llm_runner_auth:
+  llm_runner_audit:
+  repo_runner_auth:

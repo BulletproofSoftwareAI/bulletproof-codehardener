@@ -1,0 +1,12 @@
+{
+ "name": "rcm",
+ "version": "1.0.0",
+ "private": true,
+ "scripts": {
+  "test": "jest"
+ },
+ "devDependencies": {
+  "jest": "29.7.0",
+  "fast-check": "3.0.0"
+ }
+}

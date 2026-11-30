@@ -1,0 +1,36 @@
+# Without this, `COPY . .` injects the HOST's node_modules over the tree the image
+# just installed. That is not hypothetical: it broke the dashboard build with
+# "@next/swc 16.2.12 while Next.js is on 15.5.19" — the deps stage installed
+# next@16.2.12, `COPY . .` overwrote node_modules with the host's stale 15.5.19,
+# and the linux SWC binaries survived because the host (darwin) has no linux
+# swc directory to overwrite them with.
+node_modules
+npm-debug.log
+
+# Build output — regenerated in the image.
+.next
+dist
+coverage
+
+# Never ship into an image.
+.env
+.env.*
+.git
+.gitignore
+Dockerfile*
+.dockerignore
+
+# The test suite (REQ-SB-065 / INT-005) and its runner config. Nothing in `src/`
+# imports them, so the image loses nothing by never seeing them.
+#
+# THE COUPLING THIS DEFUSES, stated so it is not rediscovered the hard way:
+# `tsconfig.json` includes `**/*.ts` / `**/*.tsx` and excludes only
+# `node_modules`, so with these files COPYed in, `npm run build` in the builder
+# stage would TYPE-CHECK the test suite — and would therefore need vitest and
+# @testing-library present in the image. They are, today, only because the deps
+# stage runs a plain `npm install --legacy-peer-deps`; the moment anyone adds
+# `--omit=dev` (or sets NODE_ENV=production before that step) the image build
+# breaks on a test file that has no business being in a production image.
+# Excluding them removes the dependency rather than documenting it.
+tests
+vitest.config.mts

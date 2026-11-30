@@ -1,0 +1,2 @@
+Warning: failed to load object from /scan-target/helm/codehardener: failed to render: template: codehardener/templates/scanner-keda.yaml:23:20: executing "codehardener/templates/scanner-keda.yaml" at <include "codehardener.redis.host" $>: error calling include: template: codehardener/templates/_helpers.tpl:147:24: executing "codehardener.redis.host" at <include "common.names.fullname" .Subcharts.redis>: error calling include: template: no template "common.names.fullname" associated with template "gotpl"
+Error: found 5 lint errors

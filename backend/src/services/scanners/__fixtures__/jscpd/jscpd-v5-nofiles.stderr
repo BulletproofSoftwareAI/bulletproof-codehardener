@@ -1,0 +1,2 @@
+Using config from /run/cwd/jscpd.json
+Warning: jscpd analyzed no files: check the paths and the --format, --ignore and --pattern filters

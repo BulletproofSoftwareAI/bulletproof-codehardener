@@ -1,0 +1,6 @@
+{
+ "module": "pa11y",
+ "fn": "runPa11y",
+ "kind": "gated",
+ "job": {}
+}

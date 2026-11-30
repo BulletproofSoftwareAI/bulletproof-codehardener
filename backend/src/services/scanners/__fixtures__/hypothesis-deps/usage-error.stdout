@@ -1,0 +1,5 @@
+ERROR: usage: python -m pytest [options] [file_or_dir] [file_or_dir] [...]
+python -m pytest: error: unrecognized arguments: --no-such-option
+  inifile: /scan-target/pytest.ini
+  rootdir: /scan-target
+

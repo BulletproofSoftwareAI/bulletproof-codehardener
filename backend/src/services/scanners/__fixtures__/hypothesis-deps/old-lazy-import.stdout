@@ -1,0 +1,18 @@
+F
+=================================== FAILURES ===================================
+________________________ test_unique_has_no_duplicates _________________________
+tests/test_prop.py:5: in test_unique_has_no_duplicates
+    def test_unique_has_no_duplicates(xs):
+                   ^^^
+tests/test_prop.py:6: in test_unique_has_no_duplicates
+    from toolz import unique
+E   ModuleNotFoundError: No module named 'toolz'
+E   Failing test case: test_unique_has_no_duplicates(
+E       xs=[],  # or any other generated value
+E   )
+================================== Hypothesis ==================================
+`git apply .hypothesis/patches/2026-11-15--36bf69ad.patch` to add failing test cases to your code.
+=========================== short test summary info ============================
+FAILED tests/test_prop.py::test_unique_has_no_duplicates - ModuleNotFoundErro...
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed in 0.98s

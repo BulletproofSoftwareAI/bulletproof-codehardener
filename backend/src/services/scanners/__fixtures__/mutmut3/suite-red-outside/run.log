@@ -1,0 +1,14 @@
+    src = path.read_text()
+          ^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/pathlib.py", line 1027, in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors) as f:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/pathlib.py", line 1013, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+IsADirectoryError: [Errno 21] Is a directory: '/tmp/ch-home-fFPPCD/mutmut-work/mutants/runtime/__pycache__'
+=========================== short test summary info ============================
+FAILED tests/runtime/test_single_writer_runtime.py::TestNoRuntimeScriptOpensTheDatabase::test_no_runtime_file_names_the_router_db_or_execs_into_the_container
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 51 passed, 1 skipped in 14.54s
+failed to collect stats. runner returned 1

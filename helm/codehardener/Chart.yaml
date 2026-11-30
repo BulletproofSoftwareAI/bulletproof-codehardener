@@ -1,0 +1,18 @@
+apiVersion: v2
+name: codehardener
+description: Code Hardener — Security assurance platform for AI-first developers
+type: application
+version: 0.2.2
+appVersion: "0.2.2"
+keywords:
+  - security
+  - sast
+  - dast
+  - sca
+  - devsecops
+home: https://github.com/BulletproofSoftwareAI/bulletproof-codehardener
+sources:
+  - https://github.com/BulletproofSoftwareAI/bulletproof-codehardener
+maintainers:
+  - name: Code Hardener
+    url: https://github.com/BulletproofSoftwareAI/bulletproof-codehardener

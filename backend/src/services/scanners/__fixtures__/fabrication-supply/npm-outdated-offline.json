@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "EAI_AGAIN",
+    "summary": "request to https://registry.npmjs.org/left-pad failed, reason: getaddrinfo EAI_AGAIN registry.npmjs.org",
+    "detail": ""
+  }
+}

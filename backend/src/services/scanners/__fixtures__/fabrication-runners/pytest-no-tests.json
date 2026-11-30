@@ -1,0 +1,1 @@
+{"created": 1793294143.7628717, "duration": 0.002893209457397461, "exitcode": 5, "root": "/scan-target", "environment": {}, "summary": {"total": 0, "collected": 0}, "collectors": [{"nodeid": "", "outcome": "passed", "result": [{"nodeid": ".", "type": "Dir"}]}, {"nodeid": ".", "outcome": "passed", "result": []}], "tests": []}

@@ -1,0 +1,29 @@
+# Go-based scanner tools, built from source by build.sh in the `gotools` stage of
+# Dockerfile.scanner. One tool per line, fields separated by `|`:
+#
+#   name | module | version | main package (relative to the module root) | CGO_ENABLED | build tags (comma list) | ldflags
+#
+# Versions follow the release cooldown: the newest upstream release published at
+# least 14 days before the pin date. Re-check with `gh release list -R <repo>`
+# and the module proxy (`https://proxy.golang.org/<module>/@v/<version>.info`).
+# The ldflags mirror each project's own .goreleaser config at that tag, so
+# `<tool> --version` reports the same string as the vendor release binary.
+#
+# Pinned 2026-11-20 (cooldown cutoff 2026-11-06).
+gosec|github.com/securego/gosec/v2|v2.30.0|./cmd/gosec|0||-s -w -X main.Version=2.30.0 -X main.GitTag=v2.30.0
+nuclei|github.com/projectdiscovery/nuclei/v3|v3.11.1|./cmd/nuclei|0||-s -w
+trivy|github.com/aquasecurity/trivy|v0.76.2|./cmd/trivy|0||-s -w -X github.com/aquasecurity/trivy/pkg/version/app.ver=0.76.2
+grype|github.com/anchore/grype|v0.121.2|./cmd/grype|0|containers_image_openpgp,exclude_graphdriver_btrfs|-s -w -X main.version=0.121.2
+syft|github.com/anchore/syft|v1.57.0|./cmd/syft|0|containers_image_openpgp,exclude_graphdriver_btrfs|-s -w -X main.version=1.57.0
+gitleaks|github.com/zricethezav/gitleaks/v8|v8.30.1|.|0|gore2regex|-s -w -X github.com/zricethezav/gitleaks/v8/version.Version=8.30.1
+cosign|github.com/sigstore/cosign/v3|v3.1.4|./cmd/cosign|0||-s -w -X sigs.k8s.io/release-utils/version.gitVersion=v3.1.4
+opa|github.com/open-policy-agent/opa|v1.22.1|.|0||-s -w
+conftest|github.com/open-policy-agent/conftest|v0.71.1|.|0||-s -w -X github.com/open-policy-agent/conftest/internal/version.Version=0.71.1
+dockle|github.com/goodwithtech/dockle|v0.4.15|./cmd/dockle|0||-s -w -X github.com/goodwithtech/dockle/pkg.version=0.4.15
+vale|github.com/errata-ai/vale/v3|v3.26.0|./cmd/vale|1||-s -w -X main.version=3.26.0 -extldflags=-static
+poutine|github.com/boostsecurityio/poutine|v1.1.6|.|0||-s -w -X main.version=1.1.6
+scorecard|github.com/ossf/scorecard/v5|v5.6.0|.|0|netgo|-s -w -X sigs.k8s.io/release-utils/version.gitVersion=v5.6.0
+kubeconform|github.com/yannh/kubeconform|v0.8.0|./cmd/kubeconform|0|netgo|-s -w -X main.version=v0.8.0
+kube-linter|golang.stackrox.io/kube-linter|v0.8.3|./cmd/kube-linter|0||-s -w -X golang.stackrox.io/kube-linter/internal/version.version=0.8.3
+actionlint|github.com/rhysd/actionlint|v1.7.12|./cmd/actionlint|0||-s -w -X github.com/rhysd/actionlint.version=1.7.12
+ffuf|github.com/ffuf/ffuf/v2|v2.3.0|.|0||-s -w -X github.com/ffuf/ffuf/v2/pkg/ffuf.VERSION=2.3.0 -X github.com/ffuf/ffuf/v2/pkg/ffuf.VERSION_APPENDIX=

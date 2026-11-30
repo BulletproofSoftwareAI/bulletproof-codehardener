@@ -1,0 +1,16 @@
+    AUDIT_TIMEOUT_S = _audit_timeout_s()
+                      ^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/site-packages/mutmut/mutation/trampoline.py", line 172, in _trampoline_wrapper
+    return trampoline(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/site-packages/mutmut/mutation/trampoline.py", line 97, in trampoline
+    record_trampoline_hit(orig_qual_name, caller=caller_name)
+  File "/usr/lib/python3.12/site-packages/mutmut/stats.py", line 151, in record_trampoline_hit
+    assert not name.startswith("src."), "Failed trampoline hit. Module name starts with `src.`, which is invalid"
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Failed trampoline hit. Module name starts with `src.`, which is invalid
+=========================== short test summary info ============================
+ERROR tests/test_audit.py - AssertionError: Failed trampoline hit. Module nam...
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 error in 0.06s
+failed to collect stats. runner returned 1

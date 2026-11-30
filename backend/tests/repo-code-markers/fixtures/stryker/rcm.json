@@ -1,0 +1,6 @@
+{
+ "module": "stryker",
+ "fn": "runStryker",
+ "kind": "gated",
+ "job": {}
+}

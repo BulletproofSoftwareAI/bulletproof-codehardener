@@ -1,0 +1,6 @@
+{
+ "module": "jest",
+ "fn": "runJest",
+ "kind": "gated",
+ "job": {}
+}

@@ -1,0 +1,26 @@
+# gitleaks config for bulletproof-codehardener.
+# Allowlists verified false positives: API keys are read from env vars (no hardcoded
+# values), and curl auth examples appear in docs, marketing pages, the Makefile, and
+# test/e2e scripts. No real secrets present.
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Env-var key reads and curl examples in docs/scripts (no real secrets)"
+paths = [
+  '''Makefile''',
+  '''.*\.md$''',
+  '''.*\.html$''',
+  '''scripts/.*\.sh$''',
+  '''.*\.test\.ts$''',
+]
+regexes = [
+  '''env\.N8N_API_KEY''',
+  '''X-N8N-API-KEY''',
+  '''curl .*(localhost|example\.com|-u |Authorization)''',
+  # AWS's own published documentation placeholder access key id. Used as a fixture
+  # in backend/src/services/scanners/llm-agent.test.ts to assert that the secret
+  # redactor strips AWS keys before source lines reach the LLM. Not a live credential.
+  '''AKIAIOSFODNN7EXAMPLE''',
+]

@@ -1,0 +1,6 @@
+{
+ "module": "oxlint",
+ "fn": "runOxlint",
+ "kind": "neutralised",
+ "job": {}
+}

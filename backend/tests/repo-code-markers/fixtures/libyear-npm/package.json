@@ -1,0 +1,1 @@
+{"name": "rcm", "version": "1.0.0", "private": true, "dependencies": {"leftpad": "git+http://127.0.0.1:18111/rcm/libyear-git-dep.git"}}

@@ -1,0 +1,7 @@
+{
+  "_comment": "Code Hardener - Gosec Configuration, passed with -conf. gosec 2.29.0 reads only the `global` block of this file: measured 2026-11-15 in the scanner image, `audit: true` adds the G104 audit findings, and `show-ignored: true` makes gosec report an issue that a `#nosec` comment suppresses, marked `nosec: true`, instead of leaving it out (with the adapter's -track-suppressions the report also carries the comment's justification). The adapter stores such an issue as a dismissed finding (rule gosec.nosec). Until 0.2.2 this block also had `nosec: false` and `nosec-tag: gosec:ignore`; with either of them present no comment suppressed anything, neither `// #nosec G302 -- reviewed` nor `// gosec:ignore G302`, and every such issue was reported open (the presence of the `nosec` key switches the comments off whatever its value). Until 0.2.2 this file also listed `include`, `exclude-dir`, `severity`, `confidence`, `concurrency`, `output`, `sort` and per-rule `rules`; gosec read none of them (G115, not in `include`, was reported; Go files under test/, tests/, mocks/, fixtures/, generated/, third_party/, proto/ were analysed; a file mode of 0640 was still reported against the `mode` settings), and the report is identical without them. The severity and confidence floors (low) and the excluded directories (vendor, testdata) are the adapter's arguments. Pinned by backend/src/services/scanners/gosec.default-exclusions.test.ts.",
+  "global": {
+    "audit": true,
+    "show-ignored": true
+  }
+}

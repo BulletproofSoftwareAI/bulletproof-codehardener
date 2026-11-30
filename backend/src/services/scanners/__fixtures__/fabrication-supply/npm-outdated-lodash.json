@@ -1,0 +1,9 @@
+{
+  "lodash": {
+    "current": "3.0.0",
+    "wanted": "3.0.0",
+    "latest": "4.18.1",
+    "dependent": "npmold",
+    "location": "/tmp/npmold/node_modules/lodash"
+  }
+}

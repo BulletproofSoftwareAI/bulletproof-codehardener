@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "codehardener"
+version = "0.2.2"
+description = "Official Python SDK for Code Hardener — security scanning API"
+readme = "README.md"
+license = {text = "Apache-2.0"}
+requires-python = ">=3.9"
+dependencies = ["httpx>=0.24"]
+keywords = ["security", "scanning", "sast", "dast", "sca", "devsecops"]
+
+[project.urls]
+Homepage = "https://github.com/BulletproofSoftwareAI/bulletproof-codehardener"
+Repository = "https://github.com/BulletproofSoftwareAI/bulletproof-codehardener"
+
+[tool.setuptools.packages.find]
+include = ["codehardener*"]

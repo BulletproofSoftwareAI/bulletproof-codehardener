@@ -1,0 +1,42 @@
+{
+  // Type-checks the test suite, which `tsconfig.json` deliberately excludes
+  // (`src/**/*.test.ts`, `src/**/*.spec.ts`, `src/**/__fixtures__/**`, `tests`).
+  //
+  // That exclusion is why this repo shipped two defects the compiler already
+  // knew about (PRD §12.16, §12.19): the production gate `npx tsc --noEmit`
+  // cannot see a test double that has drifted from the interface it doubles.
+  // Three of the test files this config first turned red carried a comment
+  // saying so out loud — "tsconfig excludes src/**/*.test.ts, so `tsc` does NOT
+  // type-check this double — vitest is the only gate for it".
+  //
+  // Run as a SEPARATE `tsc --noEmit` in CI, not as a replacement for the
+  // production one: the two configs check different file sets under different
+  // module settings, and a green here does not imply a green there.
+  //
+  // Source: completion plan §2 INC-B, CISO condition C10, risk R10.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+
+    // The parent pins `rootDir: "./src"`. `tests/` lives outside it, which
+    // raises TS6059 even under `noEmit`.
+    "rootDir": ".",
+
+    // `backend/package.json` declares no `"type": "module"`, so under the
+    // parent's inherited `NodeNext` every `.ts` file resolves as CommonJS and
+    // `import.meta` — which `llm-agent.test.ts` and `llm-vuln-scan.test.ts`
+    // both use — is a hard TS1470 error. Vitest executes these files as ESM.
+    // Checking them under the module semantics they actually run under is the
+    // honest choice; the alternative is rewriting working test code to satisfy
+    // a module mode it never runs in.
+    "module": "ESNext",
+    "moduleResolution": "Bundler"
+  },
+
+  // `include` and `exclude` are NOT merged across `extends` — they are
+  // overridden wholesale. Both must be restated here. Inheriting the parent's
+  // `exclude` would re-exclude every test file and leave a config that passes
+  // vacuously, which is the exact failure this gate exists to prevent.
+  "include": ["src/**/*", "tests/**/*"],
+  "exclude": ["node_modules", "dist"]
+}

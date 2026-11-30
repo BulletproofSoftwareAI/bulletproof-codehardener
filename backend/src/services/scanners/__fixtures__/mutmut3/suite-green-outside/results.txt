@@ -1,0 +1,6 @@
+    app.db.x_connect__mutmut_1: not checked
+    app.db.x_connect__mutmut_2: not checked
+    app.db.x_connect__mutmut_3: not checked
+    app.db.x_connect__mutmut_4: not checked
+    app.db.x_connect__mutmut_5: not checked
+    app.db.x_connect__mutmut_6: not checked

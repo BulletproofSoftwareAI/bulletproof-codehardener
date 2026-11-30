@@ -1,0 +1,916 @@
+openapi: 3.1.0
+info:
+  title: Code Hardener API
+  version: 2.0.0
+  description: Security assurance platform API with 70+ integrated scanners
+servers:
+  - url: http://localhost:4000/api/v1
+    description: Local development
+paths:
+  /projects:
+    get:
+      summary: List projects
+      tags: [Projects]
+      responses:
+        '200':
+          description: Project list
+    post:
+      summary: Create project
+      tags: [Projects]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string }
+                repositoryUrl: { type: string }
+                targetUrl: { type: string }
+                containerImage: { type: string }
+                openapiSpecPath: { type: string }
+              required: [name]
+      responses:
+        '201':
+          description: Project created
+  /projects/{id}:
+    get:
+      summary: Get project
+      tags: [Projects]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Project details
+    patch:
+      summary: Update project
+      tags: [Projects]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string }
+                description: { type: string }
+                repositoryUrl: { type: string }
+                defaultBranch: { type: string }
+                targetUrl: { type: [string, 'null'] }
+                containerImage: { type: [string, 'null'] }
+                openapiSpecPath: { type: [string, 'null'] }
+                pythonTestExtras:
+                  description: >-
+                    Extras a Python test run (pytest, mutmut, hypothesis) installs besides
+                    test, tests, testing, dev. Each a PEP 508 name of at most 64 characters;
+                    at most 8. null or [] restores the default (none).
+                  type: [array, 'null']
+                  maxItems: 8
+                  items: { type: string, maxLength: 64, pattern: '^[A-Za-z0-9](?:[A-Za-z0-9._-]{0,62}[A-Za-z0-9])?$' }
+                pytestTimeoutSeconds:
+                  description: >-
+                    pytest's step limit in seconds. null restores the default, 600. The
+                    pipeline's limit for the pytest scanner is this plus 120 s.
+                  type: [integer, 'null']
+                  minimum: 60
+                  maximum: 1800
+      responses:
+        '200':
+          description: Project updated
+    delete:
+      summary: Delete project
+      tags: [Projects]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '204':
+          description: Project deleted
+  /projects/{id}/stats:
+    get:
+      summary: Project statistics, including a coverage-verified score
+      tags: [Projects]
+      description: >-
+        BREAKING SEMANTIC CHANGE IN INC-G (operator decision D2), documented here
+        because the number this endpoint returns is now a different number.
+
+
+        Previously the only score-like field was `avg_score`, a raw
+        `AVG(scans.score)` over the project's whole lifetime. That is not a
+        score: averaging already-ceilinged scores is not the same operation as
+        ceilinging an average, and the error runs in the dangerous direction — a
+        fully-covered scan at 900 averaged with a coverage-ceilinged 600 yields
+        750, a figure ABOVE the worst constituent, asserting a coverage level no
+        scan in the project ever achieved.
+
+
+        `score` is now computed from the LATEST COMPLETED SCAN, using that scan's
+        real analyzer coverage, and is subject to the same coverage ceiling as
+        the per-scan score. This also fixes a lifetime-wide finding count that
+        double-counted the same issue across every scan that saw it, inflating
+        the penalty in proportion to how often you scanned.
+
+
+        `avg_score` is retained, unchanged, as a descriptive statistic. An
+        average is honest as an average; it was only dishonest presented as the
+        score.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Project statistics
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: object
+                    properties:
+                      name: { type: string }
+                      score:
+                        type: integer
+                        nullable: true
+                        description: >-
+                          Coverage-verified quality score of the latest completed
+                          scan. `null` means NEVER COMPUTED (no completed scan) —
+                          a different fact from a low score, and not the same as
+                          `coverage.evaluated: false`.
+                      qualityLevel: { type: string, nullable: true }
+                      riskLevel:
+                        type: string
+                        nullable: true
+                        description: Alias of `qualityLevel`, read by the CLI.
+                      coverage:
+                        nullable: true
+                        allOf: [{ $ref: '#/components/schemas/ScanCoverage' }]
+                        description: >-
+                          Analyzer coverage of the latest completed scan. `null`
+                          when the score was never computed. Same projection as
+                          the per-scan `coverage` and the signed attestation
+                          predicate, so the three can be diffed.
+                      findings:
+                        type: object
+                        nullable: true
+                        description: >-
+                          OPEN findings of the LATEST COMPLETED SCAN by severity.
+                          Not the lifetime totals — see `total_findings` for
+                          those.
+                        properties:
+                          critical: { type: integer }
+                          high: { type: integer }
+                          medium: { type: integer }
+                          low: { type: integer }
+                          info: { type: integer }
+                          total: { type: integer }
+                      openActionable:
+                        type: integer
+                        nullable: true
+                        description: >-
+                          Of `findings`, the open findings of severity low and
+                          above (the ones that still need work). Zero is "zero
+                          open". `null` when there is no completed scan.
+                      openInformational:
+                        type: integer
+                        nullable: true
+                        description: >-
+                          Of `findings`, the open info findings. `null` when there
+                          is no completed scan.
+                      lastScanAt: { type: string, format: date-time, nullable: true }
+                      total_scans: { type: integer }
+                      completed_scans: { type: integer }
+                      avg_score:
+                        type: number
+                        nullable: true
+                        description: >-
+                          Lifetime mean of stored scan scores. A descriptive
+                          statistic, NOT the project score — see the endpoint
+                          description.
+                      total_findings: { type: integer }
+                      open_findings: { type: integer }
+                      critical_findings: { type: integer }
+                      high_findings: { type: integer }
+  /scans:
+    get:
+      summary: List scans
+      tags: [Scans]
+      parameters:
+        - name: projectId
+          in: query
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Scan list
+    post:
+      summary: Start a scan
+      tags: [Scans]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                projectId: { type: string, format: uuid }
+                profile: { type: string, enum: [quick, standard, comprehensive, security, api, performance, frontend, supply-chain, ai-security, ai-code-quality, database, chaos, pr, pre-commit, compliance, usability, unit-test, full] }
+                scanners: { type: array, items: { type: string } }
+              required: [projectId]
+      responses:
+        '201':
+          description: Scan queued
+  /scans/{id}:
+    get:
+      summary: Get scan details
+      tags: [Scans]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: >-
+            Scan details with per-analyzer results and the analyzer-coverage
+            assessment that ceilinged the score.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScanDetail'
+  /findings:
+    get:
+      summary: List findings
+      tags: [Findings]
+      parameters:
+        - name: scanId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: projectId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: status
+          in: query
+          schema: { type: string, enum: [open, fixed, ignored, false_positive, deferred] }
+        - name: severity
+          in: query
+          schema: { type: string, enum: [critical, high, medium, low, info] }
+        - name: scanner
+          in: query
+          schema: { type: string }
+        - name: limit
+          in: query
+          schema: { type: integer, default: 20 }
+      responses:
+        '200':
+          description: Finding list
+  /findings/{id}:
+    get:
+      summary: Get finding details
+      tags: [Findings]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Finding details
+    patch:
+      summary: Update finding status
+      tags: [Findings]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status: { type: string, enum: [open, fixed, ignored, false_positive, deferred] }
+      responses:
+        '200':
+          description: Finding updated
+  /suppressions:
+    get:
+      summary: List suppressions
+      tags: [Suppressions]
+      responses:
+        '200':
+          description: Suppression list
+    post:
+      summary: Create suppression
+      tags: [Suppressions]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                projectId: { type: string, format: uuid }
+                matchType: { type: string, enum: [rule_id, scanner, cwe, title_pattern] }
+                matchValue: { type: string }
+                reason: { type: string }
+              required: [projectId, matchType, matchValue]
+      responses:
+        '201':
+          description: Suppression created
+  /reports:
+    post:
+      summary: Generate report
+      tags: [Reports]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title: { type: string }
+                reportType: { type: string, enum: [security_summary, compliance, vulnerability, executive, scan_detail] }
+                format: { type: string, enum: [pdf, html, json, csv, markdown, sarif, gitlab-sast] }
+                projectId: { type: string, format: uuid }
+                scanId: { type: string, format: uuid }
+      responses:
+        '201':
+          description: Report generated
+  /attestations:
+    get:
+      summary: List attestations
+      tags: [Attestations]
+      responses:
+        '200':
+          description: Attestation list
+  /attestations/{id}:
+    get:
+      summary: Get attestation
+      tags: [Attestations]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Attestation details
+  /tools:
+    get:
+      summary: List available scanner tools
+      tags: [Tools]
+      responses:
+        '200':
+          description: Tool list with categories and status
+  /test-generator/analyze-code:
+    post:
+      summary: Analyze code for test generation
+      tags: [Test Generator]
+      responses:
+        '200':
+          description: Code analysis results
+  /test-generator/generate:
+    post:
+      summary: Generate test cases
+      tags: [Test Generator]
+      responses:
+        '200':
+          description: Generated test cases
+  /auth/register:
+    post:
+      summary: Register new user
+      tags: [Auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email: { type: string, format: email }
+                password: { type: string, minLength: 8 }
+                name: { type: string }
+              required: [email, password, name]
+      responses:
+        '201':
+          description: User registered
+  /auth/login:
+    post:
+      summary: Login
+      tags: [Auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email: { type: string, format: email }
+                password: { type: string }
+              required: [email, password]
+      responses:
+        '200':
+          description: Login successful with tokens
+security:
+  - devHeader: []
+  - bearerAuth: []
+components:
+  securitySchemes:
+    devHeader:
+      type: apiKey
+      in: header
+      name: X-User-Id
+      description: Development-only header login, OFF by default. Honoured only when the backend runs with CODEHARDENER_DEV_HEADER_AUTH=1 and NODE_ENV is not production (with NODE_ENV=production and that flag the backend refuses to start).
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    # ── INC-F (REQ-SB-065, REQ-SB-066, INT-003, INT-005) ─────────────────────
+    # This spec is hand-maintained; these schemas are written, not generated.
+    #
+    # `SkipReason` below is the FOURTH declaration of one vocabulary (the others
+    # being backend/src/types/index.ts, the two classification tables in
+    # quality-score.ts, and dashboard/src/types/skip-reason.ts). It is held in
+    # sync by backend/src/services/assurance/skip-reason-dashboard-parity.test.ts,
+    # which compares all four as sets. Do not edit one without the others.
+
+    SkipReason:
+      type: string
+      description: >-
+        Machine-readable reason an analyzer did not run. A reason is classified
+        by the scorer as either a coverage GAP (something scannable existed, or
+        might have, and was not scanned — this ceilings the quality score) or as
+        NOT APPLICABLE (the analyzer looked and the thing it scans is genuinely
+        absent from the target — no penalty). Any reason a client does not
+        recognise must be treated as a GAP; the server classifies the same way.
+      enum:
+        - no_target_url
+        - no_container_image
+        - no_api_spec
+        - empty_api_spec
+        - unreadable_api_spec
+        - file_inventory_truncated
+        - file_inventory_failed
+        - no_matching_files
+        - no_test_config
+        - coverage_threshold
+        - no_postman_collection
+        - no_pact_contracts
+        - binary_not_found
+        - target_unreachable
+        - no_python_project
+        - no_java_project
+        - no_c_project
+        - no_rust_project
+        - no_ci_config
+        - no_k8s_manifests
+        - no_policy_dir
+        - tool_not_installed
+        - no_git_repo
+        - no_web_endpoints
+        - no_llm_integration
+        - no_property_tests
+        - no_package_manifest
+        - no_mock_files
+        - no_config_files
+        - no_llm_api_key
+        - llm_transport_misconfigured
+        - llm_not_opted_in
+        - llm_budget_exhausted
+        - llm_threatmodel_incomplete
+        - llm_vote_quorum_failed
+        - llm_patch_generation_failed
+        - llm_stage_error
+        - llm_bridge_unavailable
+        - llm_no_focus_areas
+        - llm_all_findings_filtered
+        - llm_output_unparseable
+        - llm_output_truncated
+        - llm_no_files_read
+        - llm_all_paths_fabricated
+        - no_verifiable_findings
+        - not_in_profile
+        - no_scanner_templates
+        - vacuous_success
+        - analysis_incomplete
+        - tool_unavailable_offline
+        - repo_code_not_opted_in
+        - repo_code_isolation_unavailable
+
+    CoverageGap:
+      type: object
+      description: One analyzer whose absence left coverage missing.
+      properties:
+        scanner: { type: string }
+        reason:
+          description: >-
+            The analyzer's SkipReason, or the sentinel 'errored' (the analyzer
+            ran and failed) or 'unreported' (it skipped without saying why).
+          type: string
+        tier:
+          type: string
+          enum: [deep, core, supporting]
+          description: Depth band, which determines how far the score ceiling drops.
+        kind:
+          type: string
+          enum: [errored, gap, ambiguous]
+          description: >-
+            `errored` — ran and failed. `gap` — a recognised coverage gap.
+            `ambiguous` — reason unrecognised; treated as a gap, fail-closed.
+      required: [scanner, reason, tier, kind]
+
+    ScanCoverage:
+      type: object
+      description: >-
+        Analyzer-coverage assessment for the scan. This is the same projection
+        that appears in the signed attestation predicate, so the two can be
+        diffed against each other.
+      properties:
+        evaluated:
+          type: boolean
+          description: >-
+            False when no coverage data was supplied, so enforcement was
+            impossible. A score presented alongside `evaluated: false` is a
+            coverage-unverified score and must be labelled as one.
+        totalScanners: { type: integer }
+        executedCount: { type: integer }
+        notApplicableCount:
+          type: integer
+          description: Analyzers that skipped for a reason that is NOT a coverage gap.
+        gapCount:
+          type: integer
+          description: Analyzers that constitute a real coverage gap.
+        gaps:
+          type: array
+          items: { $ref: '#/components/schemas/CoverageGap' }
+        ceiling:
+          type: [integer, 'null']
+          description: Worst ceiling implied by the gaps; null when there are none.
+        ceilingApplied:
+          type: boolean
+          description: >-
+            True only when the ceiling actually reduced the score. A client must
+            not describe the score as capped unless this is true.
+        scoreBeforeCeiling: { type: integer }
+        explanation:
+          type: string
+          description: >-
+            Human-readable justification for the cap. Never empty when
+            `ceilingApplied` is true.
+      required:
+        - evaluated
+        - totalScanners
+        - executedCount
+        - notApplicableCount
+        - gapCount
+        - gaps
+        - ceiling
+        - ceilingApplied
+        - scoreBeforeCeiling
+        - explanation
+
+    LeftOutByDefault:
+      type: object
+      description: >-
+        Something a default rule left out of this scan ("nothing hidden", owner's
+        ruling 2026-11-14): input or results that never became findings. `count`
+        is MEASURED in this scan; `null` means it could not be measured, and
+        `what` then says so. A rule that matched nothing is listed with `count: 0`.
+        Every string can carry scan-target text and must be escaped by the sink.
+      properties:
+        rule:
+          type: string
+          description: Stable id, `<scanner>.<kebab-rule>`.
+        what: { type: string, description: What is left out, checkable against the repository. }
+        why: { type: string, description: Why the default exists. }
+        source: { type: string, description: Where the rule lives (a shipped file and key, an adapter argument, the tool's own default, or the pipeline). }
+        count: { type: [integer, 'null'] }
+        countKind:
+          type: string
+          enum: [exact, lower-bound, partial, upper-bound]
+          description: >-
+            What a measured `count` claims. Absent means `exact`. `lower-bound`: at
+            least `count` (the counting stopped short, e.g. a file listing cut at
+            its limit). `partial`: at least `count`; the count is of one part of
+            what the rule leaves out and `what` names the part not counted.
+            `upper-bound`: at most `count` (the count is of what the rule can set
+            aside, e.g. the fingerprints an ignore file lists). Never present when
+            `count` is null.
+        unit: { type: string, description: 'What `count` counts: files, findings, rules, ...' }
+        examples:
+          type: array
+          maxItems: 20
+          items: { type: string }
+      required: [rule, what, why, source, count, unit]
+
+    PipelineLeftOut:
+      type: object
+      description: >-
+        A LeftOutByDefault entry reported by one of the pipeline's own stages,
+        with the stage named in `scanner`.
+      properties:
+        scanner:
+          type: string
+          description: >-
+            The pipeline stage that left it out: `_file_inventory` (the file
+            inventory) or `_finding_intake` (findings dropped between the
+            scanners' results and the findings table).
+        rule: { type: string }
+        what: { type: string }
+        why: { type: string }
+        source: { type: string }
+        count: { type: [integer, 'null'] }
+        countKind: { type: string, enum: [exact, lower-bound, partial, upper-bound], description: 'As LeftOutByDefault.countKind.' }
+        unit: { type: string }
+        examples:
+          type: array
+          maxItems: 20
+          items: { type: string }
+      required: [scanner, rule, what, why, source, count, unit]
+
+    ScannerEvidence:
+      type: object
+      description: >-
+        Audit evidence for one analyzer. A MERGE of what the analyzer recorded at
+        run time with the static registry metadata for that tool
+        (`scanner-registry.ts`), which is why the last four properties are always
+        present even for an analyzer that never ran.
+      properties:
+        filesAnalyzed:
+          type: integer
+          description: >-
+            REQ-SB-067. The SAME value as `ScannerResult.filesScanned`, and
+            governed by the same rule: present ONLY when `coverageState` is
+            `measured`. Its absence means not measured and MUST NOT be read as
+            zero.
+        rulesEvaluated: { type: integer }
+        checksPerformed:
+          type: array
+          items: { type: string }
+        scanScope: { type: string }
+        toolVersion: { type: string }
+        detectionMethod: { type: string }
+        configuration: { type: string }
+        targetsAnalyzed:
+          type: array
+          items: { type: string }
+        sbomPackages:
+          type: array
+          items:
+            type: object
+            properties:
+              name: { type: string }
+              version: { type: string }
+              type: { type: string }
+              language: { type: string }
+              license: { type: string }
+            required: [name, version, type, language, license]
+        methodology: { type: string }
+        standards:
+          type: array
+          items: { type: string }
+        displayName: { type: string }
+        category: { type: string }
+        leftOut:
+          type: array
+          description: >-
+            What this analyzer left out by a default rule. Absent when it declares
+            none for this run, and on a run that did not produce a result: one
+            skipped for any reason but `analysis_incomplete` (a partial run, whose
+            findings are kept, does carry it), or one that failed.
+          items: { $ref: '#/components/schemas/LeftOutByDefault' }
+      required: [checksPerformed, scanScope, methodology, standards, displayName, category]
+
+    ScannerResult:
+      type: object
+      description: One analyzer's outcome within a scan.
+      properties:
+        scanner: { type: string }
+        status:
+          type: string
+          enum: [success, error, skipped]
+        findingsCount: { type: integer }
+        openActionable:
+          type: integer
+          description: >-
+            Of `findingsCount`, the open findings of severity low and above. Zero
+            means the analyzer passed: info findings do not fail it (operator
+            ruling 2026-11-29). Absent when live counts were not read.
+        duration: { type: integer, description: Milliseconds. }
+        coverageState:
+          type: string
+          enum: [measured, not_measured]
+          description: >-
+            REQ-SB-067. Whether this analyzer's file count is a real measurement.
+            A client MUST NOT derive this; it is classified server-side in one
+            place and served explicitly.
+        filesScanned:
+          type: integer
+          description: >-
+            Present ONLY when `coverageState` is `measured`. Its ABSENCE means
+            not measured and MUST NOT be read as zero — a measured zero is
+            served as `coverageState: measured` with this field set to 0.
+        error: { type: string }
+        skipReason: { $ref: '#/components/schemas/SkipReason' }
+        skipHint:
+          type: string
+          description: Per-analyzer, human-readable resolution hint for the skip.
+        evidence: { $ref: '#/components/schemas/ScannerEvidence' }
+      required: [scanner, status, findingsCount, duration]
+
+    ScanFindingSummary:
+      type: object
+      description: >-
+        One OPEN finding of the scan, in the compact form the scan-detail query
+        aggregates. The full record is served by `/findings`.
+      properties:
+        id: { type: string, format: uuid }
+        severity:
+          type: string
+          enum: [critical, high, medium, low, info]
+        title: { type: string }
+        scanner: { type: string }
+        status: { type: string }
+      required: [id, severity, title, scanner, status]
+
+    ScanFileCoverage:
+      type: object
+      description: >-
+        Per-file finding counts, derived from the findings rows — NOT from
+        analyzer coverage. A file absent from this list had no finding; it does
+        not follow that it was scanned.
+      properties:
+        path: { type: string }
+        findingsCount:
+          type: integer
+          description: Alias of `openFindings`, retained for existing consumers.
+        totalFindings: { type: integer }
+        openFindings: { type: integer }
+        openActionable:
+          type: integer
+          description: >-
+            Of `openFindings`, the ones of severity low and above. Zero means the
+            file is clear: info findings do not count (operator ruling 2026-11-29).
+        resolvedFindings: { type: integer }
+        scanners:
+          type: array
+          items: { type: string }
+      required: [path, findingsCount, totalFindings, openFindings, resolvedFindings, scanners]
+
+    FileInventory:
+      type: object
+      description: >-
+        The `_file_inventory` pseudo-analyzer's census of the scan target. Absent
+        entirely when the pipeline recorded no census.
+      properties:
+        totalFiles:
+          type: [integer, 'null']
+          description: >-
+            REQ-SB-SEC-056 / BRD Z.2 clause 3. `null` means the census recorded
+            no count — NOT zero files. This was `|| 0` before, which reported an
+            un-taken census as an empty repository.
+        breakdown:
+          type: array
+          items: { type: string }
+        extensions:
+          type: array
+          items: { type: string }
+      required: [totalFiles, breakdown, extensions]
+
+    ScanAttestationRef:
+      type: object
+      description: >-
+        Pointer to the signed attestation for this scan. Absent when none was
+        issued. The full predicate is served by `/scans/{id}/attestation`.
+      properties:
+        id: { type: string, format: uuid }
+        createdAt: { type: string, format: date-time }
+      required: [id, createdAt]
+
+    DispositionsSummary:
+      type: object
+      description: >-
+        How much of this scan's result was excluded, and by which mechanism, so a
+        reader can see at a glance what the score did not count. Detail is on
+        `/dispositions`.
+      properties:
+        skippedScannerCount:
+          type: integer
+          description: Analyzers that did not run. Excludes `_`-prefixed pseudo-analyzers.
+        totalDismissed: { type: integer }
+        byStatus:
+          type: object
+          properties:
+            false_positive: { type: integer }
+            deferred: { type: integer }
+            ignored: { type: integer }
+            fixed: { type: integer }
+          required: [false_positive, deferred, ignored, fixed]
+      required: [skippedScannerCount, totalDismissed, byStatus]
+
+    ScanDetail:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        projectId: { type: string, format: uuid }
+        projectName: { type: string }
+        status:
+          type: string
+          enum: [pending, queued, running, completed, failed, cancelled]
+        scanType: { type: string }
+        score:
+          type: [integer, 'null']
+          description: >-
+            Recomputed from the current findings on every read, and ceilinged by
+            `coverage`. Null when the scan has not been scored.
+        scoreRaw: { type: [integer, 'null'] }
+        qualityLevel:
+          type: [string, 'null']
+          # `unknown` is the REQ-SB-061 terminal verdict — the scan ran and no
+          # analyzer read anything. It is the value the CI gate triggers on, so
+          # a contract that omits it denies the endpoint's most load-bearing
+          # output (2026-08-15 CISO re-review, N2).
+          enum: [excellent, good, moderate, poor, critical, unknown, null]
+        riskLevel:
+          type: [string, 'null']
+          enum: [excellent, good, moderate, poor, critical, unknown, null]
+          description: >-
+            Alias of `qualityLevel` — the field the shipped CI consumers read
+            (`github-action/action.yml`, `cli status`/`scan`, the GitLab stub).
+            Same values, same nullability; serving one without the other made
+            the action's REQ-SB-061 gate fail every run.
+        coverage:
+          description: >-
+            The analyzer-coverage assessment behind `score`. TWO DISTINCT ABSENT
+            STATES, deliberately kept separable: `null` means coverage was NEVER
+            COMPUTED (the scan was not scored), whereas an object with
+            `evaluated: false` means it was computed but no coverage data was
+            supplied. A client that renders a score without consulting this
+            field is presenting an unqualified number.
+          oneOf:
+            - $ref: '#/components/schemas/ScanCoverage'
+            - type: 'null'
+        findingsCount:
+          type: object
+          properties:
+            critical: { type: integer }
+            high: { type: integer }
+            medium: { type: integer }
+            low: { type: integer }
+            info: { type: integer }
+        openActionable:
+          type: integer
+          description: >-
+            Open findings of severity low and above: the findings that still need
+            work. Zero is "zero open" (operator ruling 2026-11-29). Info findings
+            are not in it; they are `openInformational`.
+        openInformational:
+          type: integer
+          description: >-
+            Open info findings. Listed and counted, but they do not need work.
+        toolsExecuted: { type: integer }
+        duration: { type: [integer, 'null'] }
+        branch: { type: [string, 'null'] }
+        commit: { type: [string, 'null'] }
+        errorMessage: { type: [string, 'null'] }
+        triggeredBy: { type: [string, 'null'] }
+        startedAt: { type: [string, 'null'], format: date-time }
+        completedAt: { type: [string, 'null'], format: date-time }
+        createdAt: { type: string, format: date-time }
+        findingsSummary:
+          type: [array, 'null']
+          description: >-
+            OPEN findings only, and `null` — not `[]` — when the scan produced
+            none.
+          items: { $ref: '#/components/schemas/ScanFindingSummary' }
+        scannerResults:
+          type: array
+          items: { $ref: '#/components/schemas/ScannerResult' }
+        filesScanned:
+          type: array
+          items: { $ref: '#/components/schemas/ScanFileCoverage' }
+        fileInventory: { $ref: '#/components/schemas/FileInventory' }
+        pipelineLeftOut:
+          type: array
+          description: >-
+            What the pipeline's own stages left out by default (directories the
+            file inventory does not list, in-scan duplicate findings not stored).
+            Absent on scans stored before these were recorded.
+          items: { $ref: '#/components/schemas/PipelineLeftOut' }
+        attestation: { $ref: '#/components/schemas/ScanAttestationRef' }
+        dispositionsSummary: { $ref: '#/components/schemas/DispositionsSummary' }
+      required: [id, projectId, status, score, coverage, findingsCount]

@@ -1,0 +1,4 @@
+pytest
+pytest-json-report
+pytest-cov
+coverage<7.17.3      # 7.17.3 uploaded 2026-11-12 -> 7.17.2 (2026-11-04)

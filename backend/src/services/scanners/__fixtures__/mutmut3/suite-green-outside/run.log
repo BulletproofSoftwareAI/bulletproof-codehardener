@@ -1,0 +1,24 @@
+  File "/tmp/ch-home-ADdobp/pyenv/lib/python3.12/site-packages/_pytest/python.py", line 166, in pytest_pyfunc_call
+    result = testfunction(**testargs)
+             ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/ch-home-ADdobp/mutmut-work/mutants/tests/test_audit_forwarder.py", line 110, in test_af01_event_type_map_is_total_over_component_emits
+    literals = _emit_literals()
+               ^^^^^^^^^^^^^^^^
+  File "/tmp/ch-home-ADdobp/mutmut-work/mutants/tests/test_audit_forwarder.py", line 105, in _emit_literals
+    pytest.fail(f"non-literal emit event_type in {path.name}:{node.lineno}")
+  File "/tmp/ch-home-ADdobp/pyenv/lib/python3.12/site-packages/_pytest/outcomes.py", line 163, in __call__
+    raise Failed(msg=reason, pytrace=pytrace)
+Failed: non-literal emit event_type in behavioral_monitor.py:19149
+=============================== warnings summary ===============================
+../../pyenv/lib/python3.12/site-packages/fastapi/testclient.py:1
+  /tmp/ch-home-ADdobp/pyenv/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+../../pyenv/lib/python3.12/site-packages/starlette/testclient.py:53
+  /tmp/ch-home-ADdobp/pyenv/lib/python3.12/site-packages/starlette/testclient.py:53: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.
+    _PortalFactoryType = Callable[[], AbstractContextManager[anyio.abc.BlockingPortal]]
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_audit_forwarder.py::test_af01_event_type_map_is_total_over_component_emits
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 2 warnings in 3.52s
+failed to collect stats. runner returned 1

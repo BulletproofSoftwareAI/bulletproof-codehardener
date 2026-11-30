@@ -1,0 +1,32 @@
+{
+  "name": "@codehardener/sdk",
+  "version": "0.2.2",
+  "description": "Official Node.js SDK for Code Hardener — security scanning API",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc",
+    "test": "tsc && node --test test/*.test.js",
+    "prepublishOnly": "npm run build"
+  },
+  "keywords": ["security", "scanning", "sast", "dast", "sca", "devsecops", "codehardener"],
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/BulletproofSoftwareAI/bulletproof-codehardener"
+  },
+  "files": ["dist", "README.md"],
+  "engines": {
+    "node": ">=18"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3"
+  }
+}

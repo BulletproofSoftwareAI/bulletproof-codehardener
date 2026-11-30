@@ -1,0 +1,10 @@
+{
+  "//": "INC-G. Type-checks the test files that tsconfig.json deliberately excludes from the build. Mirrors backend/tsconfig.test.json and exists for the reason CISO C10 gave there: `tsconfig.json` excludes tests so they are not emitted, which also means the build type-check CANNOT see a test double that has drifted from the interface it doubles. Two configs, two CI arms; green on one does not imply green on the other.",
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "types": ["node", "vitest/globals"]
+  },
+  "include": ["src/**/*"],
+  "exclude": []
+}

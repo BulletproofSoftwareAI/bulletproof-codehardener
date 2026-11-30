@@ -1,0 +1,4 @@
+ERROR: Cannot install qdrant-client because these package versions have conflicting dependencies.
+ERROR: ResolutionImpossible: for help visit https://pip.pypa.io/en/latest/topics/dependency-resolution/#dealing-with-dependency-conflicts
+ERROR: Could not find a version that satisfies the requirement onnxruntime==1.28.0 (from versions: none)
+ERROR: No matching distribution found for onnxruntime==1.28.0

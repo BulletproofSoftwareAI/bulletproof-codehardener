@@ -1,0 +1,95 @@
+{
+  "headers": [
+    {
+      "tool_name": "scancode-toolkit",
+      "tool_version": "32.0.2",
+      "options": {
+        "input": [
+          "/tmp/gpl"
+        ],
+        "--json-pp": "/w/out/scn-gpl.json",
+        "--license": true,
+        "--license-text": true,
+        "--processes": "2"
+      },
+      "notice": "Generated with ScanCode and provided on an \"AS IS\" BASIS, WITHOUT WARRANTIES\nOR CONDITIONS OF ANY KIND, either express or implied. No content created from\nScanCode should be considered or used as legal advice. Consult an Attorney\nfor any legal advice.\nScanCode is a free software code scanning tool from nexB Inc. and others.\nVisit https://github.com/nexB/scancode-toolkit/ for support and download.",
+      "start_timestamp": "2026-10-29T172542.375707",
+      "end_timestamp": "2026-10-29T172544.359460",
+      "output_format_version": "3.0.0",
+      "duration": 1.983766794204712,
+      "message": null,
+      "errors": [],
+      "warnings": [],
+      "extra_data": {
+        "system_environment": {
+          "operating_system": "linux",
+          "cpu_architecture": "64",
+          "platform": "Linux-7.0.14-linuxkit-aarch64-with",
+          "platform_version": "#1 SMP PREEMPT Fri Oct 16 11:55:50 UTC 2026",
+          "python_version": "3.12.16 (main, Oct 27 2026, 12:10:45) [GCC 15.2.0]"
+        },
+        "spdx_license_list_version": "3.20",
+        "files_count": 2
+      }
+    }
+  ],
+  "license_detections": [
+    {
+      "identifier": "gpl_2_0_plus-fae85b38-a7df-a9b9-e042-839c0951b0f2",
+      "license_expression": "gpl-2.0-plus",
+      "detection_count": 1
+    }
+  ],
+  "files": [
+    {
+      "path": "gpl",
+      "type": "directory",
+      "detected_license_expression": null,
+      "detected_license_expression_spdx": null,
+      "license_detections": [],
+      "license_clues": [],
+      "percentage_of_license_text": 0,
+      "scan_errors": []
+    },
+    {
+      "path": "gpl/a.c",
+      "type": "file",
+      "detected_license_expression": "gpl-2.0-plus",
+      "detected_license_expression_spdx": "GPL-2.0-or-later",
+      "license_detections": [
+        {
+          "license_expression": "gpl-2.0-plus",
+          "matches": [
+            {
+              "score": 100.0,
+              "start_line": 2,
+              "end_line": 5,
+              "matched_length": 42,
+              "match_coverage": 100.0,
+              "matcher": "2-aho",
+              "license_expression": "gpl-2.0-plus",
+              "rule_identifier": "gpl-2.0-plus_64.RULE",
+              "rule_relevance": 100,
+              "rule_url": "https://github.com/nexB/scancode-toolkit/tree/develop/src/licensedcode/data/rules/gpl-2.0-plus_64.RULE",
+              "matched_text": " * This program is free software; you can redistribute it and/or modify\n * it under the terms of the GNU General Public License as published by\n * the Free Software Foundation; either version 2 of the License, or\n * (at your option) any later version."
+            }
+          ],
+          "identifier": "gpl_2_0_plus-fae85b38-a7df-a9b9-e042-839c0951b0f2"
+        }
+      ],
+      "license_clues": [],
+      "percentage_of_license_text": 89.36,
+      "scan_errors": []
+    },
+    {
+      "path": "gpl/b.py",
+      "type": "file",
+      "detected_license_expression": null,
+      "detected_license_expression_spdx": null,
+      "license_detections": [],
+      "license_clues": [],
+      "percentage_of_license_text": 0,
+      "scan_errors": []
+    }
+  ]
+}

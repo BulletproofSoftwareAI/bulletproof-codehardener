@@ -1,0 +1,7 @@
+2026-10-29T17:24:34Z	FATAL	Fatal error	run error: image scan error: scan error: unable to initialize a scan service: unable to initialize artifact: unable to initialize container image: unable to find the specified image "docker.io/library/alpine:3.20" in ["docker" "containerd" "podman" "remote"]: 4 errors occurred:
+	* docker error: unable to inspect the image (docker.io/library/alpine:3.20): failed to connect to the docker API at unix:///var/run/docker.sock; check if the path is correct and if the daemon is running: dial unix /var/run/docker.sock: connect: no such file or directory
+	* containerd error: containerd socket not found: /run/containerd/containerd.sock
+	* podman error: unable to initialize Podman client: no podman socket found: stat podman/podman.sock: no such file or directory
+	* remote error: Get "https://index.docker.io/v2/": dial tcp: lookup index.docker.io on 192.0.2.53:53: dial udp 192.0.2.53:53: connect: network is unreachable
+
+

@@ -1,0 +1,21 @@
+{
+  "preFixCommit": "6599599203a641a0d105ff4651e83a71724886ab",
+  "preFixCommitShort": "65995992",
+  "capturedBy": "git show 65995992:scripts/llm-scan-local.py > llm-scan-local.py.txt",
+  "purpose": "INC-A negative control — byte-exact snapshot of scripts/llm-scan-local.py as it stood BEFORE the CR-03 execution path was removed. Read as TEXT by inc-a-claude-exec-containment.test.ts; never imported, never compiled, never executed. Its .txt extension keeps it out of the detector's own scan set, so it cannot become an allowlist hole.",
+  "why": "The detector must be shown to have teeth. A containment check that has never failed is indistinguishable from a check that cannot fail. This snapshot is the input that makes it go red. A checked-in fixture (rather than `git show` at test time) is used for the same reason recorded in scripts/inc1-negative-control.sh:5-25 — CI clones at depth 1 and has no pre-fix history.",
+  "files": [
+    {
+      "path": "scripts/llm-scan-local.py",
+      "fixture": "llm-scan-local.py.txt",
+      "bytes": 16526,
+      "sha256": "16eeb6ef023337f25b07e3a152840307452d230ed7c80be29fec99d9ede8c73c",
+      "violations": [
+        "scripts/llm-scan-local.py:249-255 — subprocess.run() executing the `claude` binary",
+        "scripts/llm-scan-local.py:250 — the directory-add flag pointed at the scan target",
+        "scripts/llm-scan-local.py:249-255 — no cwd= argument, so the process inherits the caller's working directory",
+        "scripts/llm-scan-local.py — none of the three measured CR-03 mitigations present"
+      ]
+    }
+  ]
+}

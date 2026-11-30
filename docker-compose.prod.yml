@@ -1,0 +1,223 @@
+# Code Hardener - Production Deployment (external Postgres + n8n)
+#
+# Use this overlay when Postgres and n8n are already running elsewhere in your
+# environment (a managed database, another compose project, or a separate host)
+# and you only want Code Hardener's own services here.
+#
+# Required in .env (no defaults are provided — set them explicitly):
+#   EXTERNAL_POSTGRES_HOST   hostname/IP of your PostgreSQL 16 instance
+#   EXTERNAL_N8N_HOST        hostname/IP of your n8n instance
+#   PUBLIC_BASE_URL          public origin the dashboard is served from
+#   DB_PASSWORD, JWT_SECRET, N8N_API_KEY, INTERNAL_API_KEY
+#
+# If the external services live on another Docker network, attach it yourself:
+#   docker network connect <your-network> codehardener-backend-1
+#
+# Usage: docker compose -f docker-compose.prod.yml up -d
+
+services:
+  # ============================================================
+  # Redis - Own instance (avoids key collisions with claude-memory)
+  # ============================================================
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy noeviction
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - codehardener
+
+  # ============================================================
+  # Backend API + MCP SSE endpoint
+  # ============================================================
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      HOST: 0.0.0.0
+      # This overlay is served through ONE reverse proxy (TLS termination, one trusted
+      # hop: it proxies to the 127.0.0.1-only port below and appends the client to
+      # X-Forwarded-For, e.g. nginx's $proxy_add_x_forwarded_for), so exactly one hop is
+      # trusted and rate limits count the client the proxy saw, not the proxy.
+      # Set 0 if nothing proxies; an address/CIDR list to name the proxy.
+      TRUST_PROXY: ${TRUST_PROXY:-1}
+      # Hosts (and their subdomains) the link check must not request; the scanner
+      # service below is the one that runs lychee. Empty = none (.env.example).
+      LYCHEE_EXCLUDE_HOSTS: ${LYCHEE_EXCLUDE_HOSTS:-}
+      DB_HOST: ${EXTERNAL_POSTGRES_HOST:?Set EXTERNAL_POSTGRES_HOST in .env}
+      DB_PORT: ${EXTERNAL_POSTGRES_PORT:-5432}
+      DB_NAME: codehardener
+      DB_USER: codehardener
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      CORS_ORIGIN: ${PUBLIC_BASE_URL:?Set PUBLIC_BASE_URL in .env}
+      LOG_LEVEL: info
+      N8N_URL: http://${EXTERNAL_N8N_HOST:?Set EXTERNAL_N8N_HOST in .env}:${EXTERNAL_N8N_PORT:-5678}
+      N8N_ENABLED: "true"
+      N8N_WEBHOOK_BASE: http://${EXTERNAL_N8N_HOST:?Set EXTERNAL_N8N_HOST in .env}:${EXTERNAL_N8N_PORT:-5678}/webhook
+      N8N_API_KEY: ${N8N_API_KEY:?Set N8N_API_KEY in .env}
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:?Set INTERNAL_API_KEY in .env}
+      SIGNING_KEYS_DIR: /data/keys
+      SCANNER_MAX_CONCURRENT: ${SCANNER_MAX_CONCURRENT:-3}
+    ports:
+      - "127.0.0.1:${BACKEND_PORT:-4000}:4000"
+    volumes:
+      - signing_keys:/data/keys
+    depends_on:
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:4000/health || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    networks:
+      - codehardener
+
+  # ============================================================
+  # Scanner Worker - default scanner image (see Dockerfile.scanner)
+  # ============================================================
+  scanner:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.scanner
+      # The default scanner image. The opt-in scanner-extended image (tools with
+      # unfixed advisories) is selected by docker-compose.scanner-extended.yml.
+      target: scanner
+    # The image's ENTRYPOINT is tini (Dockerfile.scanner), a subreaper that reaps
+    # killed or orphaned children; `init: true` puts Docker's init in front of it as
+    # PID 1. deploy.resources.limits.pids (below) caps the processes and threads this
+    # container may hold, so a fork storm (repository code under the opt-in, or a
+    # runaway tool) fails with EAGAIN here instead of exhausting the Docker host's
+    # process table and taking other containers down with it. The default, 2400, is
+    # 3.4x the largest pids.peak measured for five full-profile scans at once in one
+    # scanner container (705 in an independent check, 609 on an earlier image), measured
+    # when the scan worker ran up to 5 jobs; it now runs one at a time (README, "Scans
+    # run one at a time"), so one scan's peak (142 to 183 measured) is the usual load.
+    # Raise it with SCANNER_PIDS_LIMIT on EAGAIN. The cap is under deploy limits, not a
+    # top-level pids_limit: with a deploy limits block present, Compose rejects
+    # pids_limit ("can't set distinct values on 'pids_limit' and
+    # 'deploy.resources.limits.pids'").
+    init: true
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      DB_HOST: ${EXTERNAL_POSTGRES_HOST:?Set EXTERNAL_POSTGRES_HOST in .env}
+      DB_PORT: ${EXTERNAL_POSTGRES_PORT:-5432}
+      DB_NAME: codehardener
+      DB_USER: codehardener
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      LOG_LEVEL: info
+      SCANNER_TIMEOUT_MS: 300000
+      SCANNER_MAX_CONCURRENT: ${SCANNER_MAX_CONCURRENT:-3}
+      # Comma-separated hostnames (each also covers its subdomains) whose links
+      # lychee must not request. Hostnames only; anything else refuses to start.
+      # Excluded links are reported as not checked, with their count. Empty = none.
+      LYCHEE_EXCLUDE_HOSTS: ${LYCHEE_EXCLUDE_HOSTS:-}
+      # Scanners that run the scanned repository's own code are OFF unless this is
+      # exactly 1. NOT AVAILABLE WITH THIS FILE IN 0.2.2: repository code runs only
+      # in the `repo-runner` container (docs/security/repo-code-isolation.md), which
+      # this file does not define. Setting this to 1 here runs nothing: those
+      # scanners report "skipped: repository code runs only in the repo-runner,
+      # which is not available" (repo_code_isolation_unavailable). It is never run
+      # in this container instead.
+      CODEHARDENER_RUN_REPO_CODE: ${CODEHARDENER_RUN_REPO_CODE:-0}
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:?Set INTERNAL_API_KEY in .env}
+    volumes:
+      # The attestation signing key, shared with the backend (which mounts the same
+      # volume at /data/keys). The worker signs each finished scan and the API verifies
+      # with its own key, so both must hold one key pair. /app/keys is where the worker
+      # looks when SIGNING_KEYS_DIR is unset; both images run as uid 1001.
+      - signing_keys:/app/keys
+      - scan_targets:/scan-target
+      - scan_results:/scan-results
+      - ./scanner-configs:/configs:ro
+      # Operator nuclei templates are OFF by default: a default scan runs only the
+      # pinned template store baked into the image. To run your own, uncomment
+      # this mount AND set NUCLEI_OPERATOR_TEMPLATES=1 on this service. They then
+      # run as written, with no guarantee about what they contact (README,
+      # "What leaves the scanner container (nuclei)").
+      # - ./nuclei-templates:/nuclei-templates:ro
+    depends_on:
+      redis:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: "2"
+          memory: 4G
+          pids: ${SCANNER_PIDS_LIMIT:-2400}
+    networks:
+      - codehardener
+
+  # ============================================================
+  # Dashboard - Next.js frontend
+  # ============================================================
+  dashboard:
+    build:
+      context: ./dashboard
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: ${PUBLIC_BASE_URL:?Set PUBLIC_BASE_URL in .env}/api/v1
+        NEXT_PUBLIC_DEV_MODE: "false"
+        API_URL: http://backend:4000
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      API_URL: http://backend:4000
+    ports:
+      - "127.0.0.1:${DASHBOARD_PORT:-3001}:3000"
+    depends_on:
+      - backend
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/ || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    networks:
+      - codehardener
+
+  # ============================================================
+  # Init - One-shot schema + migration runner
+  # ============================================================
+  init:
+    image: postgres:16-alpine
+    entrypoint: ["/bin/sh", "/app/scripts/init-all.sh"]
+    environment:
+      DB_HOST: ${EXTERNAL_POSTGRES_HOST:?Set EXTERNAL_POSTGRES_HOST in .env}
+      DB_PORT: ${EXTERNAL_POSTGRES_PORT:-5432}
+      DB_USER: codehardener
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      DB_NAME: codehardener
+    volumes:
+      - ./postgres/migrations:/app/migrations:ro
+      - ./scripts:/app/scripts:ro
+    restart: "no"
+    networks:
+      - codehardener
+
+networks:
+  codehardener:
+    driver: bridge
+
+volumes:
+  redis_data:
+  scan_targets:
+  scan_results:
+  signing_keys:

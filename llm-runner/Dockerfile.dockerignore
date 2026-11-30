@@ -1,0 +1,6 @@
+# Build-context allowlist for llm-runner/Dockerfile (BuildKit reads
+# <Dockerfile>.dockerignore in preference to the context's own .dockerignore).
+# The context is the repository root; only the two files the image copies go in.
+*
+!scripts/claude-bridge.mjs
+!llm-runner/healthcheck.mjs

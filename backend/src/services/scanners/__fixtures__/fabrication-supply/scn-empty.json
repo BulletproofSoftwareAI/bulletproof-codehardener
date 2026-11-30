@@ -1,0 +1,49 @@
+{
+  "headers": [
+    {
+      "tool_name": "scancode-toolkit",
+      "tool_version": "32.0.2",
+      "options": {
+        "input": [
+          "/tmp/empty"
+        ],
+        "--json-pp": "/w/out/scn-empty.json",
+        "--license": true,
+        "--license-text": true,
+        "--processes": "2"
+      },
+      "notice": "Generated with ScanCode and provided on an \"AS IS\" BASIS, WITHOUT WARRANTIES\nOR CONDITIONS OF ANY KIND, either express or implied. No content created from\nScanCode should be considered or used as legal advice. Consult an Attorney\nfor any legal advice.\nScanCode is a free software code scanning tool from nexB Inc. and others.\nVisit https://github.com/nexB/scancode-toolkit/ for support and download.",
+      "start_timestamp": "2026-10-29T172538.196432",
+      "end_timestamp": "2026-10-29T172540.214422",
+      "output_format_version": "3.0.0",
+      "duration": 2.018001079559326,
+      "message": null,
+      "errors": [],
+      "warnings": [],
+      "extra_data": {
+        "system_environment": {
+          "operating_system": "linux",
+          "cpu_architecture": "64",
+          "platform": "Linux-7.0.14-linuxkit-aarch64-with",
+          "platform_version": "#1 SMP PREEMPT Fri Oct 16 11:55:50 UTC 2026",
+          "python_version": "3.12.16 (main, Oct 27 2026, 12:10:45) [GCC 15.2.0]"
+        },
+        "spdx_license_list_version": "3.20",
+        "files_count": 0
+      }
+    }
+  ],
+  "license_detections": [],
+  "files": [
+    {
+      "path": "empty",
+      "type": "directory",
+      "detected_license_expression": null,
+      "detected_license_expression_spdx": null,
+      "license_detections": [],
+      "license_clues": [],
+      "percentage_of_license_text": 0,
+      "scan_errors": []
+    }
+  ]
+}

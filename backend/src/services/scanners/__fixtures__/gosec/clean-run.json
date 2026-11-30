@@ -1,0 +1,76 @@
+{
+    "Golang errors": {},
+    "Issues": [
+        {
+            "severity": "HIGH",
+            "confidence": "HIGH",
+            "cwe": {
+                "id": "78",
+                "url": "https://cwe.mitre.org/data/definitions/78.html"
+            },
+            "rule_id": "G702",
+            "details": "Command injection via taint analysis",
+            "file": "/scan-target/main.go",
+            "code": "12: \tfmt.Println(h)\n13: \t_ = exec.Command(\"sh\", \"-c\", os.Args[2]).Run()\n14: }\n",
+            "line": "13",
+            "column": "18",
+            "nosec": false,
+            "suppressions": null
+        },
+        {
+            "severity": "MEDIUM",
+            "confidence": "HIGH",
+            "cwe": {
+                "id": "328",
+                "url": "https://cwe.mitre.org/data/definitions/328.html"
+            },
+            "rule_id": "G401",
+            "details": "Use of weak cryptographic primitive",
+            "file": "/scan-target/main.go",
+            "code": "10: func main() {\n11: \th := md5.Sum([]byte(os.Args[1]))\n12: \tfmt.Println(h)\n",
+            "line": "11",
+            "column": "7",
+            "nosec": false,
+            "suppressions": null
+        },
+        {
+            "severity": "MEDIUM",
+            "confidence": "HIGH",
+            "cwe": {
+                "id": "78",
+                "url": "https://cwe.mitre.org/data/definitions/78.html"
+            },
+            "rule_id": "G204",
+            "details": "Subprocess launched with a potential tainted input or cmd arguments",
+            "file": "/scan-target/main.go",
+            "code": "12: \tfmt.Println(h)\n13: \t_ = exec.Command(\"sh\", \"-c\", os.Args[2]).Run()\n14: }\n",
+            "line": "13",
+            "column": "6",
+            "nosec": false,
+            "suppressions": null
+        },
+        {
+            "severity": "MEDIUM",
+            "confidence": "HIGH",
+            "cwe": {
+                "id": "327",
+                "url": "https://cwe.mitre.org/data/definitions/327.html"
+            },
+            "rule_id": "G501",
+            "details": "Blocklisted import crypto/md5: weak cryptographic primitive",
+            "file": "/scan-target/main.go",
+            "code": "3: import (\n4: \t\"crypto/md5\"\n5: \t\"fmt\"\n",
+            "line": "4",
+            "column": "2",
+            "nosec": false,
+            "suppressions": null
+        }
+    ],
+    "Stats": {
+        "files": 1,
+        "lines": 14,
+        "nosec": 0,
+        "found": 4
+    },
+    "GosecVersion": "2.29.0"
+}

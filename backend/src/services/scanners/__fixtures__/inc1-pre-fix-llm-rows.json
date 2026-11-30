@@ -1,0 +1,8 @@
+[
+  {"scanner":"llm-vuln-scan","sid":"1bf8b13e","success":true,"skipped":false,"skipReason":null,"evidence":{"filesAnalyzed":633}},
+  {"scanner":"llm-vuln-scan","sid":"76806a1f","success":true,"skipped":false,"skipReason":null,"evidence":{"filesAnalyzed":633}},
+  {"scanner":"llm-vuln-scan","sid":"a32dc086","success":true,"skipped":false,"skipReason":null,"evidence":{"filesAnalyzed":633}},
+  {"scanner":"llm-vuln-scan","sid":"c6dc5e8b","success":true,"skipped":false,"skipReason":null,"evidence":{"filesAnalyzed":634}},
+  {"scanner":"llm-vuln-scan","sid":"8959994d","success":true,"skipped":true,"skipReason":"llm_budget_exhausted","evidence":{"filesAnalyzed":633}},
+  {"scanner":"llm-vuln-scan","sid":"e31d7b88","success":true,"skipped":true,"skipReason":"no_llm_api_key","evidence":{"filesAnalyzed":630}}
+]

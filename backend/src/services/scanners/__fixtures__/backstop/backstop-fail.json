@@ -1,0 +1,34 @@
+{
+  "testSuite": "BackstopJS",
+  "tests": [
+    {
+      "pair": {
+        "reference": "../ref/cap_Homepage_0_document_0_desktop.png",
+        "referenceLog": "../ref/cap_Homepage_0_document_0_desktop.log.json",
+        "test": "../test/20261029-172958/cap_Homepage_0_document_0_desktop.png",
+        "testLog": "../test/20261029-172958/cap_Homepage_0_document_0_desktop.log.json",
+        "selector": "document",
+        "fileName": "cap_Homepage_0_document_0_desktop.png",
+        "label": "Homepage",
+        "requireSameDimensions": true,
+        "misMatchThreshold": 0.1,
+        "url": "http://127.0.0.1:8096/",
+        "expect": 0,
+        "viewportLabel": "desktop",
+        "diff": {
+          "isSameDimensions": true,
+          "dimensionDifference": {
+            "width": 0,
+            "height": 0
+          },
+          "rawMisMatchPercentage": 99.97020833333333,
+          "misMatchPercentage": "99.97",
+          "analysisTime": 28
+        },
+        "diffImage": "../test/20261029-172958/failed_diff_cap_Homepage_0_document_0_desktop.png"
+      },
+      "status": "fail"
+    }
+  ],
+  "id": "cap"
+}

@@ -1,0 +1,29 @@
+[
+	{
+		"code": "invalid-ref",
+		"path": [
+			"paths",
+			"/items",
+			"get",
+			"responses",
+			"200",
+			"content",
+			"application/json",
+			"schema",
+			"$ref"
+		],
+		"message": "codehardener refused $ref: /etc/os-release resolves outside the scan target",
+		"severity": 0,
+		"range": {
+			"start": {
+				"line": 31,
+				"character": 22
+			},
+			"end": {
+				"line": 31,
+				"character": 50
+			}
+		},
+		"source": "/scan-target/openapi.yaml"
+	}
+]

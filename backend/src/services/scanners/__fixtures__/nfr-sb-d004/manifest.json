@@ -1,0 +1,13 @@
+{
+  "requirement": "NFR-SB-D004",
+  "ruling": "docs/operator-decisions-2026-08-07.md Q9 — vendor a tarball with a recorded digest; an acceptance suite that cannot run from a clean checkout is a vacuous gate",
+  "pinnedCommit": "2d8b192150086cd219b9085faa7ce625e9a2f27e",
+  "sourceCheckout": "<operator workspace>/codex-sec/src-checkouts/bulletproofsoftware-ai--bulletproof-agent-economics (not required after vendoring)",
+  "tarball": "bulletproof-agent-economics-2d8b192.tar.gz",
+  "tarballSha256": "137c18737a240f2ed0b5bb6361b21fc7bcd3ed5abca8233b932074586b397901",
+  "tarballBytes": 39219305,
+  "fileCount": 116,
+  "capturedBy": "git archive --format=tar --prefix=bulletproof-agent-economics/ 2d8b192... | gzip -n (deterministic: -n strips the gzip timestamp)",
+  "capturedAt": "2026-08-15",
+  "purpose": "The NFR-SB-D002/D004 acceptance target tree, immutably vendored. The acceptance runner MUST verify tarballSha256 against this manifest BEFORE extracting/scanning; nfr-sb-d004-fixture.test.ts pins the digest so drift fails loudly rather than scanning a different tree."
+}

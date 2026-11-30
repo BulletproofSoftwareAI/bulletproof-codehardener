@@ -1,0 +1,6 @@
+{
+ "module": "fast-check",
+ "fn": "runFastCheck",
+ "kind": "gated",
+ "job": {}
+}

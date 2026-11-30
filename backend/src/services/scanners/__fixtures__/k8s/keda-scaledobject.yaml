@@ -1,0 +1,12 @@
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: web-scaler
+spec:
+  scaleTargetRef:
+    name: web
+    kind: Deployment
+  triggers:
+    - type: cpu
+      metadata:
+        value: "60"

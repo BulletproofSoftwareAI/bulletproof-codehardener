@@ -1,0 +1,5 @@
+def total(prices, discount):
+    subtotal = sum(prices)
+    if discount > 50:
+        raise ValueError("discount too large")
+    return subtotal - subtotal * discount / 100

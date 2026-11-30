@@ -1,0 +1,10 @@
+# calc.core.x_total__mutmut_4: survived
+--- src/calc/core.py
++++ src/calc/core.py
+@@ -1,5 +1,5 @@
+ def total(prices, discount):
+     subtotal = sum(prices)
+-    if discount > 50:
++    if discount > 51:
+         raise ValueError("discount too large")
+     return subtotal - subtotal * discount / 100

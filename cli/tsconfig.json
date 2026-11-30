@@ -1,0 +1,17 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "outDir": "dist",
+    "rootDir": "src",
+    "strict": true,
+    "esModuleInterop": true,
+    "declaration": true,
+    "sourceMap": true,
+    "skipLibCheck": true
+  },
+  "include": ["src"],
+  "//": "Tests are excluded from the BUILD config so `npm run build` does not emit a compiled test file into dist/ (bin points at dist/index.js, and vitest is a devDependency). They are still type-checked, by the separate tsconfig.test.json arm — the same two-config split the backend uses per CISO C10, for the same reason: a config that cannot see a file cannot catch a type error in it.",
+  "exclude": ["src/**/*.test.ts"]
+}

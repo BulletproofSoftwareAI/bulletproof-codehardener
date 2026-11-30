@@ -1,0 +1,7 @@
+{
+ "module": "eslint-security",
+ "fn": "runESLintSecurity",
+ "kind": "neutralised",
+ "job": {},
+ "findingRequired": "security/detect-eval-with-expression"
+}

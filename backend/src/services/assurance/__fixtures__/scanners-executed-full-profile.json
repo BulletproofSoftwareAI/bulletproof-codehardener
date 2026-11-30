@@ -1,0 +1,2594 @@
+[
+  {
+    "scanner": "opengrep",
+    "success": true,
+    "skipped": false,
+    "skipReason": null,
+    "skipHint": null,
+    "findings": 2,
+    "duration": 40392,
+    "error": null,
+    "evidence": {
+      "coverageSource": "scanner",
+      "filesAnalyzed": 560,
+      "scanScope": "opengrep over the scan target",
+      "checksPerformed": [
+        "opengrep default rules"
+      ],
+      "leftOut": [
+        {
+          "rule": "opengrep.exclude-reports",
+          "what": "the top-level reports/ directory is not scanned",
+          "why": "it holds reports this product writes into the target, not source",
+          "source": "source",
+          "count": 8,
+          "unit": "files",
+          "examples": [
+            "src/module-0/opengrep-case-0.ts",
+            "src/module-1/opengrep-case-1.ts",
+            "src/module-2/opengrep-case-2.ts",
+            "src/module-3/opengrep-case-3.ts",
+            "src/module-4/opengrep-case-4.ts",
+            "src/module-5/opengrep-case-5.ts",
+            "src/module-6/opengrep-case-6.ts",
+            "src/module-7/opengrep-case-7.ts"
+          ]
+        },
+        {
+          "rule": "opengrep.max-target-bytes",
+          "what": "files larger than 5,000,000 bytes are not scanned",
+          "why": "very large files are mostly generated or minified and slow the scan down",
+          "source": "source",
+          "count": 24,
+          "unit": "files",
+          "examples": [
+            "src/module-0/opengrep-case-0.ts",
+            "src/module-1/opengrep-case-1.ts",
+            "src/module-2/opengrep-case-2.ts",
+            "src/module-3/opengrep-case-3.ts",
+            "src/module-4/opengrep-case-4.ts",
+            "src/module-5/opengrep-case-5.ts",
+            "src/module-6/opengrep-case-6.ts",
+            "src/module-7/opengrep-case-7.ts",
+            "src/module-8/opengrep-case-8.ts",
+            "src/module-9/opengrep-case-9.ts",
+            "src/module-10/opengrep-case-10.ts",
+            "src/module-11/opengrep-case-11.ts",
+            "src/module-12/opengrep-case-12.ts",
+            "src/module-13/opengrep-case-13.ts",
+            "src/module-14/opengrep-case-14.ts",
+            "src/module-15/opengrep-case-15.ts",
+            "src/module-16/opengrep-case-16.ts",
+            "src/module-17/opengrep-case-17.ts",
+            "src/module-18/opengrep-case-18.ts",
+            "src/module-19/opengrep-case-19.ts"
+          ]
+        },
+        {
+          "rule": "opengrep.nosemgrep",
+          "what": "findings on lines with a `nosemgrep` comment are not reported; the count is of the comments in the files semgrep read244",
+          "why": "the repository's author marked the line as accepted",
+          "source": "semgrep's own default: `nosemgrep` comments are honoured (switched off only with --disable-nosem)",
+          "count": 0,
+          "unit": "files"
+        },
+        {
+          "rule": "opengrep.semgrepignore",
+          "what": "paths a .semgrepignore pattern matches are not scanned (without a .semgrepignore in the target, semgrep's own default list: node_modules/, build/, dist/, vendor/, .venv/, .tox/, test/, tests/, *_test.go, *.min.js, ...); a directory semgrep prunes counts once",
+          "why": "dependencies, build output and tests are not the project's own production source",
+          "source": "source",
+          "count": 0,
+          "unit": "findings"
+        }
+      ]
+    }
+  },
+  {
+    "scanner": "bandit",
+    "success": true,
+    "skipped": false,
+    "skipReason": null,
+    "skipHint": null,
+    "findings": 16,
+    "duration": 33064,
+    "error": null,
+    "evidence": {
+      "coverageSource": "scanner",
+      "filesAnalyzed": 288,
+      "scanScope": "bandit over the scan target",
+      "checksPerformed": [
+        "bandit default rules"
+      ],
+      "leftOut": [
+        {
+          "rule": "bandit.exclude-dirs",
+          "what": "Python files under 412 at the top of the target are not analysed (the same names deeper are). The count is of those directories present in the target; the files in them are NOT counted: the scan's file listing never enters dependency directories (node_modules/, vendor/, .venv/, venv/, __pycache__/, .tox/), tracked or not",
+          "why": "installed dependencies, virtual environments and bytecode caches are not the project's own source",
+          "source": "the adapter's argument --exclude 8",
+          "count": null,
+          "unit": "files"
+        },
+        {
+          "rule": "bandit.nosec",
+          "what": "issues on lines with a `# nosec` comment; not counted in this scan: the run with --ignore-nosec failed (108)",
+          "why": "the repository's author marked the line `# nosec` (or `# nosec <test id>`) as accepted",
+          "source": "bandit's own default: `# nosec` comments are honoured (counted by a second run with --ignore-nosec)",
+          "count": null,
+          "unit": "findings"
+        }
+      ]
+    }
+  },
+  {
+    "scanner": "gosec",
+    "success": true,
+    "skipped": true,
+    "skipReason": "no_matching_files",
+    "skipHint": "Configure the project's DAST context to run gosec.",
+    "findings": 0,
+    "duration": 19624,
+    "error": null,
+    "evidence": {}
+  },
+  {
+    "scanner": "eslint-security",
+    "success": true,
+    "skipped": false,
+    "skipReason": null,
+    "skipHint": null,
+    "findings": 12,
+    "duration": 53992,
+    "error": null,
+    "evidence": {
+      "coverageSource": "scanner",
+      "filesAnalyzed": 788,
+      "scanScope": "eslint-security over the scan target",
+      "checksPerformed": [
+        "eslint-security default rules"
+      ],
+      "leftOut": [
+        {
+          "rule": "eslint-security.config-override",
+          "what": "messages of rules the config's overrides switch off for the file: reported in this scan's dismissed findings, marked with this rule",
+          "why": "tests, fixtures, mocks and build configuration read files and modules by computed names on purpose",
+          "source": "scanner-configs/eslint-security.json overrides (rules \"off\" for test, fixture and *.config.* / webpack / rollup / vite / next config files)",
+          "count": 16,
+          "unit": "files",
+          "examples": [
+            "src/module-0/eslint-security-case-0.ts",
+            "src/module-1/eslint-security-case-1.ts",
+            "src/module-2/eslint-security-case-2.ts",
+            "src/module-3/eslint-security-case-3.ts",
+            "src/module-4/eslint-security-case-4.ts",
+            "src/module-5/eslint-security-case-5.ts",
+            "src/module-6/eslint-security-case-6.ts",
+            "src/module-7/eslint-security-case-7.ts",
+            "src/module-8/eslint-security-case-8.ts",
+            "src/module-9/eslint-security-case-9.ts",
+            "src/module-10/eslint-security-case-10.ts",
+            "src/module-11/eslint-security-case-11.ts",
+            "src/module-12/eslint-security-case-12.ts",
+            "src/module-13/eslint-security-case-13.ts",
+            "src/module-14/eslint-security-case-14.ts",
+            "src/module-15/eslint-security-case-15.ts"
+          ]
+        },
+        {
+          "rule": "eslint-security.disable-directive",
+          "what": "messages an `eslint-disable` comment switched off: reported in this scan's dismissed findings, marked with this rule",
+          "why": "the repository's author switched the rule off with an `eslint-disable` comment",
+          "source": "ESLint's own default: `eslint-disable` comments are honoured (ESLint lists them as suppressed messages)",
+          "count": 32,
+          "unit": "files",
+          "examples": [
+            "src/module-0/eslint-security-case-0.ts",
+            "src/module-1/eslint-security-case-1.ts",
+            "src/module-2/eslint-security-case-2.ts",
+            "src/module-3/eslint-security-case-3.ts",
+            "src/module-4/eslint-security-case-4.ts",
+            "src/module-5/eslint-security-case-5.ts",
+            "src/module-6/eslint-security-case-6.ts",
+            "src/module-7/eslint-security-case-7.ts",
+            "src/module-8/eslint-security-case-8.ts",
+            "src/module-9/eslint-security-case-9.ts",
+            "src/module-10/eslint-security-case-10.ts",
+            "src/module-11/eslint-security-case-11.ts",
+            "src/module-12/eslint-security-case-12.ts",
+            "src/module-13/eslint-security-case-13.ts",
+            "src/module-14/eslint-security-case-14.ts",
+            "src/module-15/eslint-security-case-15.ts",
+            "src/module-16/eslint-security-case-16.ts",
+            "src/module-17/eslint-security-case-17.ts",
+            "src/module-18/eslint-security-case-18.ts",
+            "src/module-19/eslint-security-case-19.ts"
+          ]
+        },
+        {
+          "rule": "eslint-security.ignored-dirs",
+          "what": "JavaScript/TypeScript files under node_modules/ and dist/ at any depth are not linted. The count is of the files under dist/ in the scan's file listing, which shows only the ones git tracks, so it is a lower bound; files under node_modules/ are NOT counted: the listing never enters dependency directories, tracked or not368",
+          "why": "installed dependencies and build output are not the project's own source",
+          "source": "the adapter's ESLint runner: ignores **/node_modules/** and **/dist/**",
+          "count": null,
+          "unit": "findings"
+        }
+      ]
+    }
+  },
+  {
+    "scanner": "pmd",
+    "success": true,
+    "skipped": false,
+    "skipReason": null,
+    "skipHint": null,
+    "findings": 28,
+    "duration": 1448,
+    "error": null,
+    "evidence": {
+      "coverageSource": "scanner",
+      "filesAnalyzed": 212,
+      "scanScope": "pmd over the scan target",
+      "checksPerformed": [
+        "pmd default rules"
+      ],
+      "leftOut": [
+        {
+          "rule": "pmd.exclude-patterns",
+          "what": "Java and JavaScript files whose path matches the ruleset's exclude-patterns (112) are not analysed. Counted in the scan's file listing, which shows only the files git tracks under dist/, build/ and the other build directories, so the count is a lower bound for those; files under node_modules/, vendor/ and the other dependency directories are NOT counted: the listing never enters them256",
+          "why": "tests, specs, build output, vendored and generated code are not the project's own production source",
+          "source": "scanner-configs/pmd-ruleset.xml <exclude-pattern>",
+          "count": null,
+          "unit": "files"
+        },
+        {
+          "rule": "pmd.excluded-rules",
+          "what": "rules of the referenced categories that the ruleset switches off (`<exclude name>`), so none of their violations is reported; the count is of the rules0",
+          "why": "they report style or serialization concerns, or test-assertion habits, not security issues",
+          "source": "scanner-configs/pmd-ruleset.xml <exclude name>",
+          "count": 8,
+          "unit": "files",
+          "examples": [
+            "src/module-0/pmd-case-0.ts",
+            "src/module-1/pmd-case-1.ts",
+            "src/module-2/pmd-case-2.ts",
+            "src/module-3/pmd-case-3.ts",
+            "src/module-4/pmd-case-4.ts",
+            "src/module-5/pmd-case-5.ts",
+            "src/module-6/pmd-case-6.ts",
+            "src/module-7/pmd-case-7.ts"
+          ]
+        },
+        {
+          "rule": "pmd.minimum-priority",
+          "what": "violations of priority 4 and 5: reported in this scan's dismissed findings, marked with this rule",
+          "why": "priority 4 and 5 rules are style and minor best-practice checks, not security or error-prone ones",
+          "source": "the adapter: violations below priority 3 (PMD --minimum-priority 3) are reported dismissed",
+          "count": 9,
+          "unit": "files",
+          "examples": [
+            "src/module-0/pmd-case-0.ts",
+            "src/module-1/pmd-case-1.ts",
+            "src/module-2/pmd-case-2.ts",
+            "src/module-3/pmd-case-3.ts",
+            "src/module-4/pmd-case-4.ts",
+            "src/module-5/pmd-case-5.ts",
+            "src/module-6/pmd-case-6.ts",
+            "src/module-7/pmd-case-7.ts",
+            "src/module-8/pmd-case-8.ts"
+          ]
+        },
+        {
+          "rule": "pmd.suppressed",
+          "what": "violations a `// NOPMD` comment or `@SuppressWarnings(\"PMD...\")` switched off: reported in this scan's dismissed findings, marked with this rule",
+          "why": "the repository's author switched the rule off with a `// NOPMD` comment or a `@SuppressWarnings(\"PMD...\")` annotation",
+          "source": "PMD's own default: NOPMD comments and @SuppressWarnings are honoured (reported with --show-suppressed)",
+          "count": 16,
+          "unit": "findings"
+        }
+      ]
+    }
+  },
+  {
+    "scanner": "nuclei",
+    "success": true,
+    "skipped": true,
+    "skipReason": "no_target_url",
+    "skipHint": "Configure the project's DAST context to run nuclei.",
+    "findings": 0,
+    "duration": 15848,
+    "error": null,
+    "evidence": {}
+  },
+  {
+    "scanner": "zap",
+    "success": true,
+    "skipped": true,
+    "skipReason": "no_target_url",
+    "skipHint": "Configure the project's DAST context to run zap.",
+    "findings": 0,
+    "duration": 58216,
+    "error": null,
+    "evidence": {}
+  },
+  {
+    "scanner": "trivy",
+    "success": true,
+    "skipped": false,
+    "skipReason": null,
+    "skipHint": null,
+    "findings": 14,
+    "duration": 58504,
+    "error": null,
+    "evidence": {
+      "coverageSource": "scanner",
+      "filesAnalyzed": 872,
+      "scanScope": "trivy over the scan target",
+      "checksPerformed": [
+        "trivy default rules"
+      ],
+      "leftOut": [
+        {
+          "rule": "trivy.dev-dependencies",
+          "what": "vulnerabilities and licenses of development dependencies (packages trivy marks `Dev` in a lockfile): reported in this scan's dismissed findings, marked with this rule",
+          "why": "a development dependency is not shipped with the application, so its vulnerabilities and licenses do not reach users",
+          "source": "trivy's own default: `pkg.include-dev-deps: false` (the scan asks with --include-dev-deps and marks what they bring)",
+          "count": 32,
+          "unit": "files",
+          "examples": [
+            "src/module-0/trivy-case-0.ts",
+            "src/module-1/trivy-case-1.ts",
+            "src/module-2/trivy-case-2.ts",
+            "src/module-3/trivy-case-3.ts",
+            "src/module-4/trivy-case-4.ts",
+            "src/module-5/trivy-case-5.ts",
+            "src/module-6/trivy-case-6.ts",
+            "src/module-7/trivy-case-7.ts",
+            "src/module-8/trivy-case-8.ts",
+            "src/module-9/trivy-case-9.ts",
+            "src/module-10/trivy-case-10.ts",
+            "src/module-11/trivy-case-11.ts",
+            "src/module-12/trivy-case-12.ts",
+            "src/module-13/trivy-case-13.ts",
+            "src/module-14/trivy-case-14.ts",
+            "src/module-15/trivy-case-15.ts",
+            "src/module-16/trivy-case-16.ts",
+            "src/module-17/trivy-case-17.ts",
+            "src/module-18/trivy-case-18.ts",
+            "src/module-19/trivy-case-19.ts"
+          ]
+        },
+        {
+          "rule": "trivy.image-secret-allow-rules",
+          "what": "secrets in paths of the container image 372 that trivy's built-in allow rules match (tests, examples, vendor, usr/share, usr/lib, Go, Python, Ruby and Node install paths, ...); not counted: only the filesystem scan is repeated with the rules off",
+          "why": "system and package-manager paths in an image hold third-party files",
+          "source": "trivy's own default: its built-in secret allow rules",
+          "count": null,
+          "unit": "findings"
+        },
+        {
+          "rule": "trivy.license-confidence",
+          "what": "license texts that trivy's full license scan matches with a confidence below 0.9 are not reported; not counted: trivy does not report them",
+          "why": "a weak match names the wrong license",
+          "source": "trivy's own default: license.confidencelevel 0.9 (the shipped config sets none)",
+          "count": null,
+          "unit": "files"
+        },
+        {
+          "rule": "trivy.license-ignored",
+          "what": "no license finding for packages whose every license is on the ignored list (40); counted from the packages trivy listed. License files found by the full license scan with such a license are not counted",
+          "why": "permissive licenses carry no review obligation and buried the findings that do",
+          "source": "scanner-configs/trivy.yaml license.ignored",
+          "count": null,
+          "unit": "findings"
+        },
+        {
+          "rule": "trivy.license-lists-replaced",
+          "what": "license findings reported in category `unknown` (severity info): the shipped forbidden and restricted lists replace trivy's own, so a license trivy itself classes forbidden or restricted that the shipped lists do not name (measured: WTFPL, LGPL-2.1) is reported as unknown. These findings are in the scan; the count is of them",
+          "why": "the shipped lists name the licenses this product treats as forbidden (AGPL) and restricted (GPL, SSPL, BSL, EUPL)",
+          "source": "scanner-configs/trivy.yaml license.forbidden, license.restricted",
+          "count": 8,
+          "unit": "files",
+          "examples": [
+            "src/module-0/trivy-case-0.ts",
+            "src/module-1/trivy-case-1.ts",
+            "src/module-2/trivy-case-2.ts",
+            "src/module-3/trivy-case-3.ts",
+            "src/module-4/trivy-case-4.ts",
+            "src/module-5/trivy-case-5.ts",
+            "src/module-6/trivy-case-6.ts",
+            "src/module-7/trivy-case-7.ts"
+          ]
+        },
+        {
+          "rule": "trivy.misconfig-inline-ignore",
+          "what": "misconfigurations named in `trivy:ignore:<check>` comments of the target's Dockerfiles and Terraform, YAML and JSON files are not reported; the count is of the comments324348",
+          "why": "the repository's author marked those checks as accepted",
+          "source": "trivy's own default: inline `trivy:ignore` comments (no option switches them off)",
+          "count": 8,
+          "unit": "findings"
+        },
+        {
+          "rule": "trivy.secret-allow-other",
+          "what": "secrets that one of trivy's built-in allow rules sets aside where none of the path rules above matches the file: reported in this scan's dismissed findings, marked with this rule",
+          "why": "trivy takes the value or the path for a known non-secret",
+          "source": "trivy's own default: its built-in secret allow rules",
+          "count": 16,
+          "unit": "findings"
+        },
+        {
+          "rule": "trivy.secret-allow-rules",
+          "what": "secrets in files trivy's built-in allow rules set aside (test, example, vendor, locale, markdown and system paths); not counted in this scan: the run with the rules off failed (264)",
+          "why": "such files mostly hold made-up, example or third-party values",
+          "source": "trivy's own default: its built-in secret allow rules",
+          "count": null,
+          "unit": "findings"
+        },
+        {
+          "rule": "trivy.secret-skip-binary",
+          "what": "files trivy takes for binary are not read for secrets (measured: a file with a NUL byte before the token); not counted: trivy does not report which files it took for binary",
+          "why": "secret patterns are text patterns",
+          "source": "trivy's own default: its secret analyzer skips binary files",
+          "count": null,
+          "unit": "files"
+        },
+        {
+          "rule": "trivy.secret-skip-extensions",
+          "what": "files with the extensions 36 are not read for secrets.328",
+          "why": "images, archives, packages and documents are binary formats",
+          "source": "source",
+          "count": 32,
+          "unit": "files",
+          "examples": [
+            "src/module-0/trivy-case-0.ts",
+            "src/module-1/trivy-case-1.ts",
+            "src/module-2/trivy-case-2.ts",
+            "src/module-3/trivy-case-3.ts",
+            "src/module-4/trivy-case-4.ts",
+            "src/module-5/trivy-case-5.ts",
+            "src/module-6/trivy-case-6.ts",
+            "src/module-7/trivy-case-7.ts",
+            "src/module-8/trivy-case-8.ts",
+            "src/module-9/trivy-case-9.ts",
+            "src/module-10/trivy-case-10.ts",
+            "src/module-11/trivy-case-11.ts",
+            "src/module-12/trivy-case-12.ts",
+            "src/module-13/trivy-case-13.ts",
+            "src/module-14/trivy-case-14.ts",
+            "src/module-15/trivy-case-15.ts",
+            "src/module-16/trivy-case-16.ts",
+            "src/module-17/trivy-case-17.ts",
+            "src/module-18/trivy-case-18.ts",
+            "src/module-19/trivy-case-19.ts"
+          ]
+        },
+        {
+          "rule": "trivy.secret-skip-lock-files",
+          "what": "dependency lock files (300) are not read for secrets.60",
+          "why": "lock files hold package hashes, which look like secrets",
+          "source": "source",
+          "count": 24,
+          "unit": "files",
+          "examples": [
+            "src/module-0/trivy-case-0.ts",
+            "src/module-1/trivy-case-1.ts",
+            "src/module-2/trivy-case-2.ts",
+            "src/module-3/trivy-case-3.ts",
+            "src/module-4/trivy-case-4.ts",
+            "src/module-5/trivy-case-5.ts",
+            "src/module-6/trivy-case-6.ts",
+            "src/module-7/trivy-case-7.ts",
+            "src/module-8/trivy-case-8.ts",
+            "src/module-9/trivy-case-9.ts",
+            "src/module-10/trivy-case-10.ts",
+            "src/module-11/trivy-case-11.ts",
+            "src/module-12/trivy-case-12.ts",
+            "src/module-13/trivy-case-13.ts",
+            "src/module-14/trivy-case-14.ts",
+            "src/module-15/trivy-case-15.ts",
+            "src/module-16/trivy-case-16.ts",
+            "src/module-17/trivy-case-17.ts",
+            "src/module-18/trivy-case-18.ts",
+            "src/module-19/trivy-case-19.ts"
+          ]
+        },
+        {
+          "rule": "trivy.secret-skip-node-modules",
+          "what": "files under node_modules/ at any depth are not read for secrets. Not counted: the scan's file listing never enters dependency directories (node_modules/, vendor/, .venv/, venv/, __pycache__/, .tox/), tracked or not.",
+          "why": "installed dependencies are third-party code",
+          "source": "source",
+          "count": null,
+          "unit": "files"
+        }
+      ]
+    }
+  },
+  {
+    "scanner": "grype",
+    "success": true,
+    "skipped": false,
+    "skipReason": null,
+    "skipHint": null,
+    "findings": 10,
+    "duration": 25896,
+    "error": null,
+    "evidence": {
+      "coverageSource": "scanner",
+      "filesAnalyzed": 128,
+      "scanScope": "grype over the scan target",
+      "checksPerformed": [
+        "grype default rules"
+      ]
+    }
+  },
+  {
+    "scanner": "gitleaks",
+    "success": true,
+    "skipped": false,
+    "skipReason": null,
+    "skipHint": null,
+    "findings": 18,
+    "duration": 48680,
+    "error": null,
+    "evidence": {
+      "coverageSource": "scanner",
+      "filesAnalyzed": 152,
+      "scanScope": "gitleaks over the scan target",
+      "checksPerformed": [
+        "gitleaks default rules"
+      ],
+      "leftOut": [
+        {
+          "rule": "gitleaks.allowlist",
+          "what": "secrets the mounted config's global allowlist sets aside by path or value (a path pattern there is not one this adapter can evaluate, so the two are not told apart): reported in this scan's dismissed findings, marked with this rule",
+          "why": "the config's global allowlist sets it aside by its path or its value",
+          "source": "scanner-configs/gitleaks.toml [allowlist]",
+          "count": 24,
+          "unit": "findings"
+        },
+        {
+          "rule": "gitleaks.allowlist-paths",
+          "what": "secrets in files the allowlist's path patterns set aside (test/, tests/, __tests__/, spec/, fixtures/, mocks/, *.test.* and *.spec.*, example(s)/, doc(s)/, documentation/, README.md, CHANGELOG.md, *.example, *.sample, *.template, node_modules/, vendor/ at any depth): reported in this scan's dismissed findings, marked with this rule",
+          "why": "test, example and documentation files, and vendored or dependency code, often hold made-up or third-party credentials",
+          "source": "scanner-configs/gitleaks.toml [allowlist] paths",
+          "count": 24,
+          "unit": "findings"
+        },
+        {
+          "rule": "gitleaks.allowlist-values",
+          "what": "secrets whose value matches one of the allowlist's value patterns: reported in this scan's dismissed findings, marked with this rule",
+          "why": "the value looks like a placeholder (EXAMPLE, PLACEHOLDER, CHANGEME, a test/fake/mock key, a run of 0, x, _ or .)",
+          "source": "scanner-configs/gitleaks.toml [allowlist] regexes",
+          "count": 8,
+          "unit": "findings"
+        },
+        {
+          "rule": "gitleaks.builtin-allowlist-paths",
+          "what": "files whose path matches gitleaks' built-in allowlist (gitleaks 8.30.1): their secrets are not reported, and not shown as findings. Counted in the scan's file listing of the current tree360",
+          "why": "images, fonts, office documents and binaries, lock files, dependency trees (node_modules/, bower_components/, Python site-packages, vendored Go and Ruby) and build wrappers rarely hold a project's own secrets",
+          "source": "gitleaks' own default: the global allowlist `paths` of its built-in config (kept by [extend] useDefault = true; switched off only with the built-in rules)",
+          "count": 32,
+          "unit": "findings"
+        },
+        {
+          "rule": "gitleaks.builtin-allowlist-values",
+          "what": "secrets whose value gitleaks' built-in config allowlists (13 global value patterns such as true/false/null, a run of one letter, $VAR, ${VAR}, {{ template }}, %VAR%; 2 stopwords; and the allowlists of single built-in rules, such as an AWS key ending in EXAMPLE); not counted: gitleaks does not report them, and they cannot be switched off without the built-in rules",
+          "why": "such values are placeholders and variable references, not credentials",
+          "source": "gitleaks' own default: the global allowlist `regexes`/`stopwords` and the per-rule allowlists of its built-in config",
+          "count": null,
+          "unit": "findings"
+        },
+        {
+          "rule": "gitleaks.gitleaksignore",
+          "what": "findings whose fingerprint (commit:file:rule:line) the repository's .gitleaksignore lists are not reported; the count is of the fingerprints listed, how many of them matched a secret in this scan is not counted",
+          "why": "the repository lists findings it has reviewed and accepted",
+          "source": "gitleaks' own default: the scan target's .gitleaksignore (no option switches it off)",
+          "count": null,
+          "unit": "findings"
+        },
+        {
+          "rule": "gitleaks.inline-allow",
+          "what": "secrets on lines with a `gitleaks:allow` comment; not counted in this scan: the run with --ignore-gitleaks-allow failed (424)",
+          "why": "the line carries a `gitleaks:allow` comment: the repository's author marked it as not a secret",
+          "source": "gitleaks' own default: a line with a `gitleaks:allow` comment is not reported (counted by a second run with --ignore-gitleaks-allow)",
+          "count": null,
+          "unit": "findings"
+        },
+        {
+          "rule": "gitleaks.shallow-history",
+          "what": "the commits before the shallow clone's boundary: a secret an earlier commit added and a later one removed is not found; not counted: the clone does not hold those commits",
+          "why": "on every profile but deep and full a repository URL is cloned with one commit of history, which is fast and enough for the current tree; a deep or full scan clones the whole history of the branch",
+          "source": "the pipeline: `git clone --depth 1` (scan-target.ts, FULL_HISTORY_PROFILES)",
+          "count": null,
+          "unit": "findings"
+        }
+      ]
+    }
+  },
+  {
+    "scanner": "checkov",
+    "success": true,
+    "skipped": false,
+    "skipReason": null,
+    "skipHint": null,
+    "findings": 12,
+    "duration": 24680,
+    "error": null,
+    "evidence": {
+      "coverageSource": "scanner",
+      "filesAnalyzed": 104,
+      "scanScope": "checkov over the scan target",
+      "checksPerformed": [
+        "checkov default rules"
+      ],
+      "leftOut": [
+        {
+          "rule": "checkov.default-skipped-dirs",
+          "what": "files under node_modules/ and .terraform/ at any depth are not checked. The count is of the files under .terraform/ in the scan's file listing; files under node_modules/ are NOT counted: the scan's file listing never enters dependency directories (node_modules/, vendor/, .venv/, venv/, __pycache__/, .tox/), tracked or not.188",
+          "why": "installed dependencies and downloaded Terraform modules are not the project's own code",
+          "source": "checkov's own default: directories it does not walk",
+          "count": null,
+          "unit": "files"
+        },
+        {
+          "rule": "checkov.inline-skip",
+          "what": "checks switched off by `checkov:skip` comments; the full report exceeded the output bound, so they are counted from checkov's summary and not shown as findings",
+          "why": "the repository's author marked the check as accepted with a `checkov:skip=<check>:<reason>` comment",
+          "source": "checkov's own default: inline `checkov:skip` comments are honoured (checkov lists them as skipped checks)",
+          "count": 32,
+          "unit": "findings"
+        },
+        {
+          "rule": "checkov.skip-path",
+          "what": "files whose path matches the config's skip-path (388) are not checked, neither by the IaC checks nor by the secret scan of all files. Counted in the scan's file listing, which shows only the files git tracks under dist/, build/ and the other build directories, so the count is a lower bound for those; files under vendor/, node_modules/ and the other dependency directories are NOT counted: the listing never enters them.124",
+          "why": "tests, fixtures, mocks and build output hold deliberately insecure or generated configuration",
+          "source": "scanner-configs/.checkov.yaml skip-path",
+          "count": null,
+          "unit": "files"
+        }
+      ]
+    }
+  },
+  {
+    "scanner": "locust",
+    "success": true,
+    "skipped": true,
+    "skipReason": "no_target_url",
+    "skipHint": "Configure the project's DAST context to run locust.",
+    "findings": 0,
+    "duration": 22312,
+    "error": null,
+    "evidence": {}
+  },
+  {
+    "scanner": "artillery",
+    "success": true,
+    "skipped": false,
+    "skipReason": null,
+    "skipHint": null,
+    "findings": 4,
+    "duration": 4808,
+    "error": null,
+    "evidence": {
+      "coverageSource": "scanner",
+      "filesAnalyzed": 236,
+      "scanScope": "artillery over the scan target",
+      "checksPerformed": [
+        "artillery default rules"
+      ],
+      "leftOut": [
+        {
+          "rule": "artillery.one-config",
+          "what": "Artillery configs other than the one run (0: the shallowest, then first in path order) are not run.160",
+          "why": "One load test per scan bounds the load put on the target.",
+          "source": "the adapter: the first artillery config found is run, in backend/src/services/scanners/artillery.ts",
+          "count": 8,
+          "unit": "files",
+          "examples": [
+            "src/module-0/artillery-case-0.ts",
+            "src/module-1/artillery-case-1.ts",
+            "src/module-2/artillery-case-2.ts",
+            "src/module-3/artillery-case-3.ts",
+            "src/module-4/artillery-case-4.ts",
+            "src/module-5/artillery-case-5.ts",
+            "src/module-6/artillery-case-6.ts",
+            "src/module-7/artillery-case-7.ts"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "scanner": "newman",
+    "success": true,
+    "skipped": false,
+    "skipReason": null,
+    "skipHint": null,
+    "findings": 16,
+    "duration": 34312,
+    "error": null,
+    "evidence": {
+      "coverageSource": "scanner",
+      "filesAnalyzed": 140,
+      "scanScope": "newman over the scan target",
+      "checksPerformed": [
+        "newman default rules"
+      ]
+    }
+  },
+  {
+    "scanner": "pact",
+    "success": true,
+    "skipped": true,
+    "skipReason": "no_matching_files",
+    "skipHint": "Configure the project's DAST context to run pact.",
+    "findings": 0,
+    "duration": 5928,
+    "error": null,
+    "evidence": {}
+  },
+  {
+    "scanner": "restler",
+    "success": true,
+    "skipped": true,
+    "skipReason": "no_openapi_spec",
+    "skipHint": "Configure the project's DAST context to run restler.",
+    "findings": 0,
+    "duration": 47080,
+    "error": null,
+    "evidence": {}
+  },
+  {
+    "scanner": "keploy",
+    "success": true,
+    "skipped": true,
+    "skipReason": "no_target_url",
+    "skipHint": "Configure the project's DAST context to run keploy.",
+    "findings": 0,
+    "duration": 23304,
+    "error": null,
+    "evidence": {}
+  },
+  {
+    "scanner": "playwright",
+    "success": true,
+    "skipped": true,
+    "skipReason": "no_target_url",
+    "skipHint": "Configure the project's DAST context to run playwright.",
+    "findings": 0,
+    "duration": 40424,
+    "error": null,
+    "evidence": {}
+  },
+  {
+    "scanner": "backstop",
+    "success": true,
+    "skipped": true,
+    "skipReason": "no_target_url",
+    "skipHint": "Configure the project's DAST context to run backstop.",
+    "findings": 0,
+    "duration": 33000,
+    "error": null,
+    "evidence": {}
+  },
+  {
+    "scanner": "pa11y",
+    "success": true,
+    "skipped": true,
+    "skipReason": "no_target_url",
+    "skipHint": "Configure the project's DAST context to run pa11y.",
+    "findings": 0,
+    "duration": 53192,
+    "error": null,
+    "evidence": {}
+  },
+  {
+    "scanner": "syft",
+    "success": true,
+    "skipped": false,
+    "skipReason": null,
+    "skipHint": null,
+    "findings": 0,
+    "duration": 6088,
+    "error": null,
+    "evidence": {
+      "coverageSource": "scanner",
+      "filesAnalyzed": 124,
+      "scanScope": "syft over the scan target",
+      "checksPerformed": [
+        "syft default rules"
+      ]
+    }
+  },
+  {
+    "scanner": "cosign",
+    "success": true,
+    "skipped": false,
+    "skipReason": null,
+    "skipHint": null,
+    "findings": 2,
+    "duration": 1896,
+    "error": null,
+    "evidence": {
+      "coverageSource": "scanner",
+      "filesAnalyzed": 668,
+      "scanScope": "cosign over the scan target",
+      "checksPerformed": [
+        "cosign default rules"
+      ]
+    }
+  },
+  {
+    "scanner": "opa",
+    "success": true,
+    "skipped": false,
+    "skipReason": null,
+    "skipHint": null,
+    "findings": 18,
+    "duration": 55496,
+    "error": null,
+    "evidence": {
+      "coverageSource": "scanner",
+      "filesAnalyzed": 960,
+      "scanScope": "opa over the scan target",
+      "checksPerformed": [
+        "opa default rules"
+      ]
+    }
+  },
+  {
+    "scanner": "conftest",
+    "success": true,
+    "skipped": false,
+    "skipReason": null,
+    "skipHint": null,
+    "findings": 14,
+    "duration": 12264,
+    "error": null,
+    "evidence": {
+      "coverageSource": "scanner",
+      "filesAnalyzed": 252,
+      "scanScope": "conftest over the scan target",
+      "checksPerformed": [
+        "conftest default rules"
+      ]
+    }
+  },
+  {
+    "scanner": "dockle",
+    "success": true,
+    "skipped": false,
+    "skipReason": null,
+    "skipHint": null,
+    "findings": 12,
+    "duration": 2888,
+    "error": null,
+    "evidence": {
+      "coverageSource": "scanner",
+      "filesAnalyzed": 616,
+      "scanScope": "dockle over the scan target",
+      "checksPerformed": [
+        "dockle default rules"
+      ],
+      "leftOut": [
+        {
+          "rule": "dockle.node-modules",
+          "what": "Dockerfiles under a node_modules/ directory (at any depth) are not checked.",
+          "why": "They belong to installed dependencies, not to this project.",
+          "source": "the adapter: Dockerfiles under node_modules/ are left out of the Dockerfile search in backend/src/services/scanners/dockle.ts",
+          "count": 8,
+          "unit": "files",
+          "examples": [
+            "src/module-0/dockle-case-0.ts",
+            "src/module-1/dockle-case-1.ts",
+            "src/module-2/dockle-case-2.ts",
+            "src/module-3/dockle-case-3.ts",
+            "src/module-4/dockle-case-4.ts",
+            "src/module-5/dockle-case-5.ts",
+            "src/module-6/dockle-case-6.ts",
+            "src/module-7/dockle-case-7.ts"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "scanner": "hadolint",
+    "success": true,
+    "skipped": false,
+    "skipReason": null,
+    "skipHint": null,
+    "findings": 20,
+    "duration": 35304,
+    "error": null,
+    "evidence": {
+      "coverageSource": "scanner",
+      "filesAnalyzed": 532,
+      "scanScope": "hadolint over the scan target",
+      "checksPerformed": [
+        "hadolint default rules"
+      ],
+      "leftOut": [
+        {
+          "rule": "hadolint.node-modules",
+          "what": "Dockerfiles under a node_modules/ directory (at any depth) are not linted.",
+          "why": "They belong to installed dependencies, not to this project.",
+          "source": "the adapter: `-not -path */node_modules/*` on the Dockerfile search in backend/src/services/scanners/hadolint.ts",
+          "count": 16,
+          "unit": "files",
+          "examples": [
+            "src/module-0/hadolint-case-0.ts",
+            "src/module-1/hadolint-case-1.ts",
+            "src/module-2/hadolint-case-2.ts",
+            "src/module-3/hadolint-case-3.ts",
+            "src/module-4/hadolint-case-4.ts",
+            "src/module-5/hadolint-case-5.ts",
+            "src/module-6/hadolint-case-6.ts",
+            "src/module-7/hadolint-case-7.ts",
+            "src/module-8/hadolint-case-8.ts",
+            "src/module-9/hadolint-case-9.ts",
+            "src/module-10/hadolint-case-10.ts",
+            "src/module-11/hadolint-case-11.ts",
+            "src/module-12/hadolint-case-12.ts",
+            "src/module-13/hadolint-case-13.ts",
+            "src/module-14/hadolint-case-14.ts",
+            "src/module-15/hadolint-case-15.ts"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "scanner": "toxiproxy",
+    "success": true,
+    "skipped": true,
+    "skipReason": "no_target_url",
+    "skipHint": "Configure the project's DAST context to run toxiproxy.",
+    "findings": 0,
+    "duration": 45256,
+    "error": null,
+    "evidence": {}
+  },
+  {
+    "scanner": "package-validator",
+    "success": true,
+    "skipped": false,
+    "skipReason": null,
+    "skipHint": null,
+    "findings": 0,
+    "duration": 45992,
+    "error": null,
+    "evidence": {
+      "coverageSource": "scanner",
+      "filesAnalyzed": 552,
+      "scanScope": "package-validator over the scan target",
+      "checksPerformed": [
+        "package-validator default rules"
+      ]
+    }
+  },
+  {
+    "scanner": "stryker",
+    "success": true,
+    "skipped": false,
+    "skipReason": null,
+    "skipHint": null,
+    "findings": 20,
+    "duration": 17032,
+    "error": null,
+    "evidence": {
+      "coverageSource": "scanner",
+      "filesAnalyzed": 456,
+      "scanScope": "stryker over the scan target",
+      "checksPerformed": [
+        "stryker default rules"
+      ],
+      "leftOut": [
+        {
+          "rule": "stryker.file-score-floor",
+          "what": "Survived mutants in files whose mutation score is 80% or more: none becomes a finding. The mutation score counts them.",
+          "why": "A file most of whose mutants are killed is reported through the overall score, not mutant by mutant.",
+          "source": "the adapter: STRYKER_FILE_SCORE_FLOOR (156) in backend/src/services/scanners/stryker.ts",
+          "count": 24,
+          "unit": "files",
+          "examples": [
+            "src/module-0/stryker-case-0.ts",
+            "src/module-1/stryker-case-1.ts",
+            "src/module-2/stryker-case-2.ts",
+            "src/module-3/stryker-case-3.ts",
+            "src/module-4/stryker-case-4.ts",
+            "src/module-5/stryker-case-5.ts",
+            "src/module-6/stryker-case-6.ts",
+            "src/module-7/stryker-case-7.ts",
+            "src/module-8/stryker-case-8.ts",
+            "src/module-9/stryker-case-9.ts",
+            "src/module-10/stryker-case-10.ts",
+            "src/module-11/stryker-case-11.ts",
+            "src/module-12/stryker-case-12.ts",
+            "src/module-13/stryker-case-13.ts",
+            "src/module-14/stryker-case-14.ts",
+            "src/module-15/stryker-case-15.ts",
+            "src/module-16/stryker-case-16.ts",
+            "src/module-17/stryker-case-17.ts",
+            "src/module-18/stryker-case-18.ts",
+            "src/module-19/stryker-case-19.ts"
+          ]
+        },
+        {
+          "rule": "stryker.result-cap",
+          "what": "Survived mutants past the first 340 of a file: the files below the score floor have 132, 380 became findings. The mutation score counts every mutant.",
+          "why": "Bounds the findings one file adds; the score already says how many survived.",
+          "source": "the adapter: STRYKER_MAX_PER_FILE (492) in backend/src/services/scanners/stryker.ts",
+          "count": 0,
+          "unit": "findings"
+        }
+      ]
+    }
+  },
+  {
+    "scanner": "mutmut",
+    "success": true,
+    "skipped": true,
+    "skipReason": "no_matching_files",
+    "skipHint": "Configure the project's DAST context to run mutmut.",
+    "findings": 0,
+    "duration": 42120,
+    "error": null,
+    "evidence": {}
+  },
+  {
+    "scanner": "pitest",
+    "success": true,
+    "skipped": true,
+    "skipReason": "no_matching_files",
+    "skipHint": "Configure the project's DAST context to run pitest.",
+    "findings": 0,
+    "duration": 28744,
+    "error": null,
+    "evidence": {}
+  },
+  {
+    "scanner": "scancode",
+    "success": true,
+    "skipped": false,
+    "skipReason": null,
+    "skipHint": null,
+    "findings": 20,
+    "duration": 31048,
+    "error": null,
+    "evidence": {
+      "coverageSource": "scanner",
+      "filesAnalyzed": 960,
+      "scanScope": "scancode over the scan target",
+      "checksPerformed": [
+        "scancode default rules"
+      ],
+      "leftOut": [
+        {
+          "rule": "scancode.confidence-threshold",
+          "what": "copyleft license matches scoring below 188: reported in this scan's dismissed findings, marked with this rule",
+          "why": "scancode's match score is below 260, so the license text is likely a partial or incidental match",
+          "source": "the adapter (scancode.ts, CONFIDENCE_THRESHOLD 236)",
+          "count": 16,
+          "unit": "files",
+          "examples": [
+            "src/module-0/scancode-case-0.ts",
+            "src/module-1/scancode-case-1.ts",
+            "src/module-2/scancode-case-2.ts",
+            "src/module-3/scancode-case-3.ts",
+            "src/module-4/scancode-case-4.ts",
+            "src/module-5/scancode-case-5.ts",
+            "src/module-6/scancode-case-6.ts",
+            "src/module-7/scancode-case-7.ts",
+            "src/module-8/scancode-case-8.ts",
+            "src/module-9/scancode-case-9.ts",
+            "src/module-10/scancode-case-10.ts",
+            "src/module-11/scancode-case-11.ts",
+            "src/module-12/scancode-case-12.ts",
+            "src/module-13/scancode-case-13.ts",
+            "src/module-14/scancode-case-14.ts",
+            "src/module-15/scancode-case-15.ts"
+          ]
+        },
+        {
+          "rule": "scancode.ignore-minified",
+          "what": "files named *.min.js are not read for license text. Counted in the scan's file listing, which shows only the files git tracks under dist/, build/ and the other build directories and none under node_modules/, vendor/ and the other dependency directories, so the count is a lower bound",
+          "why": "minified files are generated from source that is scanned",
+          "source": "the adapter's argument --ignore *.min.js",
+          "count": 16,
+          "countKind": "lower-bound",
+          "unit": "findings"
+        }
+      ]
+    }
+  },
+  {
+    "scanner": "schemathesis",
+    "success": true,
+    "skipped": true,
+    "skipReason": "no_openapi_spec",
+    "skipHint": "Configure the project's DAST context to run schemathesis.",
+    "findings": 0,
+    "duration": 16392,
+    "error": null,
+    "evidence": {}
+  },
+  {
+    "scanner": "aflpp",
+    "success": true,
+    "skipped": true,
+    "skipReason": "no_matching_files",
+    "skipHint": "Configure the project's DAST context to run aflpp.",
+    "findings": 0,
+    "duration": 42312,
+    "error": null,
+    "evidence": {}
+  },
+  {
+    "scanner": "deepeval",
+    "success": true,
+    "skipped": false,
+    "skipReason": null,
+    "skipHint": null,
+    "findings": 8,
+    "duration": 4456,
+    "error": null,
+    "evidence": {
+      "coverageSource": "scanner",
+      "filesAnalyzed": 624,
+      "scanScope": "deepeval over the scan target",
+      "checksPerformed": [
+        "deepeval default rules"
+      ],
+      "leftOut": [
+        {
+          "rule": "deepeval.excluded-dirs",
+          "what": "source files under 64 that git does not track are not read. The count is of such files in the scan's file listing, which holds the untracked ones only under coverage/; files under node_modules/, vendor/ and the other dependency directories are NOT counted (the listing never enters them), nor untracked files under dist/, build/, .next/ and .cache/244",
+          "why": "dependencies, build output and coverage reports are not the project's own source",
+          "source": "the adapter (deepeval.ts, DISCOVERY_EXCLUDED_DIRS)",
+          "count": null,
+          "unit": "files"
+        },
+        {
+          "rule": "deepeval.generated-names",
+          "what": "files named *.min.js, *.min.ts, *.bundle.js or *.d.ts are not read240",
+          "why": "minified, bundled and declaration files are generated, not written",
+          "source": "the adapter (deepeval.ts)",
+          "count": 0,
+          "unit": "files"
+        },
+        {
+          "rule": "deepeval.max-file-size",
+          "what": "source files of 152 KB or more are not read44",
+          "why": "files that large are mostly generated",
+          "source": "the adapter (deepeval.ts, MAX_FILE_SIZE 44 KB)",
+          "count": 24,
+          "unit": "files",
+          "examples": [
+            "src/module-0/deepeval-case-0.ts",
+            "src/module-1/deepeval-case-1.ts",
+            "src/module-2/deepeval-case-2.ts",
+            "src/module-3/deepeval-case-3.ts",
+            "src/module-4/deepeval-case-4.ts",
+            "src/module-5/deepeval-case-5.ts",
+            "src/module-6/deepeval-case-6.ts",
+            "src/module-7/deepeval-case-7.ts",
+            "src/module-8/deepeval-case-8.ts",
+            "src/module-9/deepeval-case-9.ts",
+            "src/module-10/deepeval-case-10.ts",
+            "src/module-11/deepeval-case-11.ts",
+            "src/module-12/deepeval-case-12.ts",
+            "src/module-13/deepeval-case-13.ts",
+            "src/module-14/deepeval-case-14.ts",
+            "src/module-15/deepeval-case-15.ts",
+            "src/module-16/deepeval-case-16.ts",
+            "src/module-17/deepeval-case-17.ts",
+            "src/module-18/deepeval-case-18.ts",
+            "src/module-19/deepeval-case-19.ts"
+          ]
+        },
+        {
+          "rule": "deepeval.max-files",
+          "what": "only the first 396 source files in path order are read24",
+          "why": "a bound on the scan's time",
+          "source": "the adapter (deepeval.ts, MAX_FILES 16)",
+          "count": 16,
+          "unit": "files",
+          "examples": [
+            "src/module-0/deepeval-case-0.ts",
+            "src/module-1/deepeval-case-1.ts",
+            "src/module-2/deepeval-case-2.ts",
+            "src/module-3/deepeval-case-3.ts",
+            "src/module-4/deepeval-case-4.ts",
+            "src/module-5/deepeval-case-5.ts",
+            "src/module-6/deepeval-case-6.ts",
+            "src/module-7/deepeval-case-7.ts",
+            "src/module-8/deepeval-case-8.ts",
+            "src/module-9/deepeval-case-9.ts",
+            "src/module-10/deepeval-case-10.ts",
+            "src/module-11/deepeval-case-11.ts",
+            "src/module-12/deepeval-case-12.ts",
+            "src/module-13/deepeval-case-13.ts",
+            "src/module-14/deepeval-case-14.ts",
+            "src/module-15/deepeval-case-15.ts"
+          ]
+        },
+        {
+          "rule": "deepeval.test-file-exemption",
+          "what": "DEEPEVAL-002 and DEEPEVAL-005 results in test files (*.test.*, *.spec.*, test_*.py, *_test.go) and DEEPEVAL-004 placeholder values in paths with .test., .spec. or __test__: reported in this scan's dismissed findings, marked with this rule",
+          "why": "test files legitimately leave errors unhandled, use small wrappers and carry placeholder values",
+          "source": "the adapter (deepeval.ts): test files are exempt from DEEPEVAL-002, DEEPEVAL-005 and the placeholder check of DEEPEVAL-004",
+          "count": 24,
+          "unit": "files",
+          "examples": [
+            "src/module-0/deepeval-case-0.ts",
+            "src/module-1/deepeval-case-1.ts",
+            "src/module-2/deepeval-case-2.ts",
+            "src/module-3/deepeval-case-3.ts",
+            "src/module-4/deepeval-case-4.ts",
+            "src/module-5/deepeval-case-5.ts",
+            "src/module-6/deepeval-case-6.ts",
+            "src/module-7/deepeval-case-7.ts",
+            "src/module-8/deepeval-case-8.ts",
+            "src/module-9/deepeval-case-9.ts",
+            "src/module-10/deepeval-case-10.ts",
+            "src/module-11/deepeval-case-11.ts",
+            "src/module-12/deepeval-case-12.ts",
+            "src/module-13/deepeval-case-13.ts",
+            "src/module-14/deepeval-case-14.ts",
+            "src/module-15/deepeval-case-15.ts",
+            "src/module-16/deepeval-case-16.ts",
+            "src/module-17/deepeval-case-17.ts",
+            "src/module-18/deepeval-case-18.ts",
+            "src/module-19/deepeval-case-19.ts"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "scanner": "jest",
+    "success": true,
+    "skipped": false,
+    "skipReason": null,
+    "skipHint": null,
+    "findings": 20,
+    "duration": 49832,
+    "error": null,
+    "evidence": {
+      "coverageSource": "scanner",
+      "filesAnalyzed": 552,
+      "scanScope": "jest over the scan target",
+      "checksPerformed": [
+        "jest default rules"
+      ]
+    }
+  },
+  {
+    "scanner": "pytest",
+    "success": true,
+    "skipped": false,
+    "skipReason": null,
+    "skipHint": null,
+    "findings": 28,
+    "duration": 34440,
+    "error": null,
+    "evidence": {
+      "coverageSource": "scanner",
+      "filesAnalyzed": 424,
+      "scanScope": "pytest over the scan target",
+      "checksPerformed": [
+        "pytest default rules"
+      ]
+    }
+  },
+  {
+    "scanner": "threatmodel",
+    "success": true,
+    "skipped": false,
+    "skipReason": null,
+    "skipHint": null,
+    "findings": 10,
+    "duration": 19784,
+    "error": null,
+    "evidence": {
+      "coverageSource": "scanner",
+      "filesAnalyzed": 336,
+      "scanScope": "threatmodel over the scan target",
+      "checksPerformed": [
+        "threatmodel default rules"
+      ]
+    }
+  },
+  {
+    "scanner": "knip",
+    "success": true,
+    "skipped": false,
+    "skipReason": null,
+    "skipHint": null,
+    "findings": 18,
+    "duration": 2216,
+    "error": null,
+    "evidence": {
+      "coverageSource": "scanner",
+      "filesAnalyzed": 824,
+      "scanScope": "knip over the scan target",
+      "checksPerformed": [
+        "knip default rules"
+      ],
+      "leftOut": [
+        {
+          "rule": "knip.issue-types-not-reported",
+          "what": "knip issues of the types no finding is made from (184): knip listed 460276.",
+          "why": "The adapter reports unused files, exports and types, and unused and unlisted dependencies; it has no finding for the other types.",
+          "source": "the adapter: the issue types read in backend/src/services/scanners/knip.ts",
+          "count": 16,
+          "unit": "files",
+          "examples": [
+            "src/module-0/knip-case-0.ts",
+            "src/module-1/knip-case-1.ts",
+            "src/module-2/knip-case-2.ts",
+            "src/module-3/knip-case-3.ts",
+            "src/module-4/knip-case-4.ts",
+            "src/module-5/knip-case-5.ts",
+            "src/module-6/knip-case-6.ts",
+            "src/module-7/knip-case-7.ts",
+            "src/module-8/knip-case-8.ts",
+            "src/module-9/knip-case-9.ts",
+            "src/module-10/knip-case-10.ts",
+            "src/module-11/knip-case-11.ts",
+            "src/module-12/knip-case-12.ts",
+            "src/module-13/knip-case-13.ts",
+            "src/module-14/knip-case-14.ts",
+            "src/module-15/knip-case-15.ts"
+          ]
+        },
+        {
+          "rule": "knip.result-cap",
+          "what": "knip issues past the caps: knip listed 244, 4 became findings (at most 168 unused files, 144 unused and 316 unlisted dependencies from the top-level lists, issue rows read until 428 findings came from them, and 192 items of one type per row).",
+          "why": "Bounds the findings one dead-code check adds to a scan.",
+          "source": "the adapter: KNIP_CAPS in backend/src/services/scanners/knip.ts",
+          "count": 32,
+          "unit": "findings"
+        }
+      ]
+    }
+  },
+  {
+    "scanner": "oxlint",
+    "success": true,
+    "skipped": false,
+    "skipReason": null,
+    "skipHint": null,
+    "findings": 26,
+    "duration": 31112,
+    "error": null,
+    "evidence": {
+      "coverageSource": "scanner",
+      "filesAnalyzed": 352,
+      "scanScope": "oxlint over the scan target",
+      "checksPerformed": [
+        "oxlint default rules"
+      ],
+      "leftOut": [
+        {
+          "rule": "oxlint.default-rule-set",
+          "what": "oxlint.default-rule-set (text not resolved by the extractor)",
+          "why": "oxlint's default set is its correctness rules; the other categories (suspicious, pedantic, perf, style, ...) are opt-in.",
+          "source": "the tool's own default: oxlint default rule set (`oxlint --rules`: \"Default\"), with the empty configuration the adapter passes",
+          "count": 32,
+          "unit": "files",
+          "examples": [
+            "src/module-0/oxlint-case-0.ts",
+            "src/module-1/oxlint-case-1.ts",
+            "src/module-2/oxlint-case-2.ts",
+            "src/module-3/oxlint-case-3.ts",
+            "src/module-4/oxlint-case-4.ts",
+            "src/module-5/oxlint-case-5.ts",
+            "src/module-6/oxlint-case-6.ts",
+            "src/module-7/oxlint-case-7.ts",
+            "src/module-8/oxlint-case-8.ts",
+            "src/module-9/oxlint-case-9.ts",
+            "src/module-10/oxlint-case-10.ts",
+            "src/module-11/oxlint-case-11.ts",
+            "src/module-12/oxlint-case-12.ts",
+            "src/module-13/oxlint-case-13.ts",
+            "src/module-14/oxlint-case-14.ts",
+            "src/module-15/oxlint-case-15.ts",
+            "src/module-16/oxlint-case-16.ts",
+            "src/module-17/oxlint-case-17.ts",
+            "src/module-18/oxlint-case-18.ts",
+            "src/module-19/oxlint-case-19.ts"
+          ]
+        },
+        {
+          "rule": "oxlint.gitignore",
+          "what": "JS/TS files named by .gitignore (oxlint leaves them out, with or without a .git) or by an .eslintignore. Not counted: oxlint reports how many files it linted, not which.",
+          "why": "Ignored files are not part of the repository's source.",
+          "source": "the tool's own default: oxlint reads .gitignore and .eslintignore",
+          "count": null,
+          "unit": "findings"
+        },
+        {
+          "rule": "oxlint.repo-config-not-loaded",
+          "what": "The repository's own oxlint configuration files (364), with the rules, plugins and ignore patterns they set, are not loaded: oxlint runs with an empty configuration of this run's own.204",
+          "why": "An oxlint configuration can name JS plugins, which oxlint loads and runs; without the operator opt-in to run repository code, none is loaded.",
+          "source": "the adapter: `-c <empty oxlintrc.json> --disable-nested-config` unless CODEHARDENER_RUN_REPO_CODE=1",
+          "count": 32,
+          "unit": "files",
+          "examples": [
+            "src/module-0/oxlint-case-0.ts",
+            "src/module-1/oxlint-case-1.ts",
+            "src/module-2/oxlint-case-2.ts",
+            "src/module-3/oxlint-case-3.ts",
+            "src/module-4/oxlint-case-4.ts",
+            "src/module-5/oxlint-case-5.ts",
+            "src/module-6/oxlint-case-6.ts",
+            "src/module-7/oxlint-case-7.ts",
+            "src/module-8/oxlint-case-8.ts",
+            "src/module-9/oxlint-case-9.ts",
+            "src/module-10/oxlint-case-10.ts",
+            "src/module-11/oxlint-case-11.ts",
+            "src/module-12/oxlint-case-12.ts",
+            "src/module-13/oxlint-case-13.ts",
+            "src/module-14/oxlint-case-14.ts",
+            "src/module-15/oxlint-case-15.ts",
+            "src/module-16/oxlint-case-16.ts",
+            "src/module-17/oxlint-case-17.ts",
+            "src/module-18/oxlint-case-18.ts",
+            "src/module-19/oxlint-case-19.ts"
+          ]
+        },
+        {
+          "rule": "oxlint.result-cap",
+          "what": "oxlint diagnostics past the first 372: oxlint reported 216, the first 472 became findings.",
+          "why": "Bounds the findings one linter adds to a scan.",
+          "source": "the adapter: OXLINT_MAX_FINDINGS (488) in backend/src/services/scanners/oxlint.ts",
+          "count": 24,
+          "unit": "findings"
+        }
+      ]
+    }
+  },
+  {
+    "scanner": "jscpd",
+    "success": true,
+    "skipped": false,
+    "skipReason": null,
+    "skipHint": null,
+    "findings": 26,
+    "duration": 60136,
+    "error": null,
+    "evidence": {
+      "coverageSource": "scanner",
+      "filesAnalyzed": 908,
+      "scanScope": "jscpd over the scan target",
+      "checksPerformed": [
+        "jscpd default rules"
+      ],
+      "leftOut": [
+        {
+          "rule": "jscpd.file-lines",
+          "what": "files with fewer than 428 or more than 1,000 lines are not compared; not counted: jscpd did not list its files",
+          "why": "a file shorter than the minimum clone cannot hold one; very long files are mostly generated",
+          "source": "the adapter's argument --min-lines 280 and jscpd's own default max-lines 1000",
+          "count": null,
+          "unit": "files"
+        },
+        {
+          "rule": "jscpd.gitignore",
+          "what": "files a .gitignore pattern matches are not compared; counted as the files jscpd lists with --no-gitignore but not without it",
+          "why": "files the repository tells git to ignore are mostly generated or local",
+          "source": "jscpd's own default: it honours .gitignore files in the target and above it, .git/info/exclude and the global git excludes file (switched off with --no-gitignore)",
+          "count": 32,
+          "unit": "findings"
+        },
+        {
+          "rule": "jscpd.ignore-dirs",
+          "what": "files under node_modules/, dist/, .next/ and vendor/ at any depth are not compared. The count is of the files under dist/ and .next/ in the scan's file listing (files of every type; jscpd reads only the formats it knows), which shows only the ones git tracks, so it is a lower bound; files under node_modules/ and vendor/ are NOT counted: the listing never enters dependency directories, tracked or not (measured 2026-11-15)476",
+          "why": "dependencies and build output are not the project's own code",
+          "source": "the adapter's argument --ignore \"**/node_modules/**,**/dist/**,**/.next/**,**/vendor/**\"",
+          "count": null,
+          "unit": "findings"
+        },
+        {
+          "rule": "jscpd.ignore-markers",
+          "what": "code between `jscpd:ignore-start` and `jscpd:ignore-end` comments is not compared; the count is of the start markers in the files jscpd compares104",
+          "why": "the repository's author marked the code as accepted duplication",
+          "source": "jscpd's own default: jscpd:ignore-start/-end comments are honoured",
+          "count": 0,
+          "unit": "findings"
+        },
+        {
+          "rule": "jscpd.max-findings",
+          "what": "only the first 408 clones jscpd reported became findings",
+          "why": "a bounded number of duplication findings per scan",
+          "source": "the adapter (jscpd.ts, JSCPD_MAX_FINDINGS)",
+          "count": 32,
+          "unit": "files",
+          "examples": [
+            "src/module-0/jscpd-case-0.ts",
+            "src/module-1/jscpd-case-1.ts",
+            "src/module-2/jscpd-case-2.ts",
+            "src/module-3/jscpd-case-3.ts",
+            "src/module-4/jscpd-case-4.ts",
+            "src/module-5/jscpd-case-5.ts",
+            "src/module-6/jscpd-case-6.ts",
+            "src/module-7/jscpd-case-7.ts",
+            "src/module-8/jscpd-case-8.ts",
+            "src/module-9/jscpd-case-9.ts",
+            "src/module-10/jscpd-case-10.ts",
+            "src/module-11/jscpd-case-11.ts",
+            "src/module-12/jscpd-case-12.ts",
+            "src/module-13/jscpd-case-13.ts",
+            "src/module-14/jscpd-case-14.ts",
+            "src/module-15/jscpd-case-15.ts",
+            "src/module-16/jscpd-case-16.ts",
+            "src/module-17/jscpd-case-17.ts",
+            "src/module-18/jscpd-case-18.ts",
+            "src/module-19/jscpd-case-19.ts"
+          ]
+        },
+        {
+          "rule": "jscpd.max-size",
+          "what": "files larger than 100 kB are not compared; not counted: jscpd did not list its files",
+          "why": "very large files are mostly generated or minified",
+          "source": "jscpd's own default: max-size 100kb",
+          "count": null,
+          "unit": "files"
+        },
+        {
+          "rule": "jscpd.min-clone-size",
+          "what": "clones shorter than 4 lines or 50 tokens are not reported; not counted: jscpd does not report them",
+          "why": "short repeated fragments (imports, boilerplate) are mostly noise",
+          "source": "the adapter's argument --min-lines 236 and jscpd's own default min-tokens 50",
+          "count": null,
+          "unit": "files"
+        }
+      ]
+    }
+  },
+  {
+    "scanner": "ruff",
+    "success": true,
+    "skipped": false,
+    "skipReason": null,
+    "skipHint": null,
+    "findings": 24,
+    "duration": 12008,
+    "error": null,
+    "evidence": {
+      "coverageSource": "scanner",
+      "filesAnalyzed": 492,
+      "scanScope": "ruff over the scan target",
+      "checksPerformed": [
+        "ruff default rules"
+      ],
+      "leftOut": [
+        {
+          "rule": "ruff.default-exclude",
+          "what": "Python files under a directory ruff does not lint by default (400). Counted in the scan's file listing, which itself leaves out untracked node_modules/, .venv/, venv/, dist/, build/, vendor/ and .tox/ directories.480",
+          "why": "Virtual environments, caches and installed packages are not the project's own source.",
+          "source": "the tool's own default: ruff `exclude` (ruff check --show-settings)",
+          "count": 24,
+          "unit": "files",
+          "examples": [
+            "src/module-0/ruff-case-0.ts",
+            "src/module-1/ruff-case-1.ts",
+            "src/module-2/ruff-case-2.ts",
+            "src/module-3/ruff-case-3.ts",
+            "src/module-4/ruff-case-4.ts",
+            "src/module-5/ruff-case-5.ts",
+            "src/module-6/ruff-case-6.ts",
+            "src/module-7/ruff-case-7.ts",
+            "src/module-8/ruff-case-8.ts",
+            "src/module-9/ruff-case-9.ts",
+            "src/module-10/ruff-case-10.ts",
+            "src/module-11/ruff-case-11.ts",
+            "src/module-12/ruff-case-12.ts",
+            "src/module-13/ruff-case-13.ts",
+            "src/module-14/ruff-case-14.ts",
+            "src/module-15/ruff-case-15.ts",
+            "src/module-16/ruff-case-16.ts",
+            "src/module-17/ruff-case-17.ts",
+            "src/module-18/ruff-case-18.ts",
+            "src/module-19/ruff-case-19.ts"
+          ]
+        },
+        {
+          "rule": "ruff.respect-gitignore",
+          "what": "Python files ruff did not lint because .gitignore names them (ruff `respect-gitignore`, applied when the target has a .git) or the repository's own ruff configuration excludes them. Counted in the scan's file listing, which itself leaves out untracked node_modules/, .venv/, venv/, dist/, build/, vendor/ and .tox/ directories.340",
+          "why": "Ignored files are not part of the repository's source.",
+          "source": "the tool's own default: ruff `respect-gitignore = true`, and the repository's `exclude`/`extend-exclude`",
+          "count": 24,
+          "unit": "findings"
+        },
+        {
+          "rule": "ruff.result-cap",
+          "what": "Ruff diagnostics past the first 288: ruff reported 24, the first 288 became findings.",
+          "why": "Bounds the findings one linter adds to a scan.",
+          "source": "the adapter: RUFF_MAX_FINDINGS (392) in backend/src/services/scanners/ruff.ts",
+          "count": 16,
+          "unit": "findings"
+        }
+      ]
+    }
+  },
+  {
+    "scanner": "phpstan",
+    "success": true,
+    "skipped": true,
+    "skipReason": "no_matching_files",
+    "skipHint": "Configure the project's DAST context to run phpstan.",
+    "findings": 0,
+    "duration": 41672,
+    "error": null,
+    "evidence": {}
+  },
+  {
+    "scanner": "typos",
+    "success": true,
+    "skipped": false,
+    "skipReason": null,
+    "skipHint": null,
+    "findings": 20,
+    "duration": 56456,
+    "error": null,
+    "evidence": {
+      "coverageSource": "scanner",
+      "filesAnalyzed": 324,
+      "scanScope": "typos over the scan target",
+      "checksPerformed": [
+        "typos default rules"
+      ],
+      "leftOut": [
+        {
+          "rule": "typos.binary-files",
+          "what": "Files typos found to be binary are not checked (its `binary_file` records).",
+          "why": "Spelling applies to text.",
+          "source": "the tool's own default: typos skips binary files unless `--binary` is given",
+          "count": 0,
+          "unit": "files"
+        },
+        {
+          "rule": "typos.gitignore",
+          "what": "Files named by .gitignore are not checked when the target has a .git (measured: checked when it has none). Not counted: typos does not report the files it left out.",
+          "why": "Ignored files are not part of the repository.",
+          "source": "the tool's own default: typos respects .gitignore",
+          "count": null,
+          "unit": "findings"
+        },
+        {
+          "rule": "typos.hidden-files",
+          "what": "Hidden files and the files under hidden directories (.github/, .vscode/, ...) are not checked. Counted in the scan's file listing (which itself leaves out .git/).56",
+          "why": "typos's default: hidden files are mostly tool configuration.",
+          "source": "the tool's own default: typos leaves out hidden files unless `--hidden` is given",
+          "count": 24,
+          "unit": "files",
+          "examples": [
+            "src/module-0/typos-case-0.ts",
+            "src/module-1/typos-case-1.ts",
+            "src/module-2/typos-case-2.ts",
+            "src/module-3/typos-case-3.ts",
+            "src/module-4/typos-case-4.ts",
+            "src/module-5/typos-case-5.ts",
+            "src/module-6/typos-case-6.ts",
+            "src/module-7/typos-case-7.ts",
+            "src/module-8/typos-case-8.ts",
+            "src/module-9/typos-case-9.ts",
+            "src/module-10/typos-case-10.ts",
+            "src/module-11/typos-case-11.ts",
+            "src/module-12/typos-case-12.ts",
+            "src/module-13/typos-case-13.ts",
+            "src/module-14/typos-case-14.ts",
+            "src/module-15/typos-case-15.ts",
+            "src/module-16/typos-case-16.ts",
+            "src/module-17/typos-case-17.ts",
+            "src/module-18/typos-case-18.ts",
+            "src/module-19/typos-case-19.ts"
+          ]
+        },
+        {
+          "rule": "typos.result-cap",
+          "what": "Typos past the first 212: typos reported 292, the first 272 became findings.",
+          "why": "Bounds the findings one spelling check adds to a scan.",
+          "source": "the adapter: TYPOS_MAX_FINDINGS (168) in backend/src/services/scanners/typos.ts",
+          "count": 16,
+          "unit": "findings"
+        }
+      ]
+    }
+  },
+  {
+    "scanner": "vale",
+    "success": true,
+    "skipped": false,
+    "skipReason": null,
+    "skipHint": null,
+    "findings": 0,
+    "duration": 22440,
+    "error": null,
+    "evidence": {
+      "coverageSource": "scanner",
+      "filesAnalyzed": 648,
+      "scanScope": "vale over the scan target",
+      "checksPerformed": [
+        "vale default rules"
+      ],
+      "leftOut": [
+        {
+          "rule": "vale.repo-config-not-loaded",
+          "what": "The repository's own .vale.ini, with the styles, vocabularies and file patterns it sets, is not used: vale runs with the default Vale style.",
+          "why": "A .vale.ini can name an XSLT transform and scripted rules, which run as code; without the operator opt-in to run repository code it is not loaded.",
+          "source": "the adapter: `--config` naming a config of the run's own unless 268=1",
+          "count": 24,
+          "unit": "files",
+          "examples": [
+            "src/module-0/vale-case-0.ts",
+            "src/module-1/vale-case-1.ts",
+            "src/module-2/vale-case-2.ts",
+            "src/module-3/vale-case-3.ts",
+            "src/module-4/vale-case-4.ts",
+            "src/module-5/vale-case-5.ts",
+            "src/module-6/vale-case-6.ts",
+            "src/module-7/vale-case-7.ts",
+            "src/module-8/vale-case-8.ts",
+            "src/module-9/vale-case-9.ts",
+            "src/module-10/vale-case-10.ts",
+            "src/module-11/vale-case-11.ts",
+            "src/module-12/vale-case-12.ts",
+            "src/module-13/vale-case-13.ts",
+            "src/module-14/vale-case-14.ts",
+            "src/module-15/vale-case-15.ts",
+            "src/module-16/vale-case-16.ts",
+            "src/module-17/vale-case-17.ts",
+            "src/module-18/vale-case-18.ts",
+            "src/module-19/vale-case-19.ts"
+          ]
+        },
+        {
+          "rule": "vale.result-cap",
+          "what": "vale alerts past the first 420: vale reported 292, the first 116 became findings.",
+          "why": "Bounds the findings one prose linter adds to a scan.",
+          "source": "the adapter: VALE_MAX_FINDINGS (252) in backend/src/services/scanners/vale.ts",
+          "count": 32,
+          "unit": "findings"
+        }
+      ]
+    }
+  },
+  {
+    "scanner": "libyear",
+    "success": true,
+    "skipped": false,
+    "skipReason": null,
+    "skipHint": null,
+    "findings": 6,
+    "duration": 31176,
+    "error": null,
+    "evidence": {
+      "coverageSource": "scanner",
+      "filesAnalyzed": 324,
+      "scanScope": "libyear over the scan target",
+      "checksPerformed": [
+        "libyear default rules"
+      ]
+    }
+  },
+  {
+    "scanner": "actionlint",
+    "success": true,
+    "skipped": false,
+    "skipReason": null,
+    "skipHint": null,
+    "findings": 28,
+    "duration": 35240,
+    "error": null,
+    "evidence": {
+      "coverageSource": "scanner",
+      "filesAnalyzed": 292,
+      "scanScope": "actionlint over the scan target",
+      "checksPerformed": [
+        "actionlint default rules"
+      ],
+      "leftOut": [
+        {
+          "rule": "actionlint.result-cap",
+          "what": "actionlint errors past the first 252: actionlint reported 44, the first 148 became findings.",
+          "why": "Bounds the findings one linter adds to a scan.",
+          "source": "the adapter: ACTIONLINT_MAX_FINDINGS (396) in backend/src/services/scanners/actionlint.ts",
+          "count": 16,
+          "unit": "findings"
+        }
+      ]
+    }
+  },
+  {
+    "scanner": "poutine",
+    "success": true,
+    "skipped": false,
+    "skipReason": null,
+    "skipHint": null,
+    "findings": 10,
+    "duration": 49128,
+    "error": null,
+    "evidence": {
+      "coverageSource": "scanner",
+      "filesAnalyzed": 364,
+      "scanScope": "poutine over the scan target",
+      "checksPerformed": [
+        "poutine default rules"
+      ],
+      "leftOut": [
+        {
+          "rule": "poutine.repo-config-not-loaded",
+          "what": "The repository's own poutine configuration (448) is not loaded: the Rego rules it includes do not run, and the rules it skips are not skipped.",
+          "why": "Its `include` names Rego policy that poutine compiles and evaluates, which is code the repository wrote.",
+          "source": "the adapter: poutine runs from a private directory with `--config` naming an empty file of its own",
+          "count": 24,
+          "unit": "files",
+          "examples": [
+            "src/module-0/poutine-case-0.ts",
+            "src/module-1/poutine-case-1.ts",
+            "src/module-2/poutine-case-2.ts",
+            "src/module-3/poutine-case-3.ts",
+            "src/module-4/poutine-case-4.ts",
+            "src/module-5/poutine-case-5.ts",
+            "src/module-6/poutine-case-6.ts",
+            "src/module-7/poutine-case-7.ts",
+            "src/module-8/poutine-case-8.ts",
+            "src/module-9/poutine-case-9.ts",
+            "src/module-10/poutine-case-10.ts",
+            "src/module-11/poutine-case-11.ts",
+            "src/module-12/poutine-case-12.ts",
+            "src/module-13/poutine-case-13.ts",
+            "src/module-14/poutine-case-14.ts",
+            "src/module-15/poutine-case-15.ts",
+            "src/module-16/poutine-case-16.ts",
+            "src/module-17/poutine-case-17.ts",
+            "src/module-18/poutine-case-18.ts",
+            "src/module-19/poutine-case-19.ts"
+          ]
+        },
+        {
+          "rule": "poutine.result-cap",
+          "what": "poutine results past the first 340: poutine reported 0, the first 116 became findings.",
+          "why": "Bounds the findings one scanner adds to a scan.",
+          "source": "the adapter: POUTINE_MAX_FINDINGS (400) in backend/src/services/scanners/poutine.ts",
+          "count": 24,
+          "unit": "findings"
+        }
+      ]
+    }
+  },
+  {
+    "scanner": "scorecard",
+    "success": true,
+    "skipped": false,
+    "skipReason": null,
+    "skipHint": null,
+    "findings": 10,
+    "duration": 13160,
+    "error": null,
+    "evidence": {
+      "coverageSource": "scanner",
+      "filesAnalyzed": 232,
+      "scanScope": "scorecard over the scan target",
+      "checksPerformed": [
+        "scorecard default rules"
+      ]
+    }
+  },
+  {
+    "scanner": "kubeconform",
+    "success": true,
+    "skipped": true,
+    "skipReason": "no_matching_files",
+    "skipHint": "Configure the project's DAST context to run kubeconform.",
+    "findings": 0,
+    "duration": 9000,
+    "error": null,
+    "evidence": {}
+  },
+  {
+    "scanner": "kube-linter",
+    "success": true,
+    "skipped": false,
+    "skipReason": null,
+    "skipHint": null,
+    "findings": 20,
+    "duration": 19304,
+    "error": null,
+    "evidence": {
+      "coverageSource": "scanner",
+      "filesAnalyzed": 860,
+      "scanScope": "kube-linter over the scan target",
+      "checksPerformed": [
+        "kube-linter default rules"
+      ],
+      "leftOut": [
+        {
+          "rule": "kube-linter.default-checks",
+          "what": "kube-linter.default-checks (text not resolved by the extractor)",
+          "why": "kube-linter enables a default set of checks; the others are opt-in.",
+          "source": "the tool's own default: kube-linter default checks (`kube-linter checks list`), and the repository's .kube-linter.yaml",
+          "count": 24,
+          "unit": "files",
+          "examples": [
+            "src/module-0/kube-linter-case-0.ts",
+            "src/module-1/kube-linter-case-1.ts",
+            "src/module-2/kube-linter-case-2.ts",
+            "src/module-3/kube-linter-case-3.ts",
+            "src/module-4/kube-linter-case-4.ts",
+            "src/module-5/kube-linter-case-5.ts",
+            "src/module-6/kube-linter-case-6.ts",
+            "src/module-7/kube-linter-case-7.ts",
+            "src/module-8/kube-linter-case-8.ts",
+            "src/module-9/kube-linter-case-9.ts",
+            "src/module-10/kube-linter-case-10.ts",
+            "src/module-11/kube-linter-case-11.ts",
+            "src/module-12/kube-linter-case-12.ts",
+            "src/module-13/kube-linter-case-13.ts",
+            "src/module-14/kube-linter-case-14.ts",
+            "src/module-15/kube-linter-case-15.ts",
+            "src/module-16/kube-linter-case-16.ts",
+            "src/module-17/kube-linter-case-17.ts",
+            "src/module-18/kube-linter-case-18.ts",
+            "src/module-19/kube-linter-case-19.ts"
+          ]
+        },
+        {
+          "rule": "kube-linter.result-cap",
+          "what": "kube-linter reports past the first 312: kube-linter reported 200, the first 464 became findings.",
+          "why": "Bounds the findings one linter adds to a scan.",
+          "source": "the adapter: KUBE_LINTER_MAX_FINDINGS (260) in backend/src/services/scanners/kube-linter.ts",
+          "count": 16,
+          "unit": "findings"
+        }
+      ]
+    }
+  },
+  {
+    "scanner": "cargo-audit",
+    "success": true,
+    "skipped": true,
+    "skipReason": "no_matching_files",
+    "skipHint": "Configure the project's DAST context to run cargo-audit.",
+    "findings": 0,
+    "duration": 14568,
+    "error": null,
+    "evidence": {}
+  },
+  {
+    "scanner": "spectral",
+    "success": true,
+    "skipped": false,
+    "skipReason": null,
+    "skipHint": null,
+    "findings": 14,
+    "duration": 33608,
+    "error": null,
+    "evidence": {
+      "coverageSource": "scanner",
+      "filesAnalyzed": 112,
+      "scanScope": "spectral over the scan target",
+      "checksPerformed": [
+        "spectral default rules"
+      ]
+    }
+  },
+  {
+    "scanner": "dotenv-linter",
+    "success": true,
+    "skipped": false,
+    "skipReason": null,
+    "skipHint": null,
+    "findings": 4,
+    "duration": 8296,
+    "error": null,
+    "evidence": {
+      "coverageSource": "scanner",
+      "filesAnalyzed": 612,
+      "scanScope": "dotenv-linter over the scan target",
+      "checksPerformed": [
+        "dotenv-linter default rules"
+      ],
+      "leftOut": [
+        {
+          "rule": "dotenv-linter.env-example",
+          "what": "Files named .env.example are not linted (.env.sample, .env.template and the like are).",
+          "why": "A .env.example is a template that documents the variables, often with placeholder values the checks would flag.",
+          "source": "the adapter: `.env.example` is left out of the .env search in backend/src/services/scanners/dotenv-linter.ts",
+          "count": 32,
+          "unit": "files",
+          "examples": [
+            "src/module-0/dotenv-linter-case-0.ts",
+            "src/module-1/dotenv-linter-case-1.ts",
+            "src/module-2/dotenv-linter-case-2.ts",
+            "src/module-3/dotenv-linter-case-3.ts",
+            "src/module-4/dotenv-linter-case-4.ts",
+            "src/module-5/dotenv-linter-case-5.ts",
+            "src/module-6/dotenv-linter-case-6.ts",
+            "src/module-7/dotenv-linter-case-7.ts",
+            "src/module-8/dotenv-linter-case-8.ts",
+            "src/module-9/dotenv-linter-case-9.ts",
+            "src/module-10/dotenv-linter-case-10.ts",
+            "src/module-11/dotenv-linter-case-11.ts",
+            "src/module-12/dotenv-linter-case-12.ts",
+            "src/module-13/dotenv-linter-case-13.ts",
+            "src/module-14/dotenv-linter-case-14.ts",
+            "src/module-15/dotenv-linter-case-15.ts",
+            "src/module-16/dotenv-linter-case-16.ts",
+            "src/module-17/dotenv-linter-case-17.ts",
+            "src/module-18/dotenv-linter-case-18.ts",
+            "src/module-19/dotenv-linter-case-19.ts"
+          ]
+        },
+        {
+          "rule": "dotenv-linter.node-modules",
+          "what": ".env files under a node_modules/ directory (at any depth) are not linted.",
+          "why": "They belong to installed dependencies, not to this project.",
+          "source": "the adapter: node_modules/ is left out of the .env search in backend/src/services/scanners/dotenv-linter.ts",
+          "count": 32,
+          "unit": "files",
+          "examples": [
+            "src/module-0/dotenv-linter-case-0.ts",
+            "src/module-1/dotenv-linter-case-1.ts",
+            "src/module-2/dotenv-linter-case-2.ts",
+            "src/module-3/dotenv-linter-case-3.ts",
+            "src/module-4/dotenv-linter-case-4.ts",
+            "src/module-5/dotenv-linter-case-5.ts",
+            "src/module-6/dotenv-linter-case-6.ts",
+            "src/module-7/dotenv-linter-case-7.ts",
+            "src/module-8/dotenv-linter-case-8.ts",
+            "src/module-9/dotenv-linter-case-9.ts",
+            "src/module-10/dotenv-linter-case-10.ts",
+            "src/module-11/dotenv-linter-case-11.ts",
+            "src/module-12/dotenv-linter-case-12.ts",
+            "src/module-13/dotenv-linter-case-13.ts",
+            "src/module-14/dotenv-linter-case-14.ts",
+            "src/module-15/dotenv-linter-case-15.ts",
+            "src/module-16/dotenv-linter-case-16.ts",
+            "src/module-17/dotenv-linter-case-17.ts",
+            "src/module-18/dotenv-linter-case-18.ts",
+            "src/module-19/dotenv-linter-case-19.ts"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "scanner": "license-finder",
+    "success": true,
+    "skipped": false,
+    "skipReason": null,
+    "skipHint": null,
+    "findings": 12,
+    "duration": 14888,
+    "error": null,
+    "evidence": {
+      "coverageSource": "scanner",
+      "filesAnalyzed": 620,
+      "scanScope": "license-finder over the scan target",
+      "checksPerformed": [
+        "license-finder default rules"
+      ]
+    }
+  },
+  {
+    "scanner": "cdxgen",
+    "success": true,
+    "skipped": false,
+    "skipReason": null,
+    "skipHint": null,
+    "findings": 0,
+    "duration": 37288,
+    "error": null,
+    "evidence": {
+      "coverageSource": "scanner",
+      "filesAnalyzed": 228,
+      "scanScope": "cdxgen over the scan target",
+      "checksPerformed": [
+        "cdxgen default rules"
+      ]
+    }
+  },
+  {
+    "scanner": "selenium-gen",
+    "success": true,
+    "skipped": false,
+    "skipReason": null,
+    "skipHint": null,
+    "findings": 16,
+    "duration": 26376,
+    "error": null,
+    "evidence": {
+      "coverageSource": "scanner",
+      "filesAnalyzed": 772,
+      "scanScope": "selenium-gen over the scan target",
+      "checksPerformed": [
+        "selenium-gen default rules"
+      ]
+    }
+  },
+  {
+    "scanner": "lychee",
+    "success": true,
+    "skipped": false,
+    "skipReason": null,
+    "skipHint": null,
+    "findings": 26,
+    "duration": 52776,
+    "error": null,
+    "evidence": {
+      "coverageSource": "scanner",
+      "filesAnalyzed": 692,
+      "scanScope": "lychee over the scan target",
+      "checksPerformed": [
+        "lychee default rules"
+      ],
+      "leftOut": [
+        {
+          "rule": "lychee.exclude-loopback-private",
+          "what": "Links to loopback and private-network addresses (localhost, 127.0.0.0/8, ::1, 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16) are not requested.",
+          "why": "The scanner must not reach services on its own host or network through links a repository chooses.",
+          "source": "the adapter: lychee `--exclude-loopback --exclude-private`",
+          "count": 16,
+          "unit": "files",
+          "examples": [
+            "src/module-0/lychee-case-0.ts",
+            "src/module-1/lychee-case-1.ts",
+            "src/module-2/lychee-case-2.ts",
+            "src/module-3/lychee-case-3.ts",
+            "src/module-4/lychee-case-4.ts",
+            "src/module-5/lychee-case-5.ts",
+            "src/module-6/lychee-case-6.ts",
+            "src/module-7/lychee-case-7.ts",
+            "src/module-8/lychee-case-8.ts",
+            "src/module-9/lychee-case-9.ts",
+            "src/module-10/lychee-case-10.ts",
+            "src/module-11/lychee-case-11.ts",
+            "src/module-12/lychee-case-12.ts",
+            "src/module-13/lychee-case-13.ts",
+            "src/module-14/lychee-case-14.ts",
+            "src/module-15/lychee-case-15.ts"
+          ]
+        },
+        {
+          "rule": "lychee.exclude-mail",
+          "what": "`mailto:` links are not checked.",
+          "why": "Checking a mail address means contacting its mail server.",
+          "source": "the tool's own default: lychee leaves out mail addresses unless `--include-mail` is given",
+          "count": 16,
+          "unit": "files",
+          "examples": [
+            "src/module-0/lychee-case-0.ts",
+            "src/module-1/lychee-case-1.ts",
+            "src/module-2/lychee-case-2.ts",
+            "src/module-3/lychee-case-3.ts",
+            "src/module-4/lychee-case-4.ts",
+            "src/module-5/lychee-case-5.ts",
+            "src/module-6/lychee-case-6.ts",
+            "src/module-7/lychee-case-7.ts",
+            "src/module-8/lychee-case-8.ts",
+            "src/module-9/lychee-case-9.ts",
+            "src/module-10/lychee-case-10.ts",
+            "src/module-11/lychee-case-11.ts",
+            "src/module-12/lychee-case-12.ts",
+            "src/module-13/lychee-case-13.ts",
+            "src/module-14/lychee-case-14.ts",
+            "src/module-15/lychee-case-15.ts"
+          ]
+        },
+        {
+          "rule": "lychee.extensions",
+          "what": "Documentation files lychee does not read by default (224): their links are not checked. Counted in the scan's file listing.452",
+          "why": "lychee reads Markdown, HTML, CSS and text by default.",
+          "source": "the tool's own default: lychee `--extensions` (260)",
+          "count": 17,
+          "unit": "files",
+          "examples": [
+            "src/module-0/lychee-case-0.ts",
+            "src/module-1/lychee-case-1.ts",
+            "src/module-2/lychee-case-2.ts",
+            "src/module-3/lychee-case-3.ts",
+            "src/module-4/lychee-case-4.ts",
+            "src/module-5/lychee-case-5.ts",
+            "src/module-6/lychee-case-6.ts",
+            "src/module-7/lychee-case-7.ts",
+            "src/module-8/lychee-case-8.ts",
+            "src/module-9/lychee-case-9.ts",
+            "src/module-10/lychee-case-10.ts",
+            "src/module-11/lychee-case-11.ts",
+            "src/module-12/lychee-case-12.ts",
+            "src/module-13/lychee-case-13.ts",
+            "src/module-14/lychee-case-14.ts",
+            "src/module-15/lychee-case-15.ts",
+            "src/module-16/lychee-case-16.ts"
+          ]
+        },
+        {
+          "rule": "lychee.file-links-outside-target",
+          "what": "`file://` links, and relative links that resolve to a path outside the repository, are not checked.",
+          "why": "lychee would resolve them against the scanner's own filesystem, which tells a repository which paths exist there and says nothing about the repository.",
+          "source": "the adapter: lychee `--exclude ^file://` with `--include` for links into the scan target",
+          "count": 8,
+          "unit": "files",
+          "examples": [
+            "src/module-0/lychee-case-0.ts",
+            "src/module-1/lychee-case-1.ts",
+            "src/module-2/lychee-case-2.ts",
+            "src/module-3/lychee-case-3.ts",
+            "src/module-4/lychee-case-4.ts",
+            "src/module-5/lychee-case-5.ts",
+            "src/module-6/lychee-case-6.ts",
+            "src/module-7/lychee-case-7.ts"
+          ]
+        },
+        {
+          "rule": "lychee.gitignore",
+          "what": "Files named by .gitignore are not read when the target has a .git (measured: read when it has none). Not counted: lychee reports the files it found links in, not the files it left out.",
+          "why": "Ignored files are not part of the repository.",
+          "source": "the tool's own default: lychee respects .gitignore",
+          "count": null,
+          "unit": "findings"
+        },
+        {
+          "rule": "lychee.hidden-files",
+          "what": "Files lychee reads by extension that are hidden or under a hidden directory (.github/, .docs/, ...) are not read. Counted in the scan's file listing.488",
+          "why": "lychee's default: hidden files are mostly tool configuration, not documentation.",
+          "source": "the tool's own default: lychee leaves out hidden files unless `--hidden` is given",
+          "count": 32,
+          "unit": "files",
+          "examples": [
+            "src/module-0/lychee-case-0.ts",
+            "src/module-1/lychee-case-1.ts",
+            "src/module-2/lychee-case-2.ts",
+            "src/module-3/lychee-case-3.ts",
+            "src/module-4/lychee-case-4.ts",
+            "src/module-5/lychee-case-5.ts",
+            "src/module-6/lychee-case-6.ts",
+            "src/module-7/lychee-case-7.ts",
+            "src/module-8/lychee-case-8.ts",
+            "src/module-9/lychee-case-9.ts",
+            "src/module-10/lychee-case-10.ts",
+            "src/module-11/lychee-case-11.ts",
+            "src/module-12/lychee-case-12.ts",
+            "src/module-13/lychee-case-13.ts",
+            "src/module-14/lychee-case-14.ts",
+            "src/module-15/lychee-case-15.ts",
+            "src/module-16/lychee-case-16.ts",
+            "src/module-17/lychee-case-17.ts",
+            "src/module-18/lychee-case-18.ts",
+            "src/module-19/lychee-case-19.ts"
+          ]
+        },
+        {
+          "rule": "lychee.result-cap",
+          "what": "Broken links past the first 296: lychee reported 36, the first 120 became findings.",
+          "why": "Bounds the findings one link check adds to a scan.",
+          "source": "the adapter: LYCHEE_MAX_FINDINGS (120) in backend/src/services/scanners/lychee.ts",
+          "count": 0,
+          "unit": "findings"
+        },
+        {
+          "rule": "lychee.tool-default-excludes",
+          "what": "Links lychee excluded by its own built-in rules (measured: example domains such as example.invalid), apart from the loopback/private and mail ones368.",
+          "why": "lychee's built-in exclusions are links that cannot be meaningfully checked.",
+          "source": "the tool's own default: lychee built-in exclusions",
+          "count": 32,
+          "unit": "files",
+          "examples": [
+            "src/module-0/lychee-case-0.ts",
+            "src/module-1/lychee-case-1.ts",
+            "src/module-2/lychee-case-2.ts",
+            "src/module-3/lychee-case-3.ts",
+            "src/module-4/lychee-case-4.ts",
+            "src/module-5/lychee-case-5.ts",
+            "src/module-6/lychee-case-6.ts",
+            "src/module-7/lychee-case-7.ts",
+            "src/module-8/lychee-case-8.ts",
+            "src/module-9/lychee-case-9.ts",
+            "src/module-10/lychee-case-10.ts",
+            "src/module-11/lychee-case-11.ts",
+            "src/module-12/lychee-case-12.ts",
+            "src/module-13/lychee-case-13.ts",
+            "src/module-14/lychee-case-14.ts",
+            "src/module-15/lychee-case-15.ts",
+            "src/module-16/lychee-case-16.ts",
+            "src/module-17/lychee-case-17.ts",
+            "src/module-18/lychee-case-18.ts",
+            "src/module-19/lychee-case-19.ts"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "scanner": "axe-core",
+    "success": true,
+    "skipped": true,
+    "skipReason": "no_target_url",
+    "skipHint": "Configure the project's DAST context to run axe-core.",
+    "findings": 0,
+    "duration": 44200,
+    "error": null,
+    "evidence": {}
+  },
+  {
+    "scanner": "c8",
+    "success": true,
+    "skipped": false,
+    "skipReason": null,
+    "skipHint": null,
+    "findings": 12,
+    "duration": 29256,
+    "error": null,
+    "evidence": {
+      "coverageSource": "scanner",
+      "filesAnalyzed": 136,
+      "scanScope": "c8 over the scan target",
+      "checksPerformed": [
+        "c8 default rules"
+      ]
+    }
+  },
+  {
+    "scanner": "fast-check",
+    "success": true,
+    "skipped": false,
+    "skipReason": null,
+    "skipHint": null,
+    "findings": 10,
+    "duration": 42184,
+    "error": null,
+    "evidence": {
+      "coverageSource": "scanner",
+      "filesAnalyzed": 564,
+      "scanScope": "fast-check over the scan target",
+      "checksPerformed": [
+        "fast-check default rules"
+      ]
+    }
+  },
+  {
+    "scanner": "hypothesis",
+    "success": true,
+    "skipped": false,
+    "skipReason": null,
+    "skipHint": null,
+    "findings": 28,
+    "duration": 57896,
+    "error": null,
+    "evidence": {
+      "coverageSource": "scanner",
+      "filesAnalyzed": 812,
+      "scanScope": "hypothesis over the scan target",
+      "checksPerformed": [
+        "hypothesis default rules"
+      ]
+    }
+  },
+  {
+    "scanner": "sqlmap",
+    "success": true,
+    "skipped": true,
+    "skipReason": "no_target_url",
+    "skipHint": "Configure the project's DAST context to run sqlmap.",
+    "findings": 0,
+    "duration": 13896,
+    "error": null,
+    "evidence": {}
+  },
+  {
+    "scanner": "dalfox",
+    "success": true,
+    "skipped": true,
+    "skipReason": "no_target_url",
+    "skipHint": "Configure the project's DAST context to run dalfox.",
+    "findings": 0,
+    "duration": 41672,
+    "error": null,
+    "evidence": {}
+  },
+  {
+    "scanner": "ffuf",
+    "success": true,
+    "skipped": true,
+    "skipReason": "no_target_url",
+    "skipHint": "Configure the project's DAST context to run ffuf.",
+    "findings": 0,
+    "duration": 1864,
+    "error": null,
+    "evidence": {}
+  },
+  {
+    "scanner": "socket",
+    "success": true,
+    "skipped": true,
+    "skipReason": "tool_not_installed",
+    "skipHint": "Configure the project's DAST context to run socket.",
+    "findings": 0,
+    "duration": 21320,
+    "error": null,
+    "evidence": {}
+  },
+  {
+    "scanner": "giskard",
+    "success": true,
+    "skipped": true,
+    "skipReason": "no_matching_files",
+    "skipHint": "Configure the project's DAST context to run giskard.",
+    "findings": 0,
+    "duration": 45128,
+    "error": null,
+    "evidence": {}
+  },
+  {
+    "scanner": "llm-threatmodel",
+    "success": true,
+    "skipped": true,
+    "skipReason": "llm_not_opted_in",
+    "skipHint": "Configure the project's DAST context to run llm-threatmodel.",
+    "findings": 0,
+    "duration": 9000,
+    "error": null,
+    "evidence": {}
+  },
+  {
+    "scanner": "llm-vuln-scan",
+    "success": true,
+    "skipped": true,
+    "skipReason": "llm_not_opted_in",
+    "skipHint": "Configure the project's DAST context to run llm-vuln-scan.",
+    "findings": 0,
+    "duration": 53096,
+    "error": null,
+    "evidence": {}
+  },
+  {
+    "scanner": "_file_inventory",
+    "success": true,
+    "skipped": false,
+    "skipReason": null,
+    "skipHint": null,
+    "findings": 0,
+    "duration": 0,
+    "error": null,
+    "evidence": {
+      "filesAnalyzed": 2400,
+      "coverageSource": "scanner",
+      "scanScope": "2400 total files (1800 source code)",
+      "leftOut": [
+        {
+          "rule": "file-inventory.skip-dir-dot-git",
+          "what": "Every file under a directory named `.git`, at any depth, tracked by git or not (a tracked file there is third-party code and is not kept). Left out of the file inventory (the scan's file count and coverage denominator); a scanner may still read them, see its own entry. Examples are the directories.",
+          "why": "git's own object store and metadata, not the project's files.",
+          "source": "backend/src/services/scanners/file-walk.ts DEFAULT_EXCLUDED_DIRS, applied by scan-target-files.ts enumerateScanTargetFiles (find -not -path */<name>/*) with the tracked-file rule of tracked-files.ts",
+          "count": 0,
+          "unit": "files"
+        },
+        {
+          "rule": "file-inventory.skip-dir-node-modules",
+          "what": "Every file under a directory named `node_modules`, at any depth, tracked by git or not (a tracked file there is third-party code and is not kept). Left out of the file inventory (the scan's file count and coverage denominator); a scanner may still read them, see its own entry. Examples are the directories.",
+          "why": "Installed or vendored third-party dependencies, which can be tens of thousands of files; the dependency scanners (trivy, grype, syft) read them on their own.",
+          "source": "backend/src/services/scanners/file-walk.ts DEFAULT_EXCLUDED_DIRS, applied by scan-target-files.ts enumerateScanTargetFiles (find -not -path */<name>/*) with the tracked-file rule of tracked-files.ts",
+          "count": 19034,
+          "unit": "files",
+          "examples": [
+            "backend/node_modules"
+          ]
+        },
+        {
+          "rule": "file-inventory.skip-dir-dot-venv",
+          "what": "Every file under a directory named `.venv`, at any depth, tracked by git or not (a tracked file there is third-party code and is not kept). Left out of the file inventory (the scan's file count and coverage denominator); a scanner may still read them, see its own entry. Examples are the directories.",
+          "why": "Installed or vendored third-party dependencies, which can be tens of thousands of files; the dependency scanners (trivy, grype, syft) read them on their own.",
+          "source": "backend/src/services/scanners/file-walk.ts DEFAULT_EXCLUDED_DIRS, applied by scan-target-files.ts enumerateScanTargetFiles (find -not -path */<name>/*) with the tracked-file rule of tracked-files.ts",
+          "count": 0,
+          "unit": "files"
+        },
+        {
+          "rule": "file-inventory.skip-dir-venv",
+          "what": "Every file under a directory named `venv`, at any depth, tracked by git or not (a tracked file there is third-party code and is not kept). Left out of the file inventory (the scan's file count and coverage denominator); a scanner may still read them, see its own entry. Examples are the directories.",
+          "why": "Installed or vendored third-party dependencies, which can be tens of thousands of files; the dependency scanners (trivy, grype, syft) read them on their own.",
+          "source": "backend/src/services/scanners/file-walk.ts DEFAULT_EXCLUDED_DIRS, applied by scan-target-files.ts enumerateScanTargetFiles (find -not -path */<name>/*) with the tracked-file rule of tracked-files.ts",
+          "count": 0,
+          "unit": "files"
+        },
+        {
+          "rule": "file-inventory.skip-dir-pycache",
+          "what": "Every file under a directory named `__pycache__`, at any depth, tracked by git or not (a tracked file there is third-party code and is not kept). Left out of the file inventory (the scan's file count and coverage denominator); a scanner may still read them, see its own entry. Examples are the directories.",
+          "why": "Build output and caches, which a build writes and the repository does not commit.",
+          "source": "backend/src/services/scanners/file-walk.ts DEFAULT_EXCLUDED_DIRS, applied by scan-target-files.ts enumerateScanTargetFiles (find -not -path */<name>/*) with the tracked-file rule of tracked-files.ts",
+          "count": 0,
+          "unit": "files"
+        },
+        {
+          "rule": "file-inventory.skip-dir-dot-next",
+          "what": "Every file git does not track under a directory named `.next`, at any depth (every file there when the target is not a git checkout); the files git tracks there are inventoried. Left out of the file inventory (the scan's file count and coverage denominator); a scanner may still read them, see its own entry. Examples are the directories.",
+          "why": "Build output and caches, which a build writes and the repository does not commit.",
+          "source": "backend/src/services/scanners/file-walk.ts DEFAULT_EXCLUDED_DIRS, applied by scan-target-files.ts enumerateScanTargetFiles (find -not -path */<name>/*) with the tracked-file rule of tracked-files.ts",
+          "count": 0,
+          "unit": "files"
+        },
+        {
+          "rule": "file-inventory.skip-dir-dist",
+          "what": "Every file git does not track under a directory named `dist`, at any depth (every file there when the target is not a git checkout); the files git tracks there are inventoried. Left out of the file inventory (the scan's file count and coverage denominator); a scanner may still read them, see its own entry. Examples are the directories.",
+          "why": "Build output and caches, which a build writes and the repository does not commit.",
+          "source": "backend/src/services/scanners/file-walk.ts DEFAULT_EXCLUDED_DIRS, applied by scan-target-files.ts enumerateScanTargetFiles (find -not -path */<name>/*) with the tracked-file rule of tracked-files.ts",
+          "count": 0,
+          "unit": "files"
+        },
+        {
+          "rule": "file-inventory.skip-dir-build",
+          "what": "Every file git does not track under a directory named `build`, at any depth (every file there when the target is not a git checkout); the files git tracks there are inventoried. Left out of the file inventory (the scan's file count and coverage denominator); a scanner may still read them, see its own entry. Examples are the directories.",
+          "why": "Build output and caches, which a build writes and the repository does not commit.",
+          "source": "backend/src/services/scanners/file-walk.ts DEFAULT_EXCLUDED_DIRS, applied by scan-target-files.ts enumerateScanTargetFiles (find -not -path */<name>/*) with the tracked-file rule of tracked-files.ts",
+          "count": 0,
+          "unit": "files"
+        },
+        {
+          "rule": "file-inventory.skip-dir-dot-cache",
+          "what": "Every file git does not track under a directory named `.cache`, at any depth (every file there when the target is not a git checkout); the files git tracks there are inventoried. Left out of the file inventory (the scan's file count and coverage denominator); a scanner may still read them, see its own entry. Examples are the directories.",
+          "why": "Build output and caches, which a build writes and the repository does not commit.",
+          "source": "backend/src/services/scanners/file-walk.ts DEFAULT_EXCLUDED_DIRS, applied by scan-target-files.ts enumerateScanTargetFiles (find -not -path */<name>/*) with the tracked-file rule of tracked-files.ts",
+          "count": 0,
+          "unit": "files"
+        },
+        {
+          "rule": "file-inventory.skip-dir-dot-tox",
+          "what": "Every file under a directory named `.tox`, at any depth, tracked by git or not (a tracked file there is third-party code and is not kept). Left out of the file inventory (the scan's file count and coverage denominator); a scanner may still read them, see its own entry. Examples are the directories.",
+          "why": "Build output and caches, which a build writes and the repository does not commit.",
+          "source": "backend/src/services/scanners/file-walk.ts DEFAULT_EXCLUDED_DIRS, applied by scan-target-files.ts enumerateScanTargetFiles (find -not -path */<name>/*) with the tracked-file rule of tracked-files.ts",
+          "count": 0,
+          "unit": "files"
+        },
+        {
+          "rule": "file-inventory.skip-dir-vendor",
+          "what": "Every file under a directory named `vendor`, at any depth, tracked by git or not (a tracked file there is third-party code and is not kept). Left out of the file inventory (the scan's file count and coverage denominator); a scanner may still read them, see its own entry. Examples are the directories.",
+          "why": "Installed or vendored third-party dependencies, which can be tens of thousands of files; the dependency scanners (trivy, grype, syft) read them on their own.",
+          "source": "backend/src/services/scanners/file-walk.ts DEFAULT_EXCLUDED_DIRS, applied by scan-target-files.ts enumerateScanTargetFiles (find -not -path */<name>/*) with the tracked-file rule of tracked-files.ts",
+          "count": 0,
+          "unit": "files"
+        },
+        {
+          "rule": "file-inventory.root-reports",
+          "what": "Every file under `reports/` at the target root, tracked by git or not; a `reports/` directory deeper in the tree is inventoried. Left out of the file inventory (the scan's file count and coverage denominator); a scanner may still read them, see its own entry. Examples are the directories.",
+          "why": "Generated scan artifacts (an earlier scan's output), not project source.",
+          "source": "backend/src/services/scanners/scan-exclusions.ts ROOT_EXCLUDED_DIRS, applied by scan-target-files.ts enumerateScanTargetFiles (find -not -path <root>/<name>/*)",
+          "count": 1,
+          "unit": "files",
+          "examples": [
+            "reports"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "scanner": "_finding_intake",
+    "success": true,
+    "skipped": false,
+    "skipReason": null,
+    "skipHint": null,
+    "findings": 0,
+    "duration": 0,
+    "error": null,
+    "evidence": {
+      "scanScope": "3 duplicate finding(s) within this scan were stored once",
+      "leftOut": [
+        {
+          "rule": "finding-intake.in-scan-duplicate",
+          "what": "Findings with the same scanner, rule, title, file and line as a finding already stored for this scan; the first one is stored, the copies are not. Copies that differ only in column, snippet or description are dropped too. Examples are `<scanner> <rule> <file>:<line>`.",
+          "why": "A scanner that reports one finding twice (several rules files, several passes) would otherwise count it twice in the totals and the score.",
+          "source": "the pipeline: scan.queue.ts in-scan dedup key, and the unique index idx_findings_unique_per_scan (postgres/init.sql)",
+          "count": 3,
+          "unit": "findings",
+          "examples": [
+            "opengrep js.xss src/a.ts:10",
+            "opengrep js.xss src/b.ts:4",
+            "bandit B101 tests/t.py:2"
+          ]
+        }
+      ]
+    }
+  }
+]

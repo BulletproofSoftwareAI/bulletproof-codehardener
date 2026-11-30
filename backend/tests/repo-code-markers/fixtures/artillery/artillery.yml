@@ -1,0 +1,10 @@
+config:
+  target: "http://127.0.0.1:18111"
+  processor: "./proc.js"
+  phases:
+    - duration: 1
+      arrivalRate: 1
+scenarios:
+  - flow:
+      - get:
+          url: "/"

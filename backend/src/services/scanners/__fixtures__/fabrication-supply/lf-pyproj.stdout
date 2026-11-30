@@ -1,0 +1,9 @@
+LicenseFinder::Pip: [32mis active for '/tmp/pyproj'[0m
+pip3 install: [31mdid not succeed.[0m
+pip3 install: [31mLicenseFinder command 'python3 /usr/lib/ruby/gems/3.4.0/gems/license_finder-7.2.1/bin/license_finder_pip.py /tmp/pyproj/requirements.txt' failed:
+	Traceback (most recent call last):
+  File "/usr/lib/ruby/gems/3.4.0/gems/license_finder-7.2.1/bin/license_finder_pip.py", line 21, in <module>
+    from pip._vendor.six import print_
+ModuleNotFoundError: No module named 'pip._vendor.six'
+[0m
+

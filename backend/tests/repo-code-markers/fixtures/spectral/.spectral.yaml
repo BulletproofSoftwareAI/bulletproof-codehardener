@@ -1,0 +1,8 @@
+extends: [["spectral:oas", "recommended"]]
+functionsDir: fn
+functions: [m]
+rules:
+  rcm:
+    given: "$"
+    then:
+      function: m
