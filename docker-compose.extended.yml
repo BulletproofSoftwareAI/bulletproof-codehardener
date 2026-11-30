@@ -2,7 +2,8 @@
 # Usage: docker-compose -f docker-compose.yml -f docker-compose.extended.yml up
 #
 # This file adds optional security testing services to the core stack.
-# All 27 integrated security tools from the BRD are included here.
+# 29 optional standalone tool services (SonarQube, ZAP, DefectDojo, ...). The scanner image
+# itself runs 69 analyzers (PROFILE_SCANNERS.full in backend/src/services/scanners/pipeline.ts).
 
 services:
   # ==========================================

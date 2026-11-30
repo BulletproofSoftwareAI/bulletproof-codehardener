@@ -36,7 +36,9 @@ interface Branch {
   isDefault: boolean;
 }
 
-// Organized by category - all 70 security tools
+// Organized by category - the 65 scanners this page offers (SCANNER_MAP in
+// backend/src/services/scanners/pipeline.ts registers 69 analyzers; hadolint, selenium-gen
+// and the two llm-* stages are not listed here)
 const SCANNER_CATEGORIES = [
   {
     id: 'sast',
@@ -343,7 +345,7 @@ const SCAN_PROFILES = [
   {
     id: 'full',
     name: 'Full Suite',
-    description: 'All 70 security tools',
+    description: 'All 65 scanners on this page',
     scanners: ALL_SCANNERS.map(s => s.id),
     icon: CheckCircle,
   },
