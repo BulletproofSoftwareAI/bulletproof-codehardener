@@ -250,7 +250,7 @@ results it was, counted in that scan:
 A finding that a default rule sets aside (an allowlisted path, an allow comment such as
 `# nosec`) is kept as a dismissed finding with the reason
 `[Auto] Default exclusion <rule>: <why> (<source>)`. It does not count as open.
-The signed attestation (predicate `https://bulletproofsoftware.ai/codehardener/scan/v3`) carries the list:
+The signed attestation (predicate `https://github.com/BulletproofSoftwareAI/bulletproof-codehardener/attestation/scan/v3`) carries the list:
 rule, count and source. The explanatory texts are on the scan.
 
 ## Architecture

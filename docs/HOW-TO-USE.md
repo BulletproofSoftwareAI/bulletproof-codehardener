@@ -82,7 +82,7 @@ curl http://localhost:4000/api/v1/scans/<scanId>/attestation \
 ```
 
 The response's `predicate` is the signed statement. From 0.2.2 (`predicateType`
-`https://bulletproofsoftware.ai/codehardener/scan/v3`) it includes `leftOut`: each default rule that left
+`https://github.com/BulletproofSoftwareAI/bulletproof-codehardener/attestation/scan/v3`) it includes `leftOut`: each default rule that left
 something out of the scan, with how much (`count`, `null` when not counted), what that
 number claims (`countKind`: `exact`, `lower-bound`, `partial` or `upper-bound`) and where
 the rule lives (`source`). See `docs/architecture.md`, "Attestation".

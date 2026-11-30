@@ -18,7 +18,7 @@ const state = vi.hoisted(() => ({ predicate: null as unknown, isSigned: true }))
 const INJECTED = '<img src=x onerror="alert(1)"> scanner-configs/x.yaml';
 
 const V3 = {
-  type: 'https://bulletproofsoftware.ai/codehardener/scan/v3',
+  type: 'https://github.com/BulletproofSoftwareAI/bulletproof-codehardener/attestation/scan/v3',
   score: 749,
   leftOut: {
     recorded: true,
@@ -131,7 +131,7 @@ describe('attestation page: what the signed predicate says was left out', () => 
   });
 
   it('v2: says the attestation carries no left-out list, instead of showing an empty one', async () => {
-    state.predicate = { type: 'https://bulletproofsoftware.ai/codehardener/scan/v2', score: 800 };
+    state.predicate = { type: 'https://github.com/BulletproofSoftwareAI/bulletproof-codehardener/attestation/scan/v2', score: 800 };
     const block = await card();
     expect(block).toHaveTextContent('Predicate: scan/v2');
     expect(block).toHaveTextContent('signed before the attestation carried what the scan left out by default');
@@ -160,6 +160,6 @@ describe('readAttestedLeftOut', () => {
   });
 
   it('v1 reads as v1 with no section', () => {
-    expect(readAttestedLeftOut({ type: 'https://bulletproofsoftware.ai/codehardener/scan/v1' })).toEqual({ version: 'v1', leftOut: null });
+    expect(readAttestedLeftOut({ type: 'https://github.com/BulletproofSoftwareAI/bulletproof-codehardener/attestation/scan/v1' })).toEqual({ version: 'v1', leftOut: null });
   });
 });

@@ -693,7 +693,7 @@ router.post('/policies/evaluate', async (req: Request, res: Response): Promise<v
  *
  * This endpoint used to insert an attestation row built entirely from the
  * request body: a CALLER-SUPPLIED predicate, a hardcoded
- * `'https://bulletproofsoftware.ai/codehardener/scan/v1'` type, no `predicate_type`, no signature,
+ * `'https://github.com/BulletproofSoftwareAI/bulletproof-codehardener/attestation/scan/v1'` type, no `predicate_type`, no signature,
  * no certificate, and no relationship to anything the scanner actually observed.
  *
  * Three separate reasons it cannot stay:

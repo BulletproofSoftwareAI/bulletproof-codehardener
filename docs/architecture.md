@@ -373,9 +373,9 @@ as itself (`predicateVersion`, `backend/src/services/assurance/attestation.ts`):
 
 | Version | Written by | Carries |
 |---------|------------|---------|
-| `https://bulletproofsoftware.ai/codehardener/scan/v1` | before 0.2.0 | scan metadata with a flat `scannersUsed` list, findings summary, score, quality level |
-| `https://bulletproofsoftware.ai/codehardener/scan/v2` | 0.2.0, 0.2.1 | v1 without `scannersUsed`, plus `analyzers` (executed / notExecuted / excluded), `coverage`, `transport`, `consent` |
-| `https://bulletproofsoftware.ai/codehardener/scan/v3` | 0.2.2 | everything v2 carries, plus `leftOut` |
+| `https://github.com/BulletproofSoftwareAI/bulletproof-codehardener/attestation/scan/v1` | before 0.2.0 | scan metadata with a flat `scannersUsed` list, findings summary, score, quality level |
+| `https://github.com/BulletproofSoftwareAI/bulletproof-codehardener/attestation/scan/v2` | 0.2.0, 0.2.1 | v1 without `scannersUsed`, plus `analyzers` (executed / notExecuted / excluded), `coverage`, `transport`, `consent` |
+| `https://github.com/BulletproofSoftwareAI/bulletproof-codehardener/attestation/scan/v3` | 0.2.2 | everything v2 carries, plus `leftOut` |
 
 `leftOut` (v3) is what the scan left out by default, emitted on every v3 predicate:
 

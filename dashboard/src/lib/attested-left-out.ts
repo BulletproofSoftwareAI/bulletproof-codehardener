@@ -2,7 +2,7 @@
  * Read the "left out by default" section of a signed attestation predicate.
  *
  * The predicate comes from the API as stored JSON; its shape depends on its
- * `type`. Only v3 (`https://bulletproofsoftware.ai/codehardener/scan/v3`, 0.2.2) carries
+ * `type`. Only v3 (`https://github.com/BulletproofSoftwareAI/bulletproof-codehardener/attestation/scan/v3`, 0.2.2) carries
  * `leftOut`; v1 and v2 were signed before it existed and say nothing about it,
  * which the page must say rather than show an empty list. Anything that does
  * not narrow to the v3 shape is reported as unreadable, never as "nothing left
@@ -11,9 +11,9 @@
 import type { AttestedLeftOut, AttestedLeftOutEntry, LeftOutCountKind } from '@/types';
 
 export const PREDICATE_TYPES = {
-  v1: 'https://bulletproofsoftware.ai/codehardener/scan/v1',
-  v2: 'https://bulletproofsoftware.ai/codehardener/scan/v2',
-  v3: 'https://bulletproofsoftware.ai/codehardener/scan/v3',
+  v1: 'https://github.com/BulletproofSoftwareAI/bulletproof-codehardener/attestation/scan/v1',
+  v2: 'https://github.com/BulletproofSoftwareAI/bulletproof-codehardener/attestation/scan/v2',
+  v3: 'https://github.com/BulletproofSoftwareAI/bulletproof-codehardener/attestation/scan/v3',
 } as const;
 
 export type PredicateVersion = keyof typeof PREDICATE_TYPES | 'unknown';

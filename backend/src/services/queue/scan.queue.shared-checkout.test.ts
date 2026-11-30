@@ -92,7 +92,7 @@ vi.mock('../assurance/attestation.js', () => ({
   createScanAttestation: vi.fn().mockResolvedValue({
     id: 'att-1', scanId: 'scan-1',
     subject: { name: 'n', digest: { sha256: 'd' } },
-    predicate: { type: 'https://bulletproofsoftware.ai/codehardener/scan/v2' },
+    predicate: { type: 'https://github.com/BulletproofSoftwareAI/bulletproof-codehardener/attestation/scan/v2' },
   }),
   signAttestation: vi.fn().mockResolvedValue(null),
   storeAttestation: vi.fn().mockResolvedValue(undefined),
