@@ -1,36 +1,36 @@
 # Code Hardener Administration Guide
 
-**Version:** 1.0.0
-**Last Updated:** December 2025
+**Version:** 0.2.2
+**Last Updated:** November 2026
 **Platform:** Code Hardener Security Assurance Platform
 
 ---
 
 ## Table of Contents
 
-1. [Overview](#overview)
-2. [System Requirements](#system-requirements)
-3. [Installation](#installation)
-4. [Configuration](#configuration)
-5. [Deployment](#deployment)
-6. [Operations](#operations)
-7. [Monitoring](#monitoring)
-8. [Backup and Recovery](#backup-and-recovery)
-9. [Security Hardening](#security-hardening)
-10. [Troubleshooting](#troubleshooting)
-11. [Maintenance](#maintenance)
-12. [Appendix](#appendix)
+1. [Overview](#1-overview)
+2. [System Requirements](#2-system-requirements)
+3. [Installation](#3-installation)
+4. [Configuration](#4-configuration)
+5. [Deployment](#5-deployment)
+6. [Operations](#6-operations)
+7. [Monitoring](#7-monitoring)
+8. [Backup and Recovery](#8-backup-and-recovery)
+9. [Security Hardening](#9-security-hardening)
+10. [Troubleshooting](#10-troubleshooting)
+11. [Maintenance](#11-maintenance)
+12. [Appendix](#12-appendix)
 
 ---
 
 ## 1. Overview
 
-Code Hardener is a security assurance platform designed for AI-first developers. It integrates 27 open-source security tools into a unified platform that provides:
+Code Hardener is a security assurance platform designed for AI-first developers. It integrates open-source security, quality and testing tools as 69 analyzers in a unified platform that provides:
 
 - **Security Scanning**: SAST, DAST, SCA, and secrets detection
 - **Compliance Evidence**: Cryptographic attestations for audit trails
 - **Developer Experience**: Plain-language findings and auto-remediation
-- **Multi-Platform Integration**: REST API, MCP Server, CLI, and IDE plugins
+- **Multi-Platform Integration**: REST API, MCP Server, CLI, and a GitHub Action
 
 ### Architecture Overview
 
@@ -63,7 +63,7 @@ Code Hardener is a security assurance platform designed for AI-first developers.
 
 | Component | Technology | Port | Purpose |
 |-----------|------------|------|---------|
-| Dashboard | Next.js 15 | 3001 | User interface for scans/findings |
+| Dashboard | Next.js 16 | 3001 | User interface for scans/findings |
 | Backend API | Node.js/Express | 4000 | REST API, authentication, scan orchestration |
 | Database | PostgreSQL 16 | 5432 | Persistent data storage |
 | Scanners | Docker containers | - | Isolated security tool execution |
@@ -118,8 +118,8 @@ Code Hardener is a security assurance platform designed for AI-first developers.
 
 ```bash
 # Clone the repository
-git clone https://github.com/youorg/codehardener.git
-cd codehardener
+git clone https://github.com/BulletproofSoftwareAI/bulletproof-codehardener.git
+cd bulletproof-codehardener
 
 # Copy environment template
 cp .env.example .env
@@ -150,10 +150,10 @@ sed -i "s|^DD_SECRET_KEY=.*|DD_SECRET_KEY=$DD_SECRET_KEY|" .env
 sed -i "s|^DD_AES_KEY=.*|DD_AES_KEY=$DD_AES_KEY|" .env
 
 # Start all services
-docker-compose up -d
+docker compose up -d
 
 # Verify services are healthy
-docker-compose ps
+docker compose ps
 ```
 
 ### 3.2 Manual Installation
@@ -174,8 +174,8 @@ sudo usermod -aG docker $USER
 #### Step 2: Clone Repository
 
 ```bash
-git clone https://github.com/youorg/codehardener.git
-cd codehardener
+git clone https://github.com/BulletproofSoftwareAI/bulletproof-codehardener.git
+cd bulletproof-codehardener
 ```
 
 #### Step 3: Configure Environment
@@ -190,26 +190,30 @@ vim .env
 
 ```bash
 # Build all containers
-docker-compose build
+docker compose build
 
 # Start services
-docker-compose up -d
+docker compose up -d
 
 # Check logs
-docker-compose logs -f
+docker compose logs -f
 ```
 
 ### 3.3 Verify Installation
 
 ```bash
 # Check all containers are running
-docker-compose ps
+docker compose ps
 
-# Expected output:
-# NAME                 STATUS         PORTS
-# codehardener-db        Up (healthy)   0.0.0.0:5432->5432/tcp
-# codehardener-api       Up (healthy)   0.0.0.0:4000->4000/tcp
-# codehardener-dashboard Up             0.0.0.0:3001->3001/tcp
+# Expected output (names start with the Compose project name, by default the clone
+# directory; ports bind to 127.0.0.1 unless BIND_ADDR is set):
+# NAME                                  STATUS         PORTS
+# bulletproof-codehardener-postgres-1   Up (healthy)   127.0.0.1:5432->5432/tcp
+# bulletproof-codehardener-redis-1      Up (healthy)   127.0.0.1:6379->6379/tcp
+# bulletproof-codehardener-backend-1    Up (healthy)   127.0.0.1:4000->4000/tcp
+# bulletproof-codehardener-scanner-1    Up
+# bulletproof-codehardener-n8n-1        Up (healthy)   127.0.0.1:5678->5678/tcp
+# bulletproof-codehardener-dashboard-1  Up             127.0.0.1:3001->3000/tcp
 
 # Test API health
 curl http://localhost:4000/health
@@ -230,12 +234,12 @@ curl -I http://localhost:3001
 |----------|-------------|---------|
 | `DB_PASSWORD` | PostgreSQL password. Its length is not checked. With `NODE_ENV=production` the backend refuses the published placeholders (the env.ts default, which `docker-compose.yml` also used until this release, and the `.env.example` value), also inside `DATABASE_URL` | `SecureP@ssw0rd123` |
 | `JWT_SECRET` | JWT signing secret. Its length is not checked: use 32+ random characters (`openssl rand -hex 32`). With `NODE_ENV=production` the backend refuses the published placeholders (the env.ts default and both `.env.example` values) and an empty or whitespace-only value | `a1b2c3d4...` |
-| `NODE_ENV` | Environment mode | `production` |
 
 #### Optional Variables
 
 | Variable | Description | Default |
 |----------|-------------|---------|
+| `NODE_ENV` | Environment mode | `development` (both compose files set `production`) |
 | `JWT_ACCESS_EXPIRES_IN` | Access token expiry | `15m` |
 | `JWT_REFRESH_EXPIRES_IN` | Refresh token expiry | `7d` |
 | `TRUST_PROXY` | Reverse proxies whose `X-Forwarded-For` is believed: `0` none, a hop count, or proxy addresses / CIDR ranges (`true` refused at startup). See 4.4 Rate Limiting | `0` (`1` in `docker-compose.prod.yml`) |
@@ -244,17 +248,16 @@ curl -I http://localhost:3001
 | `LYCHEE_EXCLUDE_HOSTS` | Hostnames the link check (lychee) must not request, comma-separated; a hostname also covers its subdomains. Hostnames only (no scheme, path, port or wildcard): any other value refuses to start. Links on these hosts are not checked, and the scan result says how many were left out. Set it on the scanner service | empty (none) |
 | `GITHUB_CLIENT_ID` | GitHub OAuth client ID | - |
 | `GITHUB_CLIENT_SECRET` | GitHub OAuth secret | - |
-| `GOOGLE_CLIENT_ID` | Google OAuth client ID | - |
-| `GOOGLE_CLIENT_SECRET` | Google OAuth secret | - |
-| `SMTP_HOST` | Email server hostname | - |
-| `SMTP_PORT` | Email server port | `587` |
 
 #### Production URLs
 
 ```bash
-NEXT_PUBLIC_API_URL=https://api.yourdomain.com
-NEXT_PUBLIC_DASHBOARD_URL=https://app.yourdomain.com
+NEXT_PUBLIC_API_URL=https://api.yourdomain.com/api/v1
 ```
+
+`NEXT_PUBLIC_API_URL` is baked into the dashboard at build time. `docker-compose.yml` passes it as a build arg
+fixed to `http://localhost:${BACKEND_PORT:-4000}/api/v1` (setting it in `.env` has no effect there);
+`docker-compose.prod.yml` builds it from `PUBLIC_BASE_URL` plus `/api/v1`.
 
 ### 4.2 Database Configuration
 
@@ -281,7 +284,7 @@ postgresql://codehardener:${DB_PASSWORD}@postgres:5432/codehardener
 Configure allowed origins in the backend environment:
 
 ```bash
-CORS_ORIGINS=https://yourdomain.com,https://app.yourdomain.com
+CORS_ORIGIN=https://yourdomain.com,https://app.yourdomain.com
 ```
 
 ### 4.4 Rate Limiting
@@ -315,10 +318,10 @@ quota (free plan: 200 scans a month). Badges have no limit of their own.
 
 ```bash
 # Start with hot-reload
-docker-compose up
+docker compose up
 
 # Rebuild after code changes
-docker-compose up --build
+docker compose up --build
 ```
 
 ### 5.2 Production Deployment
@@ -330,22 +333,17 @@ docker-compose up --build
 export NODE_ENV=production
 
 # Pull latest images (if using registry)
-docker-compose pull
+docker compose pull
 
 # Deploy with zero downtime
-docker-compose up -d --no-deps --build backend
-docker-compose up -d --no-deps --build dashboard
+docker compose up -d --no-deps --build backend
+docker compose up -d --no-deps --build dashboard
 ```
 
 #### Using Docker Swarm
 
-```bash
-# Initialize swarm
-docker swarm init
-
-# Deploy stack
-docker stack deploy -c docker-compose.yml codehardener
-```
+Not supported by the shipped compose files: `dashboard` has only `build:` (no `image:`), which swarm ignores, and
+the services use `depends_on` conditions, which `docker stack deploy` does not support. Use Docker Compose (above).
 
 ### 5.3 Reverse Proxy Configuration (nginx)
 
@@ -425,32 +423,32 @@ sudo systemctl status certbot.timer
 
 ```bash
 # Start all services
-docker-compose up -d
+docker compose up -d
 
 # Stop all services
-docker-compose down
+docker compose down
 
 # Restart specific service
-docker-compose restart backend
+docker compose restart backend
 
 # View logs
-docker-compose logs -f [service_name]
+docker compose logs -f [service_name]
 
-# Scale a service (if needed)
-docker-compose up -d --scale backend=3
+# Scaling (--scale) is not supported by the shipped compose file: backend publishes a
+# fixed host port, and the scanner runs one container per scan_targets volume
 ```
 
 ### 6.2 Health Checks
 
 ```bash
 # Check all services
-docker-compose ps
+docker compose ps
 
 # API health endpoint
 curl http://localhost:4000/health
 
 # Database connectivity
-docker exec codehardener-db pg_isready -U codehardener
+docker compose exec postgres pg_isready -U codehardener
 ```
 
 ### 6.3 User Management
@@ -458,21 +456,18 @@ docker exec codehardener-db pg_isready -U codehardener
 Users are managed through the API. Common operations:
 
 ```bash
-# Create admin user (via database)
-docker exec -it codehardener-db psql -U codehardener -c "
-INSERT INTO users (email, password_hash, role, verified)
-VALUES ('admin@example.com', '\$2b\$12\$...', 'admin', true);
-"
+# Create a user account (or use "Sign up" on the dashboard login page)
+curl -X POST http://localhost:4000/api/v1/auth/register \
+  -H "Content-Type: application/json" \
+  -d '{"email":"admin@example.com","password":"<8+ characters>","name":"Admin"}'
 
 # List users
-docker exec -it codehardener-db psql -U codehardener -c "
-SELECT id, email, role, created_at FROM users;
+docker compose exec postgres psql -U codehardener -c "
+SELECT id, email, email_verified, created_at FROM users;
 "
 
-# Disable user
-docker exec -it codehardener-db psql -U codehardener -c "
-UPDATE users SET active = false WHERE email = 'user@example.com';
-"
+# There is no admin role or disable flag in 0.2.2. A signed-in user can erase their own
+# account and data: DELETE /api/v1/gdpr/erase with header X-Confirm-Erasure: DELETE-ALL-MY-DATA
 ```
 
 ### 6.4 API Key Management
@@ -483,12 +478,12 @@ revoke keys from a signed-in session (dashboard Settings → API Keys, or the `/
 
 ```bash
 # List API keys (prefix only shown)
-docker exec -it codehardener-db psql -U codehardener -c "
+docker compose exec postgres psql -U codehardener -c "
 SELECT id, key_prefix, name, created_at, last_used_at FROM api_keys;
 "
 
 # Revoke API key
-docker exec -it codehardener-db psql -U codehardener -c "
+docker compose exec postgres psql -U codehardener -c "
 UPDATE api_keys SET is_active = false WHERE id = 'key-id';
 "
 ```
@@ -504,23 +499,23 @@ UPDATE api_keys SET is_active = false WHERE id = 'key-id';
 docker stats
 
 # Container resource usage
-docker-compose top
+docker compose top
 ```
 
 ### 7.2 Log Management
 
 ```bash
 # View all logs
-docker-compose logs
+docker compose logs
 
 # Follow specific service logs
-docker-compose logs -f backend
+docker compose logs -f backend
 
 # Export logs to file
-docker-compose logs > logs.txt
+docker compose logs > logs.txt
 
 # Tail last 100 lines
-docker-compose logs --tail=100 backend
+docker compose logs --tail=100 backend
 ```
 
 ### 7.3 Application Metrics
@@ -529,27 +524,27 @@ The API exposes health and metrics at:
 
 | Endpoint | Purpose |
 |----------|---------|
-| `GET /health` | Basic health check |
-| `GET /health/ready` | Readiness check (includes DB) |
-| `GET /health/live` | Liveness check |
+| `GET /health` | Basic health check (liveness) |
+| `GET /ready` | Readiness check: 200 `healthy`, or 503 `degraded` when the database is unreachable (the only dependency checked) |
+| `GET /live` | Liveness check (plain-text `OK`) |
 
 ### 7.4 Database Monitoring
 
 ```bash
 # Connection count
-docker exec codehardener-db psql -U codehardener -c "
+docker compose exec postgres psql -U codehardener -c "
 SELECT count(*) FROM pg_stat_activity WHERE datname = 'codehardener';
 "
 
 # Table sizes
-docker exec codehardener-db psql -U codehardener -c "
+docker compose exec postgres psql -U codehardener -c "
 SELECT relname, pg_size_pretty(pg_total_relation_size(relid))
 FROM pg_catalog.pg_statio_user_tables
 ORDER BY pg_total_relation_size(relid) DESC;
 "
 
 # Slow queries (if pg_stat_statements enabled)
-docker exec codehardener-db psql -U codehardener -c "
+docker compose exec postgres psql -U codehardener -c "
 SELECT query, calls, mean_exec_time
 FROM pg_stat_statements
 ORDER BY mean_exec_time DESC LIMIT 10;
@@ -569,10 +564,10 @@ ORDER BY mean_exec_time DESC LIMIT 10;
 mkdir -p /backups/codehardener
 
 # Full database backup
-docker exec codehardener-db pg_dump -U codehardener -Fc codehardener > /backups/codehardener/backup-$(date +%Y%m%d-%H%M%S).dump
+docker compose exec -T postgres pg_dump -U codehardener -Fc codehardener > /backups/codehardener/backup-$(date +%Y%m%d-%H%M%S).dump
 
 # Schema only
-docker exec codehardener-db pg_dump -U codehardener --schema-only codehardener > /backups/codehardener/schema.sql
+docker compose exec -T postgres pg_dump -U codehardener --schema-only codehardener > /backups/codehardener/schema.sql
 ```
 
 #### Automated Backup Script
@@ -585,8 +580,11 @@ BACKUP_DIR="/backups/codehardener"
 RETENTION_DAYS=30
 TIMESTAMP=$(date +%Y%m%d-%H%M%S)
 
+# Run from the clone directory (docker compose reads its docker-compose.yml)
+cd /path/to/bulletproof-codehardener
+
 # Create backup
-docker exec codehardener-db pg_dump -U codehardener -Fc codehardener > "$BACKUP_DIR/backup-$TIMESTAMP.dump"
+docker compose exec -T postgres pg_dump -U codehardener -Fc codehardener > "$BACKUP_DIR/backup-$TIMESTAMP.dump"
 
 # Compress
 gzip "$BACKUP_DIR/backup-$TIMESTAMP.dump"
@@ -608,20 +606,20 @@ Add to crontab:
 
 ```bash
 # Stop application
-docker-compose stop backend dashboard
+docker compose stop backend dashboard
 
 # Restore from backup
-docker exec -i codehardener-db pg_restore -U codehardener -d codehardener --clean < /backups/codehardener/backup-YYYYMMDD-HHMMSS.dump
+docker compose exec -T postgres pg_restore -U codehardener -d codehardener --clean < /backups/codehardener/backup-YYYYMMDD-HHMMSS.dump
 
 # Restart application
-docker-compose up -d
+docker compose up -d
 ```
 
 ### 8.3 Volume Backup
 
 ```bash
-# Backup Docker volumes
-docker run --rm -v codehardener_postgres_data:/data -v /backups:/backup alpine \
+# Backup Docker volumes (the prefix is the Compose project name, by default the clone directory)
+docker run --rm -v bulletproof-codehardener_postgres_data:/data -v /backups:/backup alpine \
   tar czf /backup/postgres-volume-$(date +%Y%m%d).tar.gz /data
 ```
 
@@ -679,16 +677,9 @@ services:
 
 ### 9.4 Database Security
 
-```sql
--- Enable row-level security
-ALTER TABLE projects ENABLE ROW LEVEL SECURITY;
-ALTER TABLE scans ENABLE ROW LEVEL SECURITY;
-ALTER TABLE findings ENABLE ROW LEVEL SECURITY;
-
--- Create security policies
-CREATE POLICY user_isolation ON projects
-    USING (user_id = current_setting('app.current_user_id')::uuid);
-```
+Row-level security is already enabled and forced on `projects`, `scans`, `findings`, `attestations`, `api_keys` and
+`policies` by `postgres/migrations/010b_row_level_security.sql`, with policies keyed on `current_app_user_id()`
+(the `app.user_id` session setting). There is nothing to add.
 
 ### 9.5 Secrets Management
 
@@ -712,14 +703,14 @@ vault kv get secret/codehardener/production
 
 ```bash
 # Check logs
-docker-compose logs [service_name]
+docker compose logs [service_name]
 
 # Check container status
-docker inspect codehardener-[service]
+docker inspect $(docker compose ps -q [service_name])
 
 # Common fixes:
 # - Verify .env file exists and has correct values
-# - Check port conflicts: lsof -i :3000
+# - Check port conflicts: lsof -i :4000 (also 3001, 5432, 6379, 5678)
 # - Verify Docker is running: systemctl status docker
 ```
 
@@ -727,13 +718,13 @@ docker inspect codehardener-[service]
 
 ```bash
 # Test database connectivity
-docker exec codehardener-db pg_isready -U codehardener
+docker compose exec postgres pg_isready -U codehardener
 
-# Check DATABASE_URL format
-echo $DATABASE_URL
+# Check the DB_* settings the backend gets (docker-compose.yml sets DB_HOST/DB_PORT/DB_USER/DB_NAME, not DATABASE_URL)
+docker compose exec backend env | grep -E '^DB_(HOST|PORT|USER|NAME)='
 
 # Verify database exists
-docker exec codehardener-db psql -U codehardener -c '\l'
+docker compose exec postgres psql -U codehardener -c '\l'
 ```
 
 #### Authentication Errors
@@ -766,27 +757,27 @@ docker stats --no-stream
 
 ```bash
 # Search for errors
-docker-compose logs | grep -i error
+docker compose logs | grep -i error
 
 # Search for specific user activity
-docker-compose logs backend | grep "user@example.com"
+docker compose logs backend | grep "user@example.com"
 
 # Export logs for analysis
-docker-compose logs --since 24h > logs-24h.txt
+docker compose logs --since 24h > logs-24h.txt
 ```
 
 ### 10.3 Performance Issues
 
 ```bash
 # Check slow queries
-docker exec codehardener-db psql -U codehardener -c "
+docker compose exec postgres psql -U codehardener -c "
 SELECT pid, now() - pg_stat_activity.query_start AS duration, query
 FROM pg_stat_activity
 WHERE state = 'active' AND now() - pg_stat_activity.query_start > interval '5 seconds';
 "
 
 # Analyze table performance
-docker exec codehardener-db psql -U codehardener -c "
+docker compose exec postgres psql -U codehardener -c "
 ANALYZE VERBOSE;
 "
 ```
@@ -804,10 +795,10 @@ ANALYZE VERBOSE;
 git pull origin main
 
 # Rebuild containers
-docker-compose build --no-cache
+docker compose build --no-cache
 
 # Deploy with minimal downtime
-docker-compose up -d
+docker compose up -d
 ```
 
 #### Updating Dependencies
@@ -824,13 +815,13 @@ cd dashboard && npm update && npm audit fix
 
 ```bash
 # Vacuum and analyze
-docker exec codehardener-db psql -U codehardener -c "VACUUM ANALYZE;"
+docker compose exec postgres psql -U codehardener -c "VACUUM ANALYZE;"
 
 # Reindex
-docker exec codehardener-db psql -U codehardener -c "REINDEX DATABASE codehardener;"
+docker compose exec postgres psql -U codehardener -c "REINDEX DATABASE codehardener;"
 
 # Check for bloat
-docker exec codehardener-db psql -U codehardener -c "
+docker compose exec postgres psql -U codehardener -c "
 SELECT schemaname, relname, n_dead_tup
 FROM pg_stat_user_tables
 ORDER BY n_dead_tup DESC LIMIT 10;
@@ -885,10 +876,6 @@ codehardener/
 │   │   └── index.ts      # Entry point
 │   ├── Dockerfile
 │   └── package.json
-│   ├── src/app/          # App router pages
-│   ├── src/components/   # React components
-│   ├── Dockerfile
-│   └── package.json
 ├── dashboard/            # Next.js dashboard
 │   ├── src/app/          # App router pages
 │   ├── src/components/   # React components
@@ -897,7 +884,7 @@ codehardener/
 ├── postgres/             # Database init scripts
 │   └── init.sql
 ├── docs/                 # Documentation
-├── reports/              # Security scan reports
+├── reports/              # Generated scan output (git-ignored; not in a fresh clone)
 ├── docker-compose.yml    # Container orchestration
 ├── .env.example          # Environment template
 ├── SECURITY.md           # Security documentation
@@ -908,16 +895,16 @@ codehardener/
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| POST | /auth/register | User registration |
-| POST | /auth/login | User login |
-| POST | /auth/refresh | Refresh token |
-| GET | /projects | List projects |
-| POST | /projects | Create project |
-| GET | /projects/:id | Get project details |
-| POST | /scans | Start new scan |
-| GET | /scans/:id | Get scan results |
-| GET | /findings | List findings |
-| GET | /attestations/:id | Get attestation |
+| POST | /api/v1/auth/register | User registration |
+| POST | /api/v1/auth/login | User login |
+| POST | /api/v1/auth/refresh | Refresh token |
+| GET | /api/v1/projects | List projects |
+| POST | /api/v1/projects | Create project |
+| GET | /api/v1/projects/:id | Get project details |
+| POST | /api/v1/scans | Start new scan |
+| GET | /api/v1/scans/:id | Get scan results |
+| GET | /api/v1/findings | List findings |
+| GET | /api/v1/attestations/:id | Get attestation |
 
 ### C. Environment Variable Reference
 
@@ -926,7 +913,7 @@ See `.env.example` for complete list.
 ### D. Support
 
 - **Documentation**: https://yourdomain.com/docs
-- **GitHub Issues**: https://github.com/youorg/codehardener/issues
+- **GitHub Issues**: https://github.com/BulletproofSoftwareAI/bulletproof-codehardener/issues
 - **Email**: support@yourdomain.com
 
 ---

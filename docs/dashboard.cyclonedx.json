@@ -2,29 +2,29 @@
   "$schema": "http://cyclonedx.org/schema/bom-1.5.schema.json",
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
-  "serialNumber": "urn:uuid:8aca1cda-418f-432b-9a9f-0a7ebcd5ba16",
+  "serialNumber": "urn:uuid:14659cec-41de-4278-84be-114c4e97500d",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-07-24T22:33:40.068Z",
+    "timestamp": "2026-11-30T15:08:50.822Z",
     "lifecycles": [
       {
-        "phase": "build"
+        "phase": "pre-build"
       }
     ],
     "tools": [
       {
         "vendor": "npm",
         "name": "cli",
-        "version": "11.12.1"
+        "version": "11.20.0"
       }
     ],
     "component": {
-      "bom-ref": "codehardener-dashboard@0.1.0",
+      "bom-ref": "codehardener-dashboard@0.2.2",
       "type": "library",
       "name": "dashboard",
-      "version": "0.1.0",
+      "version": "0.2.2",
       "scope": "required",
-      "purl": "pkg:npm/codehardener-dashboard@0.1.0",
+      "purl": "pkg:npm/codehardener-dashboard@0.2.2",
       "properties": [
         {
           "name": "cdx:npm:package:private",
@@ -36,111 +36,17 @@
   },
   "components": [
     {
-      "bom-ref": "@babel/runtime@7.28.6",
-      "type": "library",
-      "name": "@babel/runtime",
-      "version": "7.28.6",
-      "scope": "required",
-      "author": "The Babel Team (https://babel.dev/team)",
-      "description": "babel's modular runtime helpers",
-      "purl": "pkg:npm/%40babel/runtime@7.28.6",
-      "properties": [],
-      "externalReferences": [
-        {
-          "type": "distribution",
-          "url": "https://registry.npmjs.org/@babel/runtime/-/runtime-7.28.6.tgz"
-        },
-        {
-          "type": "vcs",
-          "url": "https://github.com/babel/babel.git"
-        },
-        {
-          "type": "website",
-          "url": "https://babel.dev/docs/en/next/babel-runtime"
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "d3959091da4bf42388333e0b8d3c46a4f342765a728a62a9a583682790e2e4450e6e27e5f2de2db8bb94041644a682d83a67ef216aeca7d7c29741e83d155374"
-        }
-      ],
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ]
-    },
-    {
-      "bom-ref": "@emnapi/runtime@1.11.2",
-      "type": "library",
-      "name": "@emnapi/runtime",
-      "version": "1.11.2",
-      "scope": "optional",
-      "author": "toyobayashi",
-      "description": "emnapi runtime",
-      "purl": "pkg:npm/%40emnapi/runtime@1.11.2",
-      "properties": [
-        {
-          "name": "cdx:npm:package:development",
-          "value": "true"
-        },
-        {
-          "name": "cdx:npm:package:extraneous",
-          "value": "true"
-        }
-      ],
-      "externalReferences": [
-        {
-          "type": "distribution",
-          "url": "https://registry.npmjs.org/@emnapi/runtime/-/runtime-1.11.2.tgz"
-        },
-        {
-          "type": "vcs",
-          "url": "git+https://github.com/toyobayashi/emnapi.git"
-        },
-        {
-          "type": "website",
-          "url": "https://github.com/toyobayashi/emnapi#readme"
-        },
-        {
-          "type": "issue-tracker",
-          "url": "https://github.com/toyobayashi/emnapi/issues"
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "9323a5dd7d03b93893d61d9fb7caf67d83bc258b54f5af578acff305288602b35a6a008e5b1f74375936c31a75f1ccc50c7f8e81c5866f964ffd732dddd7323c"
-        }
-      ],
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ]
-    },
-    {
       "bom-ref": "@img/colour@1.1.0",
       "type": "library",
       "name": "@img/colour",
       "version": "1.1.0",
       "scope": "optional",
-      "description": "The ESM-only 'color' package made compatible for use with CommonJS runtimes",
       "purl": "pkg:npm/%40img/colour@1.1.0",
       "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
           "url": "https://registry.npmjs.org/@img/colour/-/colour-1.1.0.tgz"
-        },
-        {
-          "type": "vcs",
-          "url": "git+https://github.com/lovell/colour.git"
         }
       ],
       "hashes": [
@@ -158,33 +64,23 @@
       ]
     },
     {
-      "bom-ref": "@img/sharp-darwin-arm64@0.35.3",
+      "bom-ref": "@img/sharp-darwin-arm64@0.35.5",
       "type": "library",
       "name": "@img/sharp-darwin-arm64",
-      "version": "0.35.3",
+      "version": "0.35.5",
       "scope": "optional",
-      "author": "Lovell Fuller <npm@lovell.info>",
-      "description": "Prebuilt sharp for use with macOS 64-bit ARM",
-      "purl": "pkg:npm/%40img/sharp-darwin-arm64@0.35.3",
+      "purl": "pkg:npm/%40img/sharp-darwin-arm64@0.35.5",
       "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/@img/sharp-darwin-arm64/-/sharp-darwin-arm64-0.35.3.tgz"
-        },
-        {
-          "type": "vcs",
-          "url": "git+https://github.com/lovell/sharp.git"
-        },
-        {
-          "type": "website",
-          "url": "https://sharp.pixelplumbing.com"
+          "url": "https://registry.npmjs.org/@img/sharp-darwin-arm64/-/sharp-darwin-arm64-0.35.5.tgz"
         }
       ],
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "44c9c55fb610b0ca21ee559f70ce0d1071f29815ffacbb8a34f54cf385c4f4e34f71a4820e013b087207a5280f70edb1711b61801cb51df34edf5f66c2120092"
+          "content": "411525150d16c6f756caaa86fd6b48de2ba97c3e6b0739821d749d3ec63dd6c02d56d4e8ed0e1c6facce71c67782a12a92bd1fd40b357a12ea984a43b117fe96"
         }
       ],
       "licenses": [
@@ -196,33 +92,79 @@
       ]
     },
     {
-      "bom-ref": "@img/sharp-libvips-darwin-arm64@1.3.2",
+      "bom-ref": "@img/sharp-darwin-x64@0.35.5",
       "type": "library",
-      "name": "@img/sharp-libvips-darwin-arm64",
-      "version": "1.3.2",
+      "name": "@img/sharp-darwin-x64",
+      "version": "0.35.5",
       "scope": "optional",
-      "author": "Lovell Fuller <npm@lovell.info>",
-      "description": "Prebuilt libvips and dependencies for use with sharp on macOS 64-bit ARM",
-      "purl": "pkg:npm/%40img/sharp-libvips-darwin-arm64@1.3.2",
+      "purl": "pkg:npm/%40img/sharp-darwin-x64@0.35.5",
       "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/@img/sharp-libvips-darwin-arm64/-/sharp-libvips-darwin-arm64-1.3.2.tgz"
-        },
-        {
-          "type": "vcs",
-          "url": "git+https://github.com/lovell/sharp-libvips.git"
-        },
-        {
-          "type": "website",
-          "url": "https://sharp.pixelplumbing.com"
+          "url": "https://registry.npmjs.org/@img/sharp-darwin-x64/-/sharp-darwin-x64-0.35.5.tgz"
         }
       ],
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "f49eb2a591694018f862778f1a8abf4b7f30ea7cfebea8395992eb2c663862e49e99d32ae3b18c2c13cee36333c1d1b0a60fda819ef1cd97051dae3cc65cb07e"
+          "content": "f81476e794610e5a72814a4e73f25db759d3e834375c6fc4468e706dc74e7f9437db474ab4f08a3cb4752c9b3d5465d168c6bc975b946b4b6408d397880c5953"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ]
+    },
+    {
+      "bom-ref": "@img/sharp-freebsd-wasm32@0.35.5",
+      "type": "library",
+      "name": "@img/sharp-freebsd-wasm32",
+      "version": "0.35.5",
+      "scope": "optional",
+      "purl": "pkg:npm/%40img/sharp-freebsd-wasm32@0.35.5",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@img/sharp-freebsd-wasm32/-/sharp-freebsd-wasm32-0.35.5.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "63fcfdd67119e2e2015f95f79df4e8be353d94734a1586cbda5a4708b54d99740ad3754866f5c106dd0ac5b3c6a7649d19217eda6414e1efa141a58eb7cea203"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ]
+    },
+    {
+      "bom-ref": "@img/sharp-libvips-darwin-arm64@1.3.4",
+      "type": "library",
+      "name": "@img/sharp-libvips-darwin-arm64",
+      "version": "1.3.4",
+      "scope": "optional",
+      "purl": "pkg:npm/%40img/sharp-libvips-darwin-arm64@1.3.4",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@img/sharp-libvips-darwin-arm64/-/sharp-libvips-darwin-arm64-1.3.4.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "e51f3d9c162245d5254962713e13be195b5a5f35d2c4a9d1bbfc6a327dca4c0dcbf4407d3b2fcff8d9f67f6be584fb94772fd9bac6f60daadbc93a4609f103bb"
         }
       ],
       "licenses": [
@@ -234,42 +176,499 @@
       ]
     },
     {
-      "bom-ref": "@img/sharp-wasm32@0.35.3",
+      "bom-ref": "@img/sharp-libvips-darwin-x64@1.3.4",
       "type": "library",
-      "name": "@img/sharp-wasm32",
-      "version": "0.35.3",
+      "name": "@img/sharp-libvips-darwin-x64",
+      "version": "1.3.4",
       "scope": "optional",
-      "author": "Lovell Fuller <npm@lovell.info>",
-      "description": "Prebuilt sharp for use with WebAssembly",
-      "purl": "pkg:npm/%40img/sharp-wasm32@0.35.3",
-      "properties": [
-        {
-          "name": "cdx:npm:package:development",
-          "value": "true"
-        },
-        {
-          "name": "cdx:npm:package:extraneous",
-          "value": "true"
-        }
-      ],
+      "purl": "pkg:npm/%40img/sharp-libvips-darwin-x64@1.3.4",
+      "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/@img/sharp-wasm32/-/sharp-wasm32-0.35.3.tgz"
-        },
-        {
-          "type": "vcs",
-          "url": "git+https://github.com/lovell/sharp.git"
-        },
-        {
-          "type": "website",
-          "url": "https://sharp.pixelplumbing.com"
+          "url": "https://registry.npmjs.org/@img/sharp-libvips-darwin-x64/-/sharp-libvips-darwin-x64-1.3.4.tgz"
         }
       ],
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "719d1791c606a47664a96ea20a4a93726502d020fd0e10f977fa9e6656647d1067e869c79e26572d4a39fbdc70f08bfbe9813a2d014df5834194a4447021bbeb"
+          "content": "891d8e287f34ca2d14f9d529972877ff176916fa6ce98902c2c5de9c8271ab1475bfda3ec6d29319b4bd1fb729b3ed95c6373c0758fdea9ef93664c68c886da5"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "LGPL-3.0-or-later"
+          }
+        }
+      ]
+    },
+    {
+      "bom-ref": "@img/sharp-libvips-linux-arm@1.3.4",
+      "type": "library",
+      "name": "@img/sharp-libvips-linux-arm",
+      "version": "1.3.4",
+      "scope": "optional",
+      "purl": "pkg:npm/%40img/sharp-libvips-linux-arm@1.3.4",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@img/sharp-libvips-linux-arm/-/sharp-libvips-linux-arm-1.3.4.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "2e646d4ec387baf336fb094ed836f7eddc7932266107416f4ae9dc8b0e3c62374e919cfd2808916e6f2e8de30e03520daa67a2e4d6a91716042b50f565289d9b"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "LGPL-3.0-or-later"
+          }
+        }
+      ]
+    },
+    {
+      "bom-ref": "@img/sharp-libvips-linux-arm64@1.3.4",
+      "type": "library",
+      "name": "@img/sharp-libvips-linux-arm64",
+      "version": "1.3.4",
+      "scope": "optional",
+      "purl": "pkg:npm/%40img/sharp-libvips-linux-arm64@1.3.4",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@img/sharp-libvips-linux-arm64/-/sharp-libvips-linux-arm64-1.3.4.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "6377605ffea513642141bf86c72d166717e0f4c126fc90636a66694b622494fef1210a0a378873026eca70c546b5a543b779de13d38a042eef01fa2703f2ebd4"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "LGPL-3.0-or-later"
+          }
+        }
+      ]
+    },
+    {
+      "bom-ref": "@img/sharp-libvips-linux-ppc64@1.3.4",
+      "type": "library",
+      "name": "@img/sharp-libvips-linux-ppc64",
+      "version": "1.3.4",
+      "scope": "optional",
+      "purl": "pkg:npm/%40img/sharp-libvips-linux-ppc64@1.3.4",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@img/sharp-libvips-linux-ppc64/-/sharp-libvips-linux-ppc64-1.3.4.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "2dee9ba01f136a2d0d8acfa02312292b1ebc50355522a751f138a7e587f5cf62c92502c326f08346a46efa30b6a82a03f9e2289a89e63b0078b26051c5f56961"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "LGPL-3.0-or-later"
+          }
+        }
+      ]
+    },
+    {
+      "bom-ref": "@img/sharp-libvips-linux-riscv64@1.3.4",
+      "type": "library",
+      "name": "@img/sharp-libvips-linux-riscv64",
+      "version": "1.3.4",
+      "scope": "optional",
+      "purl": "pkg:npm/%40img/sharp-libvips-linux-riscv64@1.3.4",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@img/sharp-libvips-linux-riscv64/-/sharp-libvips-linux-riscv64-1.3.4.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "6879242041cf45d4047a024ddb430b986b71603f51db042bdc2c2975d9eee7e60a32de94cdac7b4bd879829653a3cc32ac6b994a57d0eb739ebcbe664f2382ed"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "LGPL-3.0-or-later"
+          }
+        }
+      ]
+    },
+    {
+      "bom-ref": "@img/sharp-libvips-linux-s390x@1.3.4",
+      "type": "library",
+      "name": "@img/sharp-libvips-linux-s390x",
+      "version": "1.3.4",
+      "scope": "optional",
+      "purl": "pkg:npm/%40img/sharp-libvips-linux-s390x@1.3.4",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@img/sharp-libvips-linux-s390x/-/sharp-libvips-linux-s390x-1.3.4.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "adafe607a32290448350eed883e322f796c505bf46b0e6d446e8673afdceaa49e319ef6c66b1bcb427bdab4c52206aed2e0be0c3480a9c559c2b86e54a040eb9"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "LGPL-3.0-or-later"
+          }
+        }
+      ]
+    },
+    {
+      "bom-ref": "@img/sharp-libvips-linux-x64@1.3.4",
+      "type": "library",
+      "name": "@img/sharp-libvips-linux-x64",
+      "version": "1.3.4",
+      "scope": "optional",
+      "purl": "pkg:npm/%40img/sharp-libvips-linux-x64@1.3.4",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@img/sharp-libvips-linux-x64/-/sharp-libvips-linux-x64-1.3.4.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "189fff4925db9f04837acd36ba60779c324b15c433c3c6b5f15f1fca1aabead579d79b4e10c7489a38f18f502869f311cf9e85dcf1e07ed9e3d5010a494d7393"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "LGPL-3.0-or-later"
+          }
+        }
+      ]
+    },
+    {
+      "bom-ref": "@img/sharp-libvips-linuxmusl-arm64@1.3.4",
+      "type": "library",
+      "name": "@img/sharp-libvips-linuxmusl-arm64",
+      "version": "1.3.4",
+      "scope": "optional",
+      "purl": "pkg:npm/%40img/sharp-libvips-linuxmusl-arm64@1.3.4",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@img/sharp-libvips-linuxmusl-arm64/-/sharp-libvips-linuxmusl-arm64-1.3.4.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "86fba5170b6351c6a0b22b3a041c47c061705a83598e062650b195ad97327cd6e303c84a20b6d1c46835e7fef0e470f25c75d4a2cfe3e9b6805aa9c2c90d8358"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "LGPL-3.0-or-later"
+          }
+        }
+      ]
+    },
+    {
+      "bom-ref": "@img/sharp-libvips-linuxmusl-x64@1.3.4",
+      "type": "library",
+      "name": "@img/sharp-libvips-linuxmusl-x64",
+      "version": "1.3.4",
+      "scope": "optional",
+      "purl": "pkg:npm/%40img/sharp-libvips-linuxmusl-x64@1.3.4",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@img/sharp-libvips-linuxmusl-x64/-/sharp-libvips-linuxmusl-x64-1.3.4.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "eb35ca784fe9dfd2350260377091b7e5ec8118da8d75d2e75178e1c019ec1a314f5aa7f954a903044a9a1243c3a1312d931c22dafbfc4dcaf6983c8fe12a3b16"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "LGPL-3.0-or-later"
+          }
+        }
+      ]
+    },
+    {
+      "bom-ref": "@img/sharp-linux-arm@0.35.5",
+      "type": "library",
+      "name": "@img/sharp-linux-arm",
+      "version": "0.35.5",
+      "scope": "optional",
+      "purl": "pkg:npm/%40img/sharp-linux-arm@0.35.5",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@img/sharp-linux-arm/-/sharp-linux-arm-0.35.5.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "2c46972b659d5d52b9ca4730d1bb96c8f32c98b2cbdafa472c3eb2acd496f891842f70593c0e2da4a37a89a31ce00c534c0a1a5ffb14d6b38be7595c233e3c65"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ]
+    },
+    {
+      "bom-ref": "@img/sharp-linux-arm64@0.35.5",
+      "type": "library",
+      "name": "@img/sharp-linux-arm64",
+      "version": "0.35.5",
+      "scope": "optional",
+      "purl": "pkg:npm/%40img/sharp-linux-arm64@0.35.5",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@img/sharp-linux-arm64/-/sharp-linux-arm64-0.35.5.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "2d8571e494ec38cd820739b1ade87e9e5eb8ff71fa5dbd3d8922e49ea1f8ef3d93d83145c437852cfe72e1d2707ba1fbb864251cfc8412d22aca8dc362c47075"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ]
+    },
+    {
+      "bom-ref": "@img/sharp-linux-ppc64@0.35.5",
+      "type": "library",
+      "name": "@img/sharp-linux-ppc64",
+      "version": "0.35.5",
+      "scope": "optional",
+      "purl": "pkg:npm/%40img/sharp-linux-ppc64@0.35.5",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@img/sharp-linux-ppc64/-/sharp-linux-ppc64-0.35.5.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "415c4002af1ebd5448f626b6bea830ae65ae727e437eff89756ce3ef9a43f289872cf48fedff29db43bc8f1ce309cb8211010eb583995265f5864899d2475ebc"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ]
+    },
+    {
+      "bom-ref": "@img/sharp-linux-riscv64@0.35.5",
+      "type": "library",
+      "name": "@img/sharp-linux-riscv64",
+      "version": "0.35.5",
+      "scope": "optional",
+      "purl": "pkg:npm/%40img/sharp-linux-riscv64@0.35.5",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@img/sharp-linux-riscv64/-/sharp-linux-riscv64-0.35.5.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "2ed76b79782e69abca3833c87f327891f7f1ed436dd689b0b4ad2b721e0405b6d24d73e7c5699849ac9774b270d1f27343dee41edd602ffca1e2dbd4fa70b245"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ]
+    },
+    {
+      "bom-ref": "@img/sharp-linux-s390x@0.35.5",
+      "type": "library",
+      "name": "@img/sharp-linux-s390x",
+      "version": "0.35.5",
+      "scope": "optional",
+      "purl": "pkg:npm/%40img/sharp-linux-s390x@0.35.5",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@img/sharp-linux-s390x/-/sharp-linux-s390x-0.35.5.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "5196ac4ce162633a2d4ec18e0aee3605f5333fa4eee83a3ff78ee2466d51b0b2af965971c06727e11376ecb89b19671e8b1e18f8f9b0de3b274dc0902205a3a8"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ]
+    },
+    {
+      "bom-ref": "@img/sharp-linux-x64@0.35.5",
+      "type": "library",
+      "name": "@img/sharp-linux-x64",
+      "version": "0.35.5",
+      "scope": "optional",
+      "purl": "pkg:npm/%40img/sharp-linux-x64@0.35.5",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@img/sharp-linux-x64/-/sharp-linux-x64-0.35.5.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "4b116d2d378922784003d43cdfa92ec76bd935e381404c7ae7caaf6dba1949caf4c08011ca6dc8706996ecaa550f9b1b560d0e8f2fae74541d6b2608672a0da2"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ]
+    },
+    {
+      "bom-ref": "@img/sharp-linuxmusl-arm64@0.35.5",
+      "type": "library",
+      "name": "@img/sharp-linuxmusl-arm64",
+      "version": "0.35.5",
+      "scope": "optional",
+      "purl": "pkg:npm/%40img/sharp-linuxmusl-arm64@0.35.5",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@img/sharp-linuxmusl-arm64/-/sharp-linuxmusl-arm64-0.35.5.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "f476cc725988d7394d90546cdf3f7f781b438df0f4b0696b5f5cfa6f5ab09a2158e449432e1e010b42cf05d569ef3d435c588a9487339dff9996cb99ccbc50aa"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ]
+    },
+    {
+      "bom-ref": "@img/sharp-linuxmusl-x64@0.35.5",
+      "type": "library",
+      "name": "@img/sharp-linuxmusl-x64",
+      "version": "0.35.5",
+      "scope": "optional",
+      "purl": "pkg:npm/%40img/sharp-linuxmusl-x64@0.35.5",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@img/sharp-linuxmusl-x64/-/sharp-linuxmusl-x64-0.35.5.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "e0a3a986a074df91eb55da8b65f0a0333cc446b4249333b04619783809113b560295d6da163c925cc68ae77e0ca3457e2e776794993eb1b5322de53450bc83d4"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ]
+    },
+    {
+      "bom-ref": "@img/sharp-wasm32@0.35.5",
+      "type": "library",
+      "name": "@img/sharp-wasm32",
+      "version": "0.35.5",
+      "scope": "optional",
+      "purl": "pkg:npm/%40img/sharp-wasm32@0.35.5",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@img/sharp-wasm32/-/sharp-wasm32-0.35.5.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "3edb206b5b2ee2d431f8b2c5d44092f54ea7cf9926ad72a8e9755bb51e3c29edd9471c6069606eec80ed11ed6aba8f218aea709ba585ab15655da49fec820d19"
         }
       ],
       "licenses": [
@@ -279,29 +678,129 @@
       ]
     },
     {
-      "bom-ref": "@next/env@15.5.21",
+      "bom-ref": "@img/sharp-webcontainers-wasm32@0.35.5",
+      "type": "library",
+      "name": "@img/sharp-webcontainers-wasm32",
+      "version": "0.35.5",
+      "scope": "optional",
+      "purl": "pkg:npm/%40img/sharp-webcontainers-wasm32@0.35.5",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@img/sharp-webcontainers-wasm32/-/sharp-webcontainers-wasm32-0.35.5.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "85f845fc59a84324d4900d1b20a14eb70e77e8141278131ee8117a4325a5acfc53ef9e3e4c52da67bb0a2937efbccd322602a06984f09c508867f1ae0f0e5250"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ]
+    },
+    {
+      "bom-ref": "@img/sharp-win32-arm64@0.35.5",
+      "type": "library",
+      "name": "@img/sharp-win32-arm64",
+      "version": "0.35.5",
+      "scope": "optional",
+      "purl": "pkg:npm/%40img/sharp-win32-arm64@0.35.5",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@img/sharp-win32-arm64/-/sharp-win32-arm64-0.35.5.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "5f8b7b83eed90390ca6e50811171a352aa9e9a3e2f73320d1bfe6f885c002fc878377a987b28f0742bd12c78b811d39423ed99ed4165a7554cfa9fc0b84b66e9"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "Apache-2.0 AND LGPL-3.0-or-later"
+        }
+      ]
+    },
+    {
+      "bom-ref": "@img/sharp-win32-ia32@0.35.5",
+      "type": "library",
+      "name": "@img/sharp-win32-ia32",
+      "version": "0.35.5",
+      "scope": "optional",
+      "purl": "pkg:npm/%40img/sharp-win32-ia32@0.35.5",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@img/sharp-win32-ia32/-/sharp-win32-ia32-0.35.5.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "e599bcd8ba01738de78703726d9946ed8d4a3bffd986c9f7d3a7d0976f593ae4ad1cb193a370562fcdeaddcce75f4a68c5200cb982f53a7fc11c1c6405e2abe8"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "Apache-2.0 AND LGPL-3.0-or-later"
+        }
+      ]
+    },
+    {
+      "bom-ref": "@img/sharp-win32-x64@0.35.5",
+      "type": "library",
+      "name": "@img/sharp-win32-x64",
+      "version": "0.35.5",
+      "scope": "optional",
+      "purl": "pkg:npm/%40img/sharp-win32-x64@0.35.5",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@img/sharp-win32-x64/-/sharp-win32-x64-0.35.5.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "c7be9e1f4bc488795c310bbc63c21e9e7b5a002b5d7694fa5b4c265ed5ab9ca727288ecc1390dd82a8400fa48458e125d6fdb30ef9190e1140f4a9d4470a5faa"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "Apache-2.0 AND LGPL-3.0-or-later"
+        }
+      ]
+    },
+    {
+      "bom-ref": "@next/env@16.4.6",
       "type": "library",
       "name": "@next/env",
-      "version": "15.5.21",
+      "version": "16.4.6",
       "scope": "required",
-      "author": "Next.js Team <support@vercel.com>",
-      "description": "Next.js dotenv file loading",
-      "purl": "pkg:npm/%40next/env@15.5.21",
+      "purl": "pkg:npm/%40next/env@16.4.6",
       "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/@next/env/-/env-15.5.21.tgz"
-        },
-        {
-          "type": "vcs",
-          "url": "https://github.com/vercel/next.js"
+          "url": "https://registry.npmjs.org/@next/env/-/env-16.4.6.tgz"
         }
       ],
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "863248fc67eb8d61e0360b91201cc8b63451bb49b736bcf5ec6871b23b877e322f83d872837db7f5111dd9da48f9ba4c4c5b95ad5a6b1f3110d7d9bef9c0ed6f"
+          "content": "4ae9c18c9eadfa806d79c4b77538dd56e32152880fe700ffbeb18be4456e418335892e0ee6294be751e4889dec3e33334478820a1bebe1d6da4896d1ec5de5c4"
         }
       ],
       "licenses": [
@@ -313,27 +812,23 @@
       ]
     },
     {
-      "bom-ref": "@next/swc-darwin-arm64@15.5.21",
+      "bom-ref": "@next/swc-darwin-arm64@16.4.6",
       "type": "library",
       "name": "@next/swc-darwin-arm64",
-      "version": "15.5.21",
+      "version": "16.4.6",
       "scope": "optional",
-      "purl": "pkg:npm/%40next/swc-darwin-arm64@15.5.21",
+      "purl": "pkg:npm/%40next/swc-darwin-arm64@16.4.6",
       "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/@next/swc-darwin-arm64/-/swc-darwin-arm64-15.5.21.tgz"
-        },
-        {
-          "type": "vcs",
-          "url": "https://github.com/vercel/next.js"
+          "url": "https://registry.npmjs.org/@next/swc-darwin-arm64/-/swc-darwin-arm64-16.4.6.tgz"
         }
       ],
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "65f8ea3c4762e93442fdf5b1ed40dbc1bd5f6d5832876b83e6d55344a20364395833e50db84fcb69f0c6d9fc2e0286629400e9001878e8e63f179a9ff498ea2d"
+          "content": "909e155599257b2d7bc4a689c7bd90376201aa3ae3ef37a709065a505d25f52852ff532dda45b8f99e4a186eaf82bdcbfc9e7adb14ce8b3572335880feee6796"
         }
       ],
       "licenses": [
@@ -345,37 +840,219 @@
       ]
     },
     {
-      "bom-ref": "@swc/helpers@0.5.15",
+      "bom-ref": "@next/swc-darwin-x64@16.4.6",
       "type": "library",
-      "name": "@swc/helpers",
-      "version": "0.5.15",
-      "scope": "required",
-      "author": "강동윤 <kdy1997.dev@gmail.com>",
-      "description": "External helpers for the swc project.",
-      "purl": "pkg:npm/%40swc/helpers@0.5.15",
+      "name": "@next/swc-darwin-x64",
+      "version": "16.4.6",
+      "scope": "optional",
+      "purl": "pkg:npm/%40next/swc-darwin-x64@16.4.6",
       "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/@swc/helpers/-/helpers-0.5.15.tgz"
-        },
-        {
-          "type": "vcs",
-          "url": "git+https://github.com/swc-project/swc.git"
-        },
-        {
-          "type": "website",
-          "url": "https://swc.rs"
-        },
-        {
-          "type": "issue-tracker",
-          "url": "https://github.com/swc-project/swc/issues"
+          "url": "https://registry.npmjs.org/@next/swc-darwin-x64/-/swc-darwin-x64-16.4.6.tgz"
         }
       ],
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "250e53b8c8b8e4ec22e3f048300241a12428389bb5da83a4fe0003aa57142fd24474707cbf28d44acc6a78d5e79971e360a322d96718b5ecc610486a508fc4da"
+          "content": "7883c6648a82fbc24a69e666be7080349405e315a4907a929c001a8ed1718300cc00e9c283136f3f9d92796678d4fc95c287be2defcd42e652690f23ed8b2148"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "bom-ref": "@next/swc-linux-arm64-gnu@16.4.6",
+      "type": "library",
+      "name": "@next/swc-linux-arm64-gnu",
+      "version": "16.4.6",
+      "scope": "optional",
+      "purl": "pkg:npm/%40next/swc-linux-arm64-gnu@16.4.6",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@next/swc-linux-arm64-gnu/-/swc-linux-arm64-gnu-16.4.6.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "f6723a3bcbef7331f60fd64d74c1aa6ffdcdb93d794fd92c3999c09b1f7f82317670e8bbe3ec71c9fd4793deae20c7e6d7873dcbac07781aba487f20eae76f70"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "bom-ref": "@next/swc-linux-arm64-musl@16.4.6",
+      "type": "library",
+      "name": "@next/swc-linux-arm64-musl",
+      "version": "16.4.6",
+      "scope": "optional",
+      "purl": "pkg:npm/%40next/swc-linux-arm64-musl@16.4.6",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@next/swc-linux-arm64-musl/-/swc-linux-arm64-musl-16.4.6.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "effa8f853c43a7649c96e3893a12ee8569a5035ee8d72674488829212042a41c5782d9cae3e286cb00691647cb3e2535ae748cd5f6851b36241fa8bb25d4eba8"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "bom-ref": "@next/swc-linux-x64-gnu@16.4.6",
+      "type": "library",
+      "name": "@next/swc-linux-x64-gnu",
+      "version": "16.4.6",
+      "scope": "optional",
+      "purl": "pkg:npm/%40next/swc-linux-x64-gnu@16.4.6",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@next/swc-linux-x64-gnu/-/swc-linux-x64-gnu-16.4.6.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "a0ea5b35af17396d6a08677d56fcc2e1f6e4911c4496ceff588eadcfe6070b4c5103b2a957553b0eb02708f8f35723a4fe46abcd611ea4239c4c80e6c0af05c1"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "bom-ref": "@next/swc-linux-x64-musl@16.4.6",
+      "type": "library",
+      "name": "@next/swc-linux-x64-musl",
+      "version": "16.4.6",
+      "scope": "optional",
+      "purl": "pkg:npm/%40next/swc-linux-x64-musl@16.4.6",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@next/swc-linux-x64-musl/-/swc-linux-x64-musl-16.4.6.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "68cf0267e391d84c17680630eca1a45b618398d0ec2c12117b530c4590893d3770ff18530f420c5153b8b1fdcaaabcee468b86cf0c0b667df8fa015e55789440"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "bom-ref": "@next/swc-win32-arm64-msvc@16.4.6",
+      "type": "library",
+      "name": "@next/swc-win32-arm64-msvc",
+      "version": "16.4.6",
+      "scope": "optional",
+      "purl": "pkg:npm/%40next/swc-win32-arm64-msvc@16.4.6",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@next/swc-win32-arm64-msvc/-/swc-win32-arm64-msvc-16.4.6.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "534a7bfed12daaf1d7d9cae177ce35083c0ab69e421642975633a199f71c4773efa7ae2c8fc281c11aacbe5b6a2cec1505b8f436d931c17483a441d819bc5e5d"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "bom-ref": "@next/swc-win32-x64-msvc@16.4.6",
+      "type": "library",
+      "name": "@next/swc-win32-x64-msvc",
+      "version": "16.4.6",
+      "scope": "optional",
+      "purl": "pkg:npm/%40next/swc-win32-x64-msvc@16.4.6",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@next/swc-win32-x64-msvc/-/swc-win32-x64-msvc-16.4.6.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "dd91b5e7fe5621d95342c204bdcf6c3d34d22f95c5ae52e49482a67c5e1fc2c0e7a0086ee8d7010d7b24de66c6c4dca8e9a54b1067b1f9f1c2bf631a858edaf6"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "bom-ref": "@swc/helpers@0.5.23",
+      "type": "library",
+      "name": "@swc/helpers",
+      "version": "0.5.23",
+      "scope": "required",
+      "purl": "pkg:npm/%40swc/helpers@0.5.23",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@swc/helpers/-/helpers-0.5.23.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "e654ac30e4d751178f8250dfbee01052a9067a4f47836924b0e61acb69b4f9747ef9bd8d5982ffe2c5b2baf54122cf282a725ac64762f7085a2ffb2a375dda7f"
         }
       ],
       "licenses": [
@@ -392,22 +1069,12 @@
       "name": "@tanstack/query-core",
       "version": "5.90.12",
       "scope": "required",
-      "author": "tannerlinsley",
-      "description": "The framework agnostic core that powers TanStack Query",
       "purl": "pkg:npm/%40tanstack/query-core@5.90.12",
       "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
           "url": "https://registry.npmjs.org/@tanstack/query-core/-/query-core-5.90.12.tgz"
-        },
-        {
-          "type": "vcs",
-          "url": "https://github.com/TanStack/query.git"
-        },
-        {
-          "type": "website",
-          "url": "https://tanstack.com/query"
         }
       ],
       "hashes": [
@@ -430,22 +1097,12 @@
       "name": "@tanstack/react-query",
       "version": "5.90.12",
       "scope": "required",
-      "author": "tannerlinsley",
-      "description": "Hooks for managing, caching and syncing asynchronous and remote data in React",
       "purl": "pkg:npm/%40tanstack/react-query@5.90.12",
       "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
           "url": "https://registry.npmjs.org/@tanstack/react-query/-/react-query-5.90.12.tgz"
-        },
-        {
-          "type": "vcs",
-          "url": "https://github.com/TanStack/query.git"
-        },
-        {
-          "type": "website",
-          "url": "https://tanstack.com/query"
         }
       ],
       "hashes": [
@@ -468,21 +1125,12 @@
       "name": "@types/d3-array",
       "version": "3.2.2",
       "scope": "required",
-      "description": "TypeScript definitions for d3-array",
       "purl": "pkg:npm/%40types/d3-array@3.2.2",
       "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
           "url": "https://registry.npmjs.org/@types/d3-array/-/d3-array-3.2.2.tgz"
-        },
-        {
-          "type": "vcs",
-          "url": "https://github.com/DefinitelyTyped/DefinitelyTyped.git"
-        },
-        {
-          "type": "website",
-          "url": "https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/d3-array"
         }
       ],
       "hashes": [
@@ -505,21 +1153,12 @@
       "name": "@types/d3-color",
       "version": "3.1.3",
       "scope": "required",
-      "description": "TypeScript definitions for d3-color",
       "purl": "pkg:npm/%40types/d3-color@3.1.3",
       "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
           "url": "https://registry.npmjs.org/@types/d3-color/-/d3-color-3.1.3.tgz"
-        },
-        {
-          "type": "vcs",
-          "url": "https://github.com/DefinitelyTyped/DefinitelyTyped.git"
-        },
-        {
-          "type": "website",
-          "url": "https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/d3-color"
         }
       ],
       "hashes": [
@@ -542,21 +1181,12 @@
       "name": "@types/d3-ease",
       "version": "3.0.2",
       "scope": "required",
-      "description": "TypeScript definitions for d3-ease",
       "purl": "pkg:npm/%40types/d3-ease@3.0.2",
       "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
           "url": "https://registry.npmjs.org/@types/d3-ease/-/d3-ease-3.0.2.tgz"
-        },
-        {
-          "type": "vcs",
-          "url": "https://github.com/DefinitelyTyped/DefinitelyTyped.git"
-        },
-        {
-          "type": "website",
-          "url": "https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/d3-ease"
         }
       ],
       "hashes": [
@@ -579,21 +1209,12 @@
       "name": "@types/d3-interpolate",
       "version": "3.0.4",
       "scope": "required",
-      "description": "TypeScript definitions for d3-interpolate",
       "purl": "pkg:npm/%40types/d3-interpolate@3.0.4",
       "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
           "url": "https://registry.npmjs.org/@types/d3-interpolate/-/d3-interpolate-3.0.4.tgz"
-        },
-        {
-          "type": "vcs",
-          "url": "https://github.com/DefinitelyTyped/DefinitelyTyped.git"
-        },
-        {
-          "type": "website",
-          "url": "https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/d3-interpolate"
         }
       ],
       "hashes": [
@@ -616,21 +1237,12 @@
       "name": "@types/d3-path",
       "version": "3.1.1",
       "scope": "required",
-      "description": "TypeScript definitions for d3-path",
       "purl": "pkg:npm/%40types/d3-path@3.1.1",
       "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
           "url": "https://registry.npmjs.org/@types/d3-path/-/d3-path-3.1.1.tgz"
-        },
-        {
-          "type": "vcs",
-          "url": "https://github.com/DefinitelyTyped/DefinitelyTyped.git"
-        },
-        {
-          "type": "website",
-          "url": "https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/d3-path"
         }
       ],
       "hashes": [
@@ -653,21 +1265,12 @@
       "name": "@types/d3-scale",
       "version": "4.0.9",
       "scope": "required",
-      "description": "TypeScript definitions for d3-scale",
       "purl": "pkg:npm/%40types/d3-scale@4.0.9",
       "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
           "url": "https://registry.npmjs.org/@types/d3-scale/-/d3-scale-4.0.9.tgz"
-        },
-        {
-          "type": "vcs",
-          "url": "https://github.com/DefinitelyTyped/DefinitelyTyped.git"
-        },
-        {
-          "type": "website",
-          "url": "https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/d3-scale"
         }
       ],
       "hashes": [
@@ -690,21 +1293,12 @@
       "name": "@types/d3-shape",
       "version": "3.1.7",
       "scope": "required",
-      "description": "TypeScript definitions for d3-shape",
       "purl": "pkg:npm/%40types/d3-shape@3.1.7",
       "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
           "url": "https://registry.npmjs.org/@types/d3-shape/-/d3-shape-3.1.7.tgz"
-        },
-        {
-          "type": "vcs",
-          "url": "https://github.com/DefinitelyTyped/DefinitelyTyped.git"
-        },
-        {
-          "type": "website",
-          "url": "https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/d3-shape"
         }
       ],
       "hashes": [
@@ -727,21 +1321,12 @@
       "name": "@types/d3-time",
       "version": "3.0.4",
       "scope": "required",
-      "description": "TypeScript definitions for d3-time",
       "purl": "pkg:npm/%40types/d3-time@3.0.4",
       "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
           "url": "https://registry.npmjs.org/@types/d3-time/-/d3-time-3.0.4.tgz"
-        },
-        {
-          "type": "vcs",
-          "url": "https://github.com/DefinitelyTyped/DefinitelyTyped.git"
-        },
-        {
-          "type": "website",
-          "url": "https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/d3-time"
         }
       ],
       "hashes": [
@@ -764,21 +1349,12 @@
       "name": "@types/d3-timer",
       "version": "3.0.2",
       "scope": "required",
-      "description": "TypeScript definitions for d3-timer",
       "purl": "pkg:npm/%40types/d3-timer@3.0.2",
       "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
           "url": "https://registry.npmjs.org/@types/d3-timer/-/d3-timer-3.0.2.tgz"
-        },
-        {
-          "type": "vcs",
-          "url": "https://github.com/DefinitelyTyped/DefinitelyTyped.git"
-        },
-        {
-          "type": "website",
-          "url": "https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/d3-timer"
         }
       ],
       "hashes": [
@@ -801,21 +1377,12 @@
       "name": "@types/pako",
       "version": "2.0.4",
       "scope": "required",
-      "description": "TypeScript definitions for pako",
       "purl": "pkg:npm/%40types/pako@2.0.4",
       "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
           "url": "https://registry.npmjs.org/@types/pako/-/pako-2.0.4.tgz"
-        },
-        {
-          "type": "vcs",
-          "url": "https://github.com/DefinitelyTyped/DefinitelyTyped.git"
-        },
-        {
-          "type": "website",
-          "url": "https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/pako"
         }
       ],
       "hashes": [
@@ -838,21 +1405,12 @@
       "name": "@types/raf",
       "version": "3.4.3",
       "scope": "optional",
-      "description": "TypeScript definitions for raf",
       "purl": "pkg:npm/%40types/raf@3.4.3",
       "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
           "url": "https://registry.npmjs.org/@types/raf/-/raf-3.4.3.tgz"
-        },
-        {
-          "type": "vcs",
-          "url": "https://github.com/DefinitelyTyped/DefinitelyTyped.git"
-        },
-        {
-          "type": "website",
-          "url": "https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/raf"
         }
       ],
       "hashes": [
@@ -875,21 +1433,12 @@
       "name": "@types/trusted-types",
       "version": "2.0.7",
       "scope": "optional",
-      "description": "TypeScript definitions for trusted-types",
       "purl": "pkg:npm/%40types/trusted-types@2.0.7",
       "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
           "url": "https://registry.npmjs.org/@types/trusted-types/-/trusted-types-2.0.7.tgz"
-        },
-        {
-          "type": "vcs",
-          "url": "https://github.com/DefinitelyTyped/DefinitelyTyped.git"
-        },
-        {
-          "type": "website",
-          "url": "https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/trusted-types"
         }
       ],
       "hashes": [
@@ -912,26 +1461,12 @@
       "name": "base64-arraybuffer",
       "version": "1.0.2",
       "scope": "optional",
-      "author": "Niklas von Hertzen",
-      "description": "Encode/decode base64 data into ArrayBuffers",
       "purl": "pkg:npm/base64-arraybuffer@1.0.2",
       "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
           "url": "https://registry.npmjs.org/base64-arraybuffer/-/base64-arraybuffer-1.0.2.tgz"
-        },
-        {
-          "type": "vcs",
-          "url": "https://github.com/niklasvh/base64-arraybuffer"
-        },
-        {
-          "type": "website",
-          "url": "https://github.com/niklasvh/base64-arraybuffer"
-        },
-        {
-          "type": "issue-tracker",
-          "url": "https://github.com/niklasvh/base64-arraybuffer/issues"
         }
       ],
       "hashes": [
@@ -954,21 +1489,12 @@
       "name": "canvg",
       "version": "3.0.11",
       "scope": "optional",
-      "description": "JavaScript SVG parser and renderer on Canvas.",
       "purl": "pkg:npm/canvg@3.0.11",
       "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
           "url": "https://registry.npmjs.org/canvg/-/canvg-3.0.11.tgz"
-        },
-        {
-          "type": "vcs",
-          "url": "https://github.com/canvg/canvg"
-        },
-        {
-          "type": "issue-tracker",
-          "url": "https://github.com/canvg/canvg/issues"
         }
       ],
       "hashes": [
@@ -991,17 +1517,12 @@
       "name": "client-only",
       "version": "0.0.1",
       "scope": "required",
-      "description": "This is a marker package to indicate that a module can only be used in Client Components.",
       "purl": "pkg:npm/client-only@0.0.1",
       "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
           "url": "https://registry.npmjs.org/client-only/-/client-only-0.0.1.tgz"
-        },
-        {
-          "type": "website",
-          "url": "https://reactjs.org/"
         }
       ],
       "hashes": [
@@ -1024,8 +1545,6 @@
       "name": "clsx",
       "version": "2.1.1",
       "scope": "required",
-      "author": "Luke Edwards",
-      "description": "A tiny (239B) utility for constructing className strings conditionally.",
       "purl": "pkg:npm/clsx@2.1.1",
       "properties": [],
       "externalReferences": [
@@ -1054,26 +1573,12 @@
       "name": "core-js",
       "version": "3.48.0",
       "scope": "optional",
-      "author": "Denis Pushkarev",
-      "description": "Standard library",
       "purl": "pkg:npm/core-js@3.48.0",
       "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
           "url": "https://registry.npmjs.org/core-js/-/core-js-3.48.0.tgz"
-        },
-        {
-          "type": "vcs",
-          "url": "git+https://github.com/zloirock/core-js.git"
-        },
-        {
-          "type": "website",
-          "url": "https://core-js.io"
-        },
-        {
-          "type": "issue-tracker",
-          "url": "https://github.com/zloirock/core-js/issues"
         }
       ],
       "hashes": [
@@ -1096,25 +1601,12 @@
       "name": "css-line-break",
       "version": "2.1.0",
       "scope": "optional",
-      "author": "Niklas von Hertzen",
       "purl": "pkg:npm/css-line-break@2.1.0",
       "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
           "url": "https://registry.npmjs.org/css-line-break/-/css-line-break-2.1.0.tgz"
-        },
-        {
-          "type": "vcs",
-          "url": "git+ssh://git@github.com/niklasvh/css-line-break.git"
-        },
-        {
-          "type": "website",
-          "url": "https://github.com/niklasvh/css-line-break#readme"
-        },
-        {
-          "type": "issue-tracker",
-          "url": "https://github.com/niklasvh/css-line-break/issues"
         }
       ],
       "hashes": [
@@ -1137,22 +1629,12 @@
       "name": "d3-array",
       "version": "3.2.4",
       "scope": "required",
-      "author": "Mike Bostock",
-      "description": "Array manipulation, ordering, searching, summarizing, etc.",
       "purl": "pkg:npm/d3-array@3.2.4",
       "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
           "url": "https://registry.npmjs.org/d3-array/-/d3-array-3.2.4.tgz"
-        },
-        {
-          "type": "vcs",
-          "url": "https://github.com/d3/d3-array.git"
-        },
-        {
-          "type": "website",
-          "url": "https://d3js.org/d3-array/"
         }
       ],
       "hashes": [
@@ -1175,22 +1657,12 @@
       "name": "d3-color",
       "version": "3.1.0",
       "scope": "required",
-      "author": "Mike Bostock",
-      "description": "Color spaces! RGB, HSL, Cubehelix, Lab and HCL (Lch).",
       "purl": "pkg:npm/d3-color@3.1.0",
       "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
           "url": "https://registry.npmjs.org/d3-color/-/d3-color-3.1.0.tgz"
-        },
-        {
-          "type": "vcs",
-          "url": "https://github.com/d3/d3-color.git"
-        },
-        {
-          "type": "website",
-          "url": "https://d3js.org/d3-color/"
         }
       ],
       "hashes": [
@@ -1213,22 +1685,12 @@
       "name": "d3-ease",
       "version": "3.0.1",
       "scope": "required",
-      "author": "Mike Bostock",
-      "description": "Easing functions for smooth animation.",
       "purl": "pkg:npm/d3-ease@3.0.1",
       "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
           "url": "https://registry.npmjs.org/d3-ease/-/d3-ease-3.0.1.tgz"
-        },
-        {
-          "type": "vcs",
-          "url": "https://github.com/d3/d3-ease.git"
-        },
-        {
-          "type": "website",
-          "url": "https://d3js.org/d3-ease/"
         }
       ],
       "hashes": [
@@ -1251,22 +1713,12 @@
       "name": "d3-format",
       "version": "3.1.0",
       "scope": "required",
-      "author": "Mike Bostock",
-      "description": "Format numbers for human consumption.",
       "purl": "pkg:npm/d3-format@3.1.0",
       "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
           "url": "https://registry.npmjs.org/d3-format/-/d3-format-3.1.0.tgz"
-        },
-        {
-          "type": "vcs",
-          "url": "https://github.com/d3/d3-format.git"
-        },
-        {
-          "type": "website",
-          "url": "https://d3js.org/d3-format/"
         }
       ],
       "hashes": [
@@ -1289,22 +1741,12 @@
       "name": "d3-interpolate",
       "version": "3.0.1",
       "scope": "required",
-      "author": "Mike Bostock",
-      "description": "Interpolate numbers, colors, strings, arrays, objects, whatever!",
       "purl": "pkg:npm/d3-interpolate@3.0.1",
       "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
           "url": "https://registry.npmjs.org/d3-interpolate/-/d3-interpolate-3.0.1.tgz"
-        },
-        {
-          "type": "vcs",
-          "url": "https://github.com/d3/d3-interpolate.git"
-        },
-        {
-          "type": "website",
-          "url": "https://d3js.org/d3-interpolate/"
         }
       ],
       "hashes": [
@@ -1327,22 +1769,12 @@
       "name": "d3-path",
       "version": "3.1.0",
       "scope": "required",
-      "author": "Mike Bostock",
-      "description": "Serialize Canvas path commands to SVG.",
       "purl": "pkg:npm/d3-path@3.1.0",
       "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
           "url": "https://registry.npmjs.org/d3-path/-/d3-path-3.1.0.tgz"
-        },
-        {
-          "type": "vcs",
-          "url": "https://github.com/d3/d3-path.git"
-        },
-        {
-          "type": "website",
-          "url": "https://d3js.org/d3-path/"
         }
       ],
       "hashes": [
@@ -1365,22 +1797,12 @@
       "name": "d3-scale",
       "version": "4.0.2",
       "scope": "required",
-      "author": "Mike Bostock",
-      "description": "Encodings that map abstract data to visual representation.",
       "purl": "pkg:npm/d3-scale@4.0.2",
       "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
           "url": "https://registry.npmjs.org/d3-scale/-/d3-scale-4.0.2.tgz"
-        },
-        {
-          "type": "vcs",
-          "url": "https://github.com/d3/d3-scale.git"
-        },
-        {
-          "type": "website",
-          "url": "https://d3js.org/d3-scale/"
         }
       ],
       "hashes": [
@@ -1403,22 +1825,12 @@
       "name": "d3-shape",
       "version": "3.2.0",
       "scope": "required",
-      "author": "Mike Bostock",
-      "description": "Graphical primitives for visualization, such as lines and areas.",
       "purl": "pkg:npm/d3-shape@3.2.0",
       "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
           "url": "https://registry.npmjs.org/d3-shape/-/d3-shape-3.2.0.tgz"
-        },
-        {
-          "type": "vcs",
-          "url": "https://github.com/d3/d3-shape.git"
-        },
-        {
-          "type": "website",
-          "url": "https://d3js.org/d3-shape/"
         }
       ],
       "hashes": [
@@ -1441,22 +1853,12 @@
       "name": "d3-time",
       "version": "3.1.0",
       "scope": "required",
-      "author": "Mike Bostock",
-      "description": "A calculator for humanity’s peculiar conventions of time.",
       "purl": "pkg:npm/d3-time@3.1.0",
       "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
           "url": "https://registry.npmjs.org/d3-time/-/d3-time-3.1.0.tgz"
-        },
-        {
-          "type": "vcs",
-          "url": "https://github.com/d3/d3-time.git"
-        },
-        {
-          "type": "website",
-          "url": "https://d3js.org/d3-time/"
         }
       ],
       "hashes": [
@@ -1479,22 +1881,12 @@
       "name": "d3-time-format",
       "version": "4.1.0",
       "scope": "required",
-      "author": "Mike Bostock",
-      "description": "A JavaScript time formatter and parser inspired by strftime and strptime.",
       "purl": "pkg:npm/d3-time-format@4.1.0",
       "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
           "url": "https://registry.npmjs.org/d3-time-format/-/d3-time-format-4.1.0.tgz"
-        },
-        {
-          "type": "vcs",
-          "url": "https://github.com/d3/d3-time-format.git"
-        },
-        {
-          "type": "website",
-          "url": "https://d3js.org/d3-time-format/"
         }
       ],
       "hashes": [
@@ -1517,22 +1909,12 @@
       "name": "d3-timer",
       "version": "3.0.1",
       "scope": "required",
-      "author": "Mike Bostock",
-      "description": "An efficient queue capable of managing thousands of concurrent animations.",
       "purl": "pkg:npm/d3-timer@3.0.1",
       "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
           "url": "https://registry.npmjs.org/d3-timer/-/d3-timer-3.0.1.tgz"
-        },
-        {
-          "type": "vcs",
-          "url": "https://github.com/d3/d3-timer.git"
-        },
-        {
-          "type": "website",
-          "url": "https://d3js.org/d3-timer/"
         }
       ],
       "hashes": [
@@ -1555,7 +1937,6 @@
       "name": "date-fns",
       "version": "3.6.0",
       "scope": "required",
-      "description": "Modern JavaScript date utility library",
       "purl": "pkg:npm/date-fns@3.6.0",
       "properties": [],
       "externalReferences": [
@@ -1584,18 +1965,12 @@
       "name": "decimal.js-light",
       "version": "2.5.1",
       "scope": "required",
-      "author": "Michael Mclaughlin",
-      "description": "An arbitrary-precision Decimal type for JavaScript.",
       "purl": "pkg:npm/decimal.js-light@2.5.1",
       "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
           "url": "https://registry.npmjs.org/decimal.js-light/-/decimal.js-light-2.5.1.tgz"
-        },
-        {
-          "type": "vcs",
-          "url": "https://github.com/MikeMcl/decimal.js-light.git"
         }
       ],
       "hashes": [
@@ -1613,65 +1988,17 @@
       ]
     },
     {
-      "bom-ref": "detect-libc@2.1.2",
-      "type": "library",
-      "name": "detect-libc",
-      "version": "2.1.2",
-      "scope": "optional",
-      "author": "Lovell Fuller <npm@lovell.info>",
-      "description": "Node.js module to detect the C standard library (libc) implementation family and version",
-      "purl": "pkg:npm/detect-libc@2.1.2",
-      "properties": [],
-      "externalReferences": [
-        {
-          "type": "distribution",
-          "url": "https://registry.npmjs.org/detect-libc/-/detect-libc-2.1.2.tgz"
-        },
-        {
-          "type": "vcs",
-          "url": "git://github.com/lovell/detect-libc.git"
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "06d8f604e38ef37a375b21f9f5ef0c817b3111055c6ab9143a9118aee6c1d2eaf09cdd74c90dfae2bb22072535d67665a966199b4e62fe87fb8a8e26ce2841b5"
-        }
-      ],
-      "licenses": [
-        {
-          "license": {
-            "id": "Apache-2.0"
-          }
-        }
-      ]
-    },
-    {
       "bom-ref": "dom-helpers@5.2.1",
       "type": "library",
       "name": "dom-helpers",
       "version": "5.2.1",
       "scope": "required",
-      "author": "Jason Quense",
-      "description": "tiny modular DOM lib for ie9+",
       "purl": "pkg:npm/dom-helpers@5.2.1",
       "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
           "url": "https://registry.npmjs.org/dom-helpers/-/dom-helpers-5.2.1.tgz"
-        },
-        {
-          "type": "vcs",
-          "url": "git+https://github.com/react-bootstrap/dom-helpers.git"
-        },
-        {
-          "type": "website",
-          "url": "https://github.com/react-bootstrap/dom-helpers#readme"
-        },
-        {
-          "type": "issue-tracker",
-          "url": "https://github.com/react-bootstrap/dom-helpers/issues"
         }
       ],
       "hashes": [
@@ -1689,37 +2016,23 @@
       ]
     },
     {
-      "bom-ref": "dompurify@3.4.8",
+      "bom-ref": "dompurify@3.4.17",
       "type": "library",
       "name": "dompurify",
-      "version": "3.4.8",
+      "version": "3.4.17",
       "scope": "required",
-      "author": "Dr.-Ing. Mario Heiderich, Cure53 <mario@cure53.de> (https://cure53.de/)",
-      "description": "DOMPurify is a DOM-only, super-fast, uber-tolerant XSS sanitizer for HTML, MathML and SVG. It's written in JavaScript and works in all modern browsers (Safari, Opera (15+), Internet Explorer (10+), Firefox and Chrome - as well as almost anything else using Blink or WebKit). DOMPurify is written by security people who have vast background in web attacks and XSS. Fear not.",
-      "purl": "pkg:npm/dompurify@3.4.8",
+      "purl": "pkg:npm/dompurify@3.4.17",
       "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/dompurify/-/dompurify-3.4.8.tgz"
-        },
-        {
-          "type": "vcs",
-          "url": "git://github.com/cure53/DOMPurify.git"
-        },
-        {
-          "type": "website",
-          "url": "https://github.com/cure53/DOMPurify"
-        },
-        {
-          "type": "issue-tracker",
-          "url": "https://github.com/cure53/DOMPurify/issues"
+          "url": "https://registry.npmjs.org/dompurify/-/dompurify-3.4.17.tgz"
         }
       ],
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "c9bd5c12668eba6ef016f382490c727e0565bf90f8ed1737d22656a0ca5b0c85939c9ea0ac30d0caed8a149cc1da4eeed2932e25c435ce9847fff7c59f0dad8d"
+          "content": "07fa52958547439f24a88483ff20e3b89d727f3237e26d60178940a1dd9bc1246188de0ae429771fc01fee1a81d8f9932fdd75b5d12e7679d79f9167851a33d3"
         }
       ],
       "licenses": [
@@ -1734,22 +2047,12 @@
       "name": "eventemitter3",
       "version": "4.0.7",
       "scope": "required",
-      "author": "Arnout Kazemier",
-      "description": "EventEmitter3 focuses on performance while maintaining a Node.js AND browser compatible interface.",
       "purl": "pkg:npm/eventemitter3@4.0.7",
       "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
           "url": "https://registry.npmjs.org/eventemitter3/-/eventemitter3-4.0.7.tgz"
-        },
-        {
-          "type": "vcs",
-          "url": "git://github.com/primus/eventemitter3.git"
-        },
-        {
-          "type": "issue-tracker",
-          "url": "https://github.com/primus/eventemitter3/issues"
         }
       ],
       "hashes": [
@@ -1772,26 +2075,12 @@
       "name": "fast-equals",
       "version": "5.4.0",
       "scope": "required",
-      "author": "tony_quetano@planttheidea.com",
-      "description": "A blazing fast equality comparison, either shallow or deep",
       "purl": "pkg:npm/fast-equals@5.4.0",
       "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
           "url": "https://registry.npmjs.org/fast-equals/-/fast-equals-5.4.0.tgz"
-        },
-        {
-          "type": "vcs",
-          "url": "git+https://github.com/planttheidea/fast-equals.git"
-        },
-        {
-          "type": "website",
-          "url": "https://github.com/planttheidea/fast-equals#readme"
-        },
-        {
-          "type": "issue-tracker",
-          "url": "https://github.com/planttheidea/fast-equals/issues"
         }
       ],
       "hashes": [
@@ -1814,26 +2103,12 @@
       "name": "fast-png",
       "version": "6.4.0",
       "scope": "required",
-      "author": "Michaël Zasso",
-      "description": "PNG image decoder and encoder written entirely in JavaScript",
       "purl": "pkg:npm/fast-png@6.4.0",
       "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
           "url": "https://registry.npmjs.org/fast-png/-/fast-png-6.4.0.tgz"
-        },
-        {
-          "type": "vcs",
-          "url": "git+https://github.com/image-js/fast-png.git"
-        },
-        {
-          "type": "website",
-          "url": "https://github.com/image-js/fast-png#readme"
-        },
-        {
-          "type": "issue-tracker",
-          "url": "https://github.com/image-js/fast-png/issues"
         }
       ],
       "hashes": [
@@ -1851,33 +2126,23 @@
       ]
     },
     {
-      "bom-ref": "fflate@0.8.2",
+      "bom-ref": "fflate@0.8.3",
       "type": "library",
       "name": "fflate",
-      "version": "0.8.2",
+      "version": "0.8.3",
       "scope": "required",
-      "author": "Arjun Barrett <arjunbarrett@gmail.com>",
-      "description": "High performance (de)compression in an 8kB package",
-      "purl": "pkg:npm/fflate@0.8.2",
+      "purl": "pkg:npm/fflate@0.8.3",
       "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/fflate/-/fflate-0.8.2.tgz"
-        },
-        {
-          "type": "website",
-          "url": "https://101arrowz.github.io/fflate"
-        },
-        {
-          "type": "issue-tracker",
-          "url": "https://github.com/101arrowz/fflate/issues"
+          "url": "https://registry.npmjs.org/fflate/-/fflate-0.8.3.tgz"
         }
       ],
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "70f254e3b39a02809b834a41bf3b20a533e19a1a88e5e26387f248bbcb4f8f9abe4fb88bbd6fc901852a984eca381e11d59c8487305a210a50a5aadd045e73f0"
+          "content": "b5b64db89acbc06529df3b2106d772e16f8e47166e221f1ae629722044030b9ad8d5fdd4db424caf2d0b977581cd4e7c1192ac12e2455e16f9830bfc0ac3ef80"
         }
       ],
       "licenses": [
@@ -1894,26 +2159,12 @@
       "name": "html2canvas",
       "version": "1.4.1",
       "scope": "optional",
-      "author": "Niklas von Hertzen",
-      "description": "Screenshots with JavaScript",
       "purl": "pkg:npm/html2canvas@1.4.1",
       "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
           "url": "https://registry.npmjs.org/html2canvas/-/html2canvas-1.4.1.tgz"
-        },
-        {
-          "type": "vcs",
-          "url": "git@github.com:niklasvh/html2canvas.git"
-        },
-        {
-          "type": "website",
-          "url": "https://html2canvas.hertzen.com"
-        },
-        {
-          "type": "issue-tracker",
-          "url": "https://github.com/niklasvh/html2canvas/issues"
         }
       ],
       "hashes": [
@@ -1936,22 +2187,12 @@
       "name": "internmap",
       "version": "2.0.3",
       "scope": "required",
-      "author": "Mike Bostock",
-      "description": "Map and Set with automatic key interning",
       "purl": "pkg:npm/internmap@2.0.3",
       "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
           "url": "https://registry.npmjs.org/internmap/-/internmap-2.0.3.tgz"
-        },
-        {
-          "type": "vcs",
-          "url": "https://github.com/mbostock/internmap.git"
-        },
-        {
-          "type": "website",
-          "url": "https://github.com/mbostock/internmap/"
         }
       ],
       "hashes": [
@@ -1974,26 +2215,12 @@
       "name": "iobuffer",
       "version": "5.4.0",
       "scope": "required",
-      "author": "Michaël Zasso",
-      "description": "Read and write binary data on ArrayBuffers",
       "purl": "pkg:npm/iobuffer@5.4.0",
       "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
           "url": "https://registry.npmjs.org/iobuffer/-/iobuffer-5.4.0.tgz"
-        },
-        {
-          "type": "vcs",
-          "url": "git+https://github.com/image-js/iobuffer.git"
-        },
-        {
-          "type": "website",
-          "url": "https://github.com/image-js/iobuffer#readme"
-        },
-        {
-          "type": "issue-tracker",
-          "url": "https://github.com/image-js/iobuffer/issues"
         }
       ],
       "hashes": [
@@ -2016,21 +2243,12 @@
       "name": "jspdf",
       "version": "4.2.1",
       "scope": "required",
-      "description": "PDF Document creation from JavaScript",
       "purl": "pkg:npm/jspdf@4.2.1",
       "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
           "url": "https://registry.npmjs.org/jspdf/-/jspdf-4.2.1.tgz"
-        },
-        {
-          "type": "vcs",
-          "url": "https://github.com/parallax/jsPDF.git"
-        },
-        {
-          "type": "website",
-          "url": "https://github.com/parallax/jsPDF"
         }
       ],
       "hashes": [
@@ -2053,18 +2271,12 @@
       "name": "lodash",
       "version": "4.18.1",
       "scope": "required",
-      "author": "John-David Dalton <john.david.dalton@gmail.com>",
-      "description": "Lodash modular utilities.",
       "purl": "pkg:npm/lodash@4.18.1",
       "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
           "url": "https://registry.npmjs.org/lodash/-/lodash-4.18.1.tgz"
-        },
-        {
-          "type": "website",
-          "url": "https://lodash.com/"
         }
       ],
       "hashes": [
@@ -2087,22 +2299,12 @@
       "name": "lucide-react",
       "version": "0.454.0",
       "scope": "required",
-      "author": "Eric Fennis",
-      "description": "A Lucide icon library package for React applications",
       "purl": "pkg:npm/lucide-react@0.454.0",
       "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
           "url": "https://registry.npmjs.org/lucide-react/-/lucide-react-0.454.0.tgz"
-        },
-        {
-          "type": "vcs",
-          "url": "https://github.com/lucide-icons/lucide.git"
-        },
-        {
-          "type": "website",
-          "url": "https://lucide.dev"
         }
       ],
       "hashes": [
@@ -2120,28 +2322,23 @@
       ]
     },
     {
-      "bom-ref": "next@15.5.21",
+      "bom-ref": "next@16.4.6",
       "type": "library",
       "name": "next",
-      "version": "15.5.21",
+      "version": "16.4.6",
       "scope": "required",
-      "description": "The React Framework",
-      "purl": "pkg:npm/next@15.5.21",
+      "purl": "pkg:npm/next@16.4.6",
       "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/next/-/next-15.5.21.tgz"
-        },
-        {
-          "type": "website",
-          "url": "https://nextjs.org"
+          "url": "https://registry.npmjs.org/next/-/next-16.4.6.tgz"
         }
       ],
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "fd3b1d06d9162e1925f8d54bdd4ab0b3652984d77a20fcceb734a4d5f1da7fed0fec640a2d90d4cadca19ecfd891bcddcbdf98463c06ece36fac769a4c3745a9"
+          "content": "4192626216992c9328d8aa64406408c2f99defd595b0059e608539e786bc77bcc0ad2dec8bf211cb7941355febb58844ef4a0bc1d2d884f0172cfc7c1f0730b4"
         }
       ],
       "licenses": [
@@ -2158,7 +2355,6 @@
       "name": "pako",
       "version": "2.1.0",
       "scope": "required",
-      "description": "zlib port to javascript - fast, modularized, with browser support",
       "purl": "pkg:npm/pako@2.1.0",
       "properties": [],
       "externalReferences": [
@@ -2185,22 +2381,12 @@
       "name": "performance-now",
       "version": "2.1.0",
       "scope": "optional",
-      "author": "Braveg1rl <braveg1rl@outlook.com>",
-      "description": "Implements performance.now (based on process.hrtime).",
       "purl": "pkg:npm/performance-now@2.1.0",
       "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
           "url": "https://registry.npmjs.org/performance-now/-/performance-now-2.1.0.tgz"
-        },
-        {
-          "type": "vcs",
-          "url": "git://github.com/braveg1rl/performance-now.git"
-        },
-        {
-          "type": "website",
-          "url": "https://github.com/braveg1rl/performance-now"
         }
       ],
       "hashes": [
@@ -2223,18 +2409,12 @@
       "name": "raf",
       "version": "3.4.1",
       "scope": "optional",
-      "author": "Chris Dickinson <chris@neversaw.us>",
-      "description": "requestAnimationFrame polyfill for node and the browser",
       "purl": "pkg:npm/raf@3.4.1",
       "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
           "url": "https://registry.npmjs.org/raf/-/raf-3.4.1.tgz"
-        },
-        {
-          "type": "vcs",
-          "url": "git://github.com/chrisdickinson/raf.git"
         }
       ],
       "hashes": [
@@ -2252,109 +2432,17 @@
       ]
     },
     {
-      "bom-ref": "react@18.3.1",
-      "type": "library",
-      "name": "react",
-      "version": "18.3.1",
-      "scope": "required",
-      "description": "React is a JavaScript library for building user interfaces.",
-      "purl": "pkg:npm/react@18.3.1",
-      "properties": [],
-      "externalReferences": [
-        {
-          "type": "distribution",
-          "url": "https://registry.npmjs.org/react/-/react-18.3.1.tgz"
-        },
-        {
-          "type": "vcs",
-          "url": "https://github.com/facebook/react.git"
-        },
-        {
-          "type": "website",
-          "url": "https://reactjs.org/"
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "c12fa1020252851d0a844bcf240adfb8f54dd7e1f3d6dd18ea7e632eb1906e46f8bab80f13fd11bdefb590c075bffa16807826e1621c57e8bb176a53563fb689"
-        }
-      ],
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ]
-    },
-    {
-      "bom-ref": "react-dom@18.3.1",
-      "type": "library",
-      "name": "react-dom",
-      "version": "18.3.1",
-      "scope": "required",
-      "description": "React package for working with the DOM.",
-      "purl": "pkg:npm/react-dom@18.3.1",
-      "properties": [],
-      "externalReferences": [
-        {
-          "type": "distribution",
-          "url": "https://registry.npmjs.org/react-dom/-/react-dom-18.3.1.tgz"
-        },
-        {
-          "type": "vcs",
-          "url": "https://github.com/facebook/react.git"
-        },
-        {
-          "type": "website",
-          "url": "https://reactjs.org/"
-        },
-        {
-          "type": "issue-tracker",
-          "url": "https://github.com/facebook/react/issues"
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "e66e2740aa7ead945bd3d2cd1f9f463380714e1f76e75ff295b2886e97bb4e91b17c9fbd92fe812e42c15c88e3b296e06e720136a948db7b519d3593d2c9d423"
-        }
-      ],
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ]
-    },
-    {
       "bom-ref": "react-smooth@4.0.4",
       "type": "library",
       "name": "react-smooth",
       "version": "4.0.4",
       "scope": "required",
-      "author": "JasonHzq",
-      "description": "react animation library",
       "purl": "pkg:npm/react-smooth@4.0.4",
       "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
           "url": "https://registry.npmjs.org/react-smooth/-/react-smooth-4.0.4.tgz"
-        },
-        {
-          "type": "vcs",
-          "url": "https://github.com/recharts/react-smooth.git"
-        },
-        {
-          "type": "website",
-          "url": "https://github.com/recharts/react-smooth#readme"
-        },
-        {
-          "type": "issue-tracker",
-          "url": "https://github.com/recharts/react-smooth/issues"
         }
       ],
       "hashes": [
@@ -2377,25 +2465,12 @@
       "name": "react-transition-group",
       "version": "4.4.5",
       "scope": "required",
-      "description": "A react component toolset for managing animations",
       "purl": "pkg:npm/react-transition-group@4.4.5",
       "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
           "url": "https://registry.npmjs.org/react-transition-group/-/react-transition-group-4.4.5.tgz"
-        },
-        {
-          "type": "vcs",
-          "url": "https://github.com/reactjs/react-transition-group.git"
-        },
-        {
-          "type": "website",
-          "url": "https://github.com/reactjs/react-transition-group#readme"
-        },
-        {
-          "type": "issue-tracker",
-          "url": "https://github.com/reactjs/react-transition-group/issues"
         }
       ],
       "hashes": [
@@ -2418,26 +2493,12 @@
       "name": "recharts",
       "version": "2.15.4",
       "scope": "required",
-      "author": "recharts group",
-      "description": "React charts",
       "purl": "pkg:npm/recharts@2.15.4",
       "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
           "url": "https://registry.npmjs.org/recharts/-/recharts-2.15.4.tgz"
-        },
-        {
-          "type": "vcs",
-          "url": "git+https://github.com/recharts/recharts.git"
-        },
-        {
-          "type": "website",
-          "url": "https://github.com/recharts/recharts"
-        },
-        {
-          "type": "issue-tracker",
-          "url": "https://github.com/recharts/recharts/issues"
         }
       ],
       "hashes": [
@@ -2460,26 +2521,12 @@
       "name": "recharts-scale",
       "version": "0.4.5",
       "scope": "required",
-      "author": "recharts group",
-      "description": "Scale of Cartesian Coordinates",
       "purl": "pkg:npm/recharts-scale@0.4.5",
       "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
           "url": "https://registry.npmjs.org/recharts-scale/-/recharts-scale-0.4.5.tgz"
-        },
-        {
-          "type": "vcs",
-          "url": "https://github.com/recharts/recharts-scale.git"
-        },
-        {
-          "type": "website",
-          "url": "https://github.com/recharts/recharts-scale"
-        },
-        {
-          "type": "issue-tracker",
-          "url": "https://github.com/recharts/recharts-scale/issues"
         }
       ],
       "hashes": [
@@ -2502,25 +2549,12 @@
       "name": "react-is",
       "version": "18.3.1",
       "scope": "required",
-      "description": "Brand checking of React Elements.",
       "purl": "pkg:npm/react-is@18.3.1",
       "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
           "url": "https://registry.npmjs.org/react-is/-/react-is-18.3.1.tgz"
-        },
-        {
-          "type": "vcs",
-          "url": "https://github.com/facebook/react.git"
-        },
-        {
-          "type": "website",
-          "url": "https://reactjs.org/"
-        },
-        {
-          "type": "issue-tracker",
-          "url": "https://github.com/facebook/react/issues"
         }
       ],
       "hashes": [
@@ -2543,18 +2577,12 @@
       "name": "regenerator-runtime",
       "version": "0.13.11",
       "scope": "optional",
-      "author": "Ben Newman <bn@cs.stanford.edu>",
-      "description": "Runtime for Regenerator-compiled generator and async functions.",
       "purl": "pkg:npm/regenerator-runtime@0.13.11",
       "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
           "url": "https://registry.npmjs.org/regenerator-runtime/-/regenerator-runtime-0.13.11.tgz"
-        },
-        {
-          "type": "vcs",
-          "url": "https://github.com/facebook/regenerator/tree/main/packages/runtime"
         }
       ],
       "hashes": [
@@ -2577,18 +2605,12 @@
       "name": "rgbcolor",
       "version": "1.0.1",
       "scope": "optional",
-      "author": "Sebastian Vollnhals <sebastian@vollnhals.info>",
-      "description": "A module to parse color values",
       "purl": "pkg:npm/rgbcolor@1.0.1",
       "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
           "url": "https://registry.npmjs.org/rgbcolor/-/rgbcolor-1.0.1.tgz"
-        },
-        {
-          "type": "vcs",
-          "url": "https://github.com/yetzt/node-rgbcolor.git"
         }
       ],
       "hashes": [
@@ -2599,74 +2621,23 @@
       ]
     },
     {
-      "bom-ref": "scheduler@0.23.2",
-      "type": "library",
-      "name": "scheduler",
-      "version": "0.23.2",
-      "scope": "required",
-      "description": "Cooperative scheduler for the browser environment.",
-      "purl": "pkg:npm/scheduler@0.23.2",
-      "properties": [],
-      "externalReferences": [
-        {
-          "type": "distribution",
-          "url": "https://registry.npmjs.org/scheduler/-/scheduler-0.23.2.tgz"
-        },
-        {
-          "type": "vcs",
-          "url": "https://github.com/facebook/react.git"
-        },
-        {
-          "type": "website",
-          "url": "https://reactjs.org/"
-        },
-        {
-          "type": "issue-tracker",
-          "url": "https://github.com/facebook/react/issues"
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "50e4a1b0fc33ecdacc52a851eadd215a315dbaf3b36edbfbb680c7d7f848adf44d2030679c159dd02c094c6bd3a67815966c0609d3fdfd997fb55ac3a9cb98cd"
-        }
-      ],
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ]
-    },
-    {
-      "bom-ref": "sharp@0.35.3",
+      "bom-ref": "sharp@0.35.5",
       "type": "library",
       "name": "sharp",
-      "version": "0.35.3",
+      "version": "0.35.5",
       "scope": "optional",
-      "author": "Lovell Fuller <npm@lovell.info>",
-      "description": "High performance Node.js image processing, the fastest module to resize JPEG, PNG, WebP, GIF, AVIF and TIFF images",
-      "purl": "pkg:npm/sharp@0.35.3",
+      "purl": "pkg:npm/sharp@0.35.5",
       "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/sharp/-/sharp-0.35.3.tgz"
-        },
-        {
-          "type": "vcs",
-          "url": "git+https://github.com/lovell/sharp.git"
-        },
-        {
-          "type": "website",
-          "url": "https://sharp.pixelplumbing.com"
+          "url": "https://registry.npmjs.org/sharp/-/sharp-0.35.5.tgz"
         }
       ],
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "7a3d33547b991870a20015dc3717988694673cd3c072f6c6f1131d0408430312ca9024554a92b7232bbba9bab0dc9333a23d1111e33a7f7b492ed570974d36dd"
+          "content": "6309f83a7cc6ba4a7b08332ba74f11439d182a6bb01b8edbad980854f4ef05a6807d095197282b46a4abc5d0a22fd33e2e5ccb06227af0847542abf31f28c2ee"
         }
       ],
       "licenses": [
@@ -2683,18 +2654,12 @@
       "name": "semver",
       "version": "7.8.5",
       "scope": "optional",
-      "author": "GitHub Inc.",
-      "description": "The semantic version parser used by npm.",
       "purl": "pkg:npm/semver@7.8.5",
       "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
           "url": "https://registry.npmjs.org/semver/-/semver-7.8.5.tgz"
-        },
-        {
-          "type": "vcs",
-          "url": "git+https://github.com/npm/node-semver.git"
         }
       ],
       "hashes": [
@@ -2717,26 +2682,12 @@
       "name": "stackblur-canvas",
       "version": "2.7.0",
       "scope": "optional",
-      "author": "Mario Klingemann",
-      "description": "Fast and almost Gaussian blur by Mario Klingemann",
       "purl": "pkg:npm/stackblur-canvas@2.7.0",
       "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
           "url": "https://registry.npmjs.org/stackblur-canvas/-/stackblur-canvas-2.7.0.tgz"
-        },
-        {
-          "type": "vcs",
-          "url": "https://github.com/flozz/StackBlur.git"
-        },
-        {
-          "type": "website",
-          "url": "http://www.quasimondo.com/StackBlurForCanvas/StackBlurDemo.html"
-        },
-        {
-          "type": "issue-tracker",
-          "url": "https://github.com/flozz/StackBlur/issues"
         }
       ],
       "hashes": [
@@ -2759,7 +2710,6 @@
       "name": "styled-jsx",
       "version": "5.1.6",
       "scope": "required",
-      "description": "Full CSS support for JSX without compromises",
       "purl": "pkg:npm/styled-jsx@5.1.6",
       "properties": [],
       "externalReferences": [
@@ -2788,22 +2738,12 @@
       "name": "svg-pathdata",
       "version": "6.0.3",
       "scope": "optional",
-      "author": "Nicolas Froidure",
-      "description": "Manipulate SVG path data (path[d] attribute content) simply and efficiently.",
       "purl": "pkg:npm/svg-pathdata@6.0.3",
       "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
           "url": "https://registry.npmjs.org/svg-pathdata/-/svg-pathdata-6.0.3.tgz"
-        },
-        {
-          "type": "vcs",
-          "url": "https://github.com/nfroidure/svg-pathdata.git"
-        },
-        {
-          "type": "issue-tracker",
-          "url": "https://github.com/nfroidure/SVGPathData/issues"
         }
       ],
       "hashes": [
@@ -2826,25 +2766,12 @@
       "name": "text-segmentation",
       "version": "1.0.3",
       "scope": "optional",
-      "author": "Niklas von Hertzen",
       "purl": "pkg:npm/text-segmentation@1.0.3",
       "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
           "url": "https://registry.npmjs.org/text-segmentation/-/text-segmentation-1.0.3.tgz"
-        },
-        {
-          "type": "vcs",
-          "url": "git+ssh://git@github.com/niklasvh/text-segmentation.git"
-        },
-        {
-          "type": "website",
-          "url": "https://github.com/niklasvh/text-segmentation"
-        },
-        {
-          "type": "issue-tracker",
-          "url": "https://github.com/niklasvh/text-segmentation/issues"
         }
       ],
       "hashes": [
@@ -2867,22 +2794,12 @@
       "name": "tiny-invariant",
       "version": "1.3.3",
       "scope": "required",
-      "author": "Alex Reardon <alexreardon@gmail.com>",
-      "description": "A tiny invariant function",
       "purl": "pkg:npm/tiny-invariant@1.3.3",
       "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
           "url": "https://registry.npmjs.org/tiny-invariant/-/tiny-invariant-1.3.3.tgz"
-        },
-        {
-          "type": "vcs",
-          "url": "https://github.com/alexreardon/tiny-invariant.git"
-        },
-        {
-          "type": "issue-tracker",
-          "url": "https://github.com/alexreardon/tiny-invariant/issues"
         }
       ],
       "hashes": [
@@ -2905,26 +2822,12 @@
       "name": "utrie",
       "version": "1.0.2",
       "scope": "optional",
-      "author": "Niklas von Hertzen",
-      "description": "Unicode Trie",
       "purl": "pkg:npm/utrie@1.0.2",
       "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
           "url": "https://registry.npmjs.org/utrie/-/utrie-1.0.2.tgz"
-        },
-        {
-          "type": "vcs",
-          "url": "git+ssh://git@github.com/niklasvh/utrie.git"
-        },
-        {
-          "type": "website",
-          "url": "https://github.com/niklasvh/utrie"
-        },
-        {
-          "type": "issue-tracker",
-          "url": "https://github.com/niklasvh/utrie/issues"
         }
       ],
       "hashes": [
@@ -2947,22 +2850,12 @@
       "name": "victory-vendor",
       "version": "36.9.2",
       "scope": "required",
-      "author": "Formidable",
-      "description": "Vendored dependencies for Victory",
       "purl": "pkg:npm/victory-vendor@36.9.2",
       "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
           "url": "https://registry.npmjs.org/victory-vendor/-/victory-vendor-36.9.2.tgz"
-        },
-        {
-          "type": "vcs",
-          "url": "https://github.com/FormidableLabs/victory"
-        },
-        {
-          "type": "website",
-          "url": "https://commerce.nearform.com/open-source/victory"
         }
       ],
       "hashes": [
@@ -2980,58 +2873,188 @@
   ],
   "dependencies": [
     {
-      "ref": "codehardener-dashboard@0.1.0",
+      "ref": "codehardener-dashboard@0.2.2",
       "dependsOn": [
         "@tanstack/react-query@5.90.12",
         "clsx@2.1.1",
         "date-fns@3.6.0",
-        "dompurify@3.4.8",
+        "dompurify@3.4.17",
         "jspdf@4.2.1",
         "lucide-react@0.454.0",
-        "next@15.5.21",
-        "react@18.3.1",
-        "react-dom@18.3.1",
+        "next@16.4.6",
         "recharts@2.15.4"
       ]
-    },
-    {
-      "ref": "@babel/runtime@7.28.6",
-      "dependsOn": []
-    },
-    {
-      "ref": "@emnapi/runtime@1.11.2",
-      "dependsOn": []
     },
     {
       "ref": "@img/colour@1.1.0",
       "dependsOn": []
     },
     {
-      "ref": "@img/sharp-darwin-arm64@0.35.3",
+      "ref": "@img/sharp-darwin-arm64@0.35.5",
       "dependsOn": [
-        "@img/sharp-libvips-darwin-arm64@1.3.2"
+        "@img/sharp-libvips-darwin-arm64@1.3.4"
       ]
     },
     {
-      "ref": "@img/sharp-libvips-darwin-arm64@1.3.2",
-      "dependsOn": []
-    },
-    {
-      "ref": "@img/sharp-wasm32@0.35.3",
+      "ref": "@img/sharp-darwin-x64@0.35.5",
       "dependsOn": [
-        "@emnapi/runtime@1.11.2"
+        "@img/sharp-libvips-darwin-x64@1.3.4"
       ]
     },
     {
-      "ref": "@next/env@15.5.21",
+      "ref": "@img/sharp-freebsd-wasm32@0.35.5",
+      "dependsOn": [
+        "@img/sharp-wasm32@0.35.5"
+      ]
+    },
+    {
+      "ref": "@img/sharp-libvips-darwin-arm64@1.3.4",
       "dependsOn": []
     },
     {
-      "ref": "@next/swc-darwin-arm64@15.5.21",
+      "ref": "@img/sharp-libvips-darwin-x64@1.3.4",
       "dependsOn": []
     },
     {
-      "ref": "@swc/helpers@0.5.15",
+      "ref": "@img/sharp-libvips-linux-arm@1.3.4",
+      "dependsOn": []
+    },
+    {
+      "ref": "@img/sharp-libvips-linux-arm64@1.3.4",
+      "dependsOn": []
+    },
+    {
+      "ref": "@img/sharp-libvips-linux-ppc64@1.3.4",
+      "dependsOn": []
+    },
+    {
+      "ref": "@img/sharp-libvips-linux-riscv64@1.3.4",
+      "dependsOn": []
+    },
+    {
+      "ref": "@img/sharp-libvips-linux-s390x@1.3.4",
+      "dependsOn": []
+    },
+    {
+      "ref": "@img/sharp-libvips-linux-x64@1.3.4",
+      "dependsOn": []
+    },
+    {
+      "ref": "@img/sharp-libvips-linuxmusl-arm64@1.3.4",
+      "dependsOn": []
+    },
+    {
+      "ref": "@img/sharp-libvips-linuxmusl-x64@1.3.4",
+      "dependsOn": []
+    },
+    {
+      "ref": "@img/sharp-linux-arm@0.35.5",
+      "dependsOn": [
+        "@img/sharp-libvips-linux-arm@1.3.4"
+      ]
+    },
+    {
+      "ref": "@img/sharp-linux-arm64@0.35.5",
+      "dependsOn": [
+        "@img/sharp-libvips-linux-arm64@1.3.4"
+      ]
+    },
+    {
+      "ref": "@img/sharp-linux-ppc64@0.35.5",
+      "dependsOn": [
+        "@img/sharp-libvips-linux-ppc64@1.3.4"
+      ]
+    },
+    {
+      "ref": "@img/sharp-linux-riscv64@0.35.5",
+      "dependsOn": [
+        "@img/sharp-libvips-linux-riscv64@1.3.4"
+      ]
+    },
+    {
+      "ref": "@img/sharp-linux-s390x@0.35.5",
+      "dependsOn": [
+        "@img/sharp-libvips-linux-s390x@1.3.4"
+      ]
+    },
+    {
+      "ref": "@img/sharp-linux-x64@0.35.5",
+      "dependsOn": [
+        "@img/sharp-libvips-linux-x64@1.3.4"
+      ]
+    },
+    {
+      "ref": "@img/sharp-linuxmusl-arm64@0.35.5",
+      "dependsOn": [
+        "@img/sharp-libvips-linuxmusl-arm64@1.3.4"
+      ]
+    },
+    {
+      "ref": "@img/sharp-linuxmusl-x64@0.35.5",
+      "dependsOn": [
+        "@img/sharp-libvips-linuxmusl-x64@1.3.4"
+      ]
+    },
+    {
+      "ref": "@img/sharp-wasm32@0.35.5",
+      "dependsOn": []
+    },
+    {
+      "ref": "@img/sharp-webcontainers-wasm32@0.35.5",
+      "dependsOn": [
+        "@img/sharp-wasm32@0.35.5"
+      ]
+    },
+    {
+      "ref": "@img/sharp-win32-arm64@0.35.5",
+      "dependsOn": []
+    },
+    {
+      "ref": "@img/sharp-win32-ia32@0.35.5",
+      "dependsOn": []
+    },
+    {
+      "ref": "@img/sharp-win32-x64@0.35.5",
+      "dependsOn": []
+    },
+    {
+      "ref": "@next/env@16.4.6",
+      "dependsOn": []
+    },
+    {
+      "ref": "@next/swc-darwin-arm64@16.4.6",
+      "dependsOn": []
+    },
+    {
+      "ref": "@next/swc-darwin-x64@16.4.6",
+      "dependsOn": []
+    },
+    {
+      "ref": "@next/swc-linux-arm64-gnu@16.4.6",
+      "dependsOn": []
+    },
+    {
+      "ref": "@next/swc-linux-arm64-musl@16.4.6",
+      "dependsOn": []
+    },
+    {
+      "ref": "@next/swc-linux-x64-gnu@16.4.6",
+      "dependsOn": []
+    },
+    {
+      "ref": "@next/swc-linux-x64-musl@16.4.6",
+      "dependsOn": []
+    },
+    {
+      "ref": "@next/swc-win32-arm64-msvc@16.4.6",
+      "dependsOn": []
+    },
+    {
+      "ref": "@next/swc-win32-x64-msvc@16.4.6",
+      "dependsOn": []
+    },
+    {
+      "ref": "@swc/helpers@0.5.23",
       "dependsOn": []
     },
     {
@@ -3041,7 +3064,6 @@
     {
       "ref": "@tanstack/react-query@5.90.12",
       "dependsOn": [
-        "react@18.3.1",
         "@tanstack/query-core@5.90.12"
       ]
     },
@@ -3106,7 +3128,6 @@
     {
       "ref": "canvg@3.0.11",
       "dependsOn": [
-        "@babel/runtime@7.28.6",
         "@types/raf@3.4.3",
         "core-js@3.48.0",
         "raf@3.4.1",
@@ -3203,17 +3224,11 @@
       "dependsOn": []
     },
     {
-      "ref": "detect-libc@2.1.2",
+      "ref": "dom-helpers@5.2.1",
       "dependsOn": []
     },
     {
-      "ref": "dom-helpers@5.2.1",
-      "dependsOn": [
-        "@babel/runtime@7.28.6"
-      ]
-    },
-    {
-      "ref": "dompurify@3.4.8",
+      "ref": "dompurify@3.4.17",
       "dependsOn": [
         "@types/trusted-types@2.0.7"
       ]
@@ -3235,7 +3250,7 @@
       ]
     },
     {
-      "ref": "fflate@0.8.2",
+      "ref": "fflate@0.8.3",
       "dependsOn": []
     },
     {
@@ -3256,12 +3271,11 @@
     {
       "ref": "jspdf@4.2.1",
       "dependsOn": [
-        "@babel/runtime@7.28.6",
-        "fflate@0.8.2",
         "fast-png@6.4.0",
+        "fflate@0.8.3",
         "canvg@3.0.11",
         "core-js@3.48.0",
-        "dompurify@3.4.8",
+        "dompurify@3.4.17",
         "html2canvas@1.4.1"
       ]
     },
@@ -3271,20 +3285,23 @@
     },
     {
       "ref": "lucide-react@0.454.0",
-      "dependsOn": [
-        "react@18.3.1"
-      ]
+      "dependsOn": []
     },
     {
-      "ref": "next@15.5.21",
+      "ref": "next@16.4.6",
       "dependsOn": [
-        "react@18.3.1",
-        "react-dom@18.3.1",
-        "@next/env@15.5.21",
-        "@swc/helpers@0.5.15",
+        "@next/env@16.4.6",
+        "@swc/helpers@0.5.23",
         "styled-jsx@5.1.6",
-        "sharp@0.35.3",
-        "@next/swc-darwin-arm64@15.5.21"
+        "@next/swc-darwin-arm64@16.4.6",
+        "@next/swc-darwin-x64@16.4.6",
+        "@next/swc-linux-arm64-gnu@16.4.6",
+        "@next/swc-linux-arm64-musl@16.4.6",
+        "@next/swc-linux-x64-gnu@16.4.6",
+        "@next/swc-linux-x64-musl@16.4.6",
+        "@next/swc-win32-arm64-msvc@16.4.6",
+        "@next/swc-win32-x64-msvc@16.4.6",
+        "sharp@0.35.5"
       ]
     },
     {
@@ -3302,21 +3319,8 @@
       ]
     },
     {
-      "ref": "react@18.3.1",
-      "dependsOn": []
-    },
-    {
-      "ref": "react-dom@18.3.1",
-      "dependsOn": [
-        "react@18.3.1",
-        "scheduler@0.23.2"
-      ]
-    },
-    {
       "ref": "react-smooth@4.0.4",
       "dependsOn": [
-        "react@18.3.1",
-        "react-dom@18.3.1",
         "fast-equals@5.4.0",
         "react-transition-group@4.4.5"
       ]
@@ -3324,17 +3328,12 @@
     {
       "ref": "react-transition-group@4.4.5",
       "dependsOn": [
-        "react@18.3.1",
-        "react-dom@18.3.1",
-        "@babel/runtime@7.28.6",
         "dom-helpers@5.2.1"
       ]
     },
     {
       "ref": "recharts@2.15.4",
       "dependsOn": [
-        "react@18.3.1",
-        "react-dom@18.3.1",
         "clsx@2.1.1",
         "eventemitter3@4.0.7",
         "lodash@4.18.1",
@@ -3364,17 +3363,35 @@
       "dependsOn": []
     },
     {
-      "ref": "scheduler@0.23.2",
-      "dependsOn": []
-    },
-    {
-      "ref": "sharp@0.35.3",
+      "ref": "sharp@0.35.5",
       "dependsOn": [
         "@img/colour@1.1.0",
-        "detect-libc@2.1.2",
         "semver@7.8.5",
-        "@img/sharp-darwin-arm64@0.35.3",
-        "@img/sharp-libvips-darwin-arm64@1.3.2"
+        "@img/sharp-darwin-arm64@0.35.5",
+        "@img/sharp-darwin-x64@0.35.5",
+        "@img/sharp-freebsd-wasm32@0.35.5",
+        "@img/sharp-libvips-darwin-arm64@1.3.4",
+        "@img/sharp-libvips-darwin-x64@1.3.4",
+        "@img/sharp-libvips-linux-arm@1.3.4",
+        "@img/sharp-libvips-linux-arm64@1.3.4",
+        "@img/sharp-libvips-linux-ppc64@1.3.4",
+        "@img/sharp-libvips-linux-riscv64@1.3.4",
+        "@img/sharp-libvips-linux-s390x@1.3.4",
+        "@img/sharp-libvips-linux-x64@1.3.4",
+        "@img/sharp-libvips-linuxmusl-arm64@1.3.4",
+        "@img/sharp-libvips-linuxmusl-x64@1.3.4",
+        "@img/sharp-linux-arm@0.35.5",
+        "@img/sharp-linux-arm64@0.35.5",
+        "@img/sharp-linux-ppc64@0.35.5",
+        "@img/sharp-linux-riscv64@0.35.5",
+        "@img/sharp-linux-s390x@0.35.5",
+        "@img/sharp-linux-x64@0.35.5",
+        "@img/sharp-linuxmusl-arm64@0.35.5",
+        "@img/sharp-linuxmusl-x64@0.35.5",
+        "@img/sharp-webcontainers-wasm32@0.35.5",
+        "@img/sharp-win32-arm64@0.35.5",
+        "@img/sharp-win32-ia32@0.35.5",
+        "@img/sharp-win32-x64@0.35.5"
       ]
     },
     {
@@ -3388,7 +3405,6 @@
     {
       "ref": "styled-jsx@5.1.6",
       "dependsOn": [
-        "react@18.3.1",
         "client-only@0.0.1"
       ]
     },

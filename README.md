@@ -1,10 +1,10 @@
 # Code Hardener
 
-Security assurance platform for AI-first developers. Integrates 27 open-source security tools into a single interface that AI coding agents (Claude Code, Cursor, GitHub Copilot) can call through MCP.
+Security assurance platform for AI-first developers. Integrates open-source security, quality and testing tools as 69 analyzers behind a single interface that AI coding agents (Claude Code, Cursor, GitHub Copilot) can call through MCP.
 
 ![bulletproof-codehardener — overview](docs/media/infographic.png)
 
-> **On the numbers:** 27 integrated open-source tools powering 37 analyzers (22 quality + 15 security). The tool count is the number of distinct upstream projects vendored into the scanner image; the analyzer count is the number of named checks those tools expose through the API and dashboard.
+> **On the numbers:** 69 analyzers, the set the `full` profile runs and every scan reports a row for (`PROFILE_SCANNERS.full` in `backend/src/services/scanners/pipeline.ts`; `SCANNER_MAP` has 71 entries including the aliases `semgrep` and `eslint`). Most wrap one open-source tool; a few are built in (for example `package-validator`, `threatmodel`, `llm-threatmodel`, `llm-vuln-scan`). Some need the opt-in scanner-extended image (below). The MCP server exposes 21 tools.
 
 > 📚 Full documentation in [`docs/`](docs/) · 🎬 System overview: [briefing](media/system-overview.md) · [deck](media/bulletproof-codehardener-deck.pdf) · [video](media/system-overview.mp4).
 
@@ -108,8 +108,9 @@ All ports bind to `127.0.0.1` by default (`BIND_ADDR`) and each can be moved wit
 
 ## Optional: LLM-assisted scanning
 
-The `deep` and `full` profiles include four LLM assurance stages (`llm-threatmodel`,
-`llm-vuln-scan`, `llm-triage`, `llm-patch`) plus LLM finding verification. They are
+The `deep` and `full` profiles include the LLM threat model and vulnerability scan
+(`llm-threatmodel`, `llm-vuln-scan`); LLM triage, LLM finding verification and
+`llm-patch` run after a scan of any profile once AI is enabled. They are
 **off by default** at two levels:
 
 1. Each project must opt in (`llm_analysis_enabled`, default `false`).
@@ -186,6 +187,8 @@ Add to `.cursor/mcp.json`:
 |------|-------------|
 | `codehardener_scan_project` | One-shot: create project, scan, return findings |
 | `codehardener_scan` | Run a scan on a specific path |
+| `codehardener_scan_file` | Scan a single file (SAST for its file type) |
+| `codehardener_scan_diff` | Scan a git diff against the base branch for new issues |
 | `codehardener_status` | Check scan status |
 
 ### Results
@@ -196,12 +199,15 @@ Add to `.cursor/mcp.json`:
 | `codehardener_fix` | Get fix suggestions for a finding |
 | `codehardener_dismiss` | Dismiss a finding |
 | `codehardener_compare` | Compare findings between two scans |
+| `codehardener_get_report` | Scan report as Markdown, SARIF or JSON |
+| `codehardener_auto_fix` | Generate a fix patch (unified diff) for one finding |
+| `codehardener_bulk_fix` | Fix suggestions for all open findings in a scan, by file |
 
 ### Risk & Compliance
 | Tool | Description |
 |------|-------------|
 | `codehardener_score` | Get project security score (0-1000) |
-| `codehardener_get_risk_score` | Get risk score via DefectDojo metrics |
+| `codehardener_get_quality_score` | Quality score and finding breakdown for a project |
 | `codehardener_get_trends` | Historical scan data and trends |
 | `codehardener_attestation` | Get the signed (Ed25519) in-toto attestation for a scan |
 | `codehardener_sbom` | Generate SBOM |
@@ -216,11 +222,15 @@ Add to `.cursor/mcp.json`:
 ## Scan Profiles
 
 - **quick** — Trivy + Gitleaks (~30s)
-- **standard** — 7 scanners including SCA and IaC (~2-5 min)
-- **comprehensive** — 14 scanners, full coverage (~10-15 min)
-- **security** — 9 scanners focused on vulnerabilities
-- **api** — Newman + Pact + RESTler + Nuclei
-- **deep** — Comprehensive + LLM threat-model + LLM vulnerability scan + triage + patches (requires project opt-in + the optional Claude Code CLI bridge above)
+- **standard** — 12 scanners including SCA and IaC (~2-5 min)
+- **comprehensive** — 59 scanners (~10-15 min)
+- **security** — 22 scanners focused on vulnerabilities
+- **api** — 7 scanners: Newman, Pact, RESTler, Nuclei, Schemathesis, Keploy, Spectral
+- **full** — all 69 analyzers
+- **deep** — Comprehensive + LLM threat-model + LLM vulnerability scan (+ triage and patches; requires project opt-in and an AI transport, see above)
+
+`POST /api/v1/scans` also accepts `auto`, `performance`, `frontend`, `supply-chain` and
+`ai-security`.
 
 `deep` and `full` clone the whole history of the scanned branch, so gitleaks reads every
 commit. The other profiles clone one commit, and their gitleaks result says that earlier
@@ -249,19 +259,14 @@ rule, count and source. The explanatory texts are on the scan.
 AI Agents (Claude Code, Cursor)
     | MCP Protocol (stdio / SSE)
     v
-Code Hardener MCP Server
-    | triggers workflows, queries results
-    v
-n8n (automation backbone)
-    |--- Scan Orchestration
-    |--- Post-Scan Processing
-    |--- Test Execution
-    v
-Backend API (Express) + Scanner Worker (27 tools)
+Code Hardener MCP Server + Backend API (Express)
+    | queues scans (BullMQ)         \--- optional: n8n workflows
+    v                                    (test execution, post-scan, issues)
+Scanner Worker (69 analyzers)
     |                           |
     v                           v
-Postgres (3 DBs)           DefectDojo
-+ Redis (queue/cache)      (analytics UI)
+Postgres (3 DBs)           DefectDojo (optional
++ Redis (queue/cache)      analytics UI)
 ```
 
 See [docs/architecture.md](docs/architecture.md) for details.
@@ -290,17 +295,17 @@ into it. Its result is discarded and the timeout is shown as an errored gap, so 
 verdict results, but the next scan's tools share the directory with it until it exits.
 `docker-compose.prod.yml` sets 300000 ms, below the 600000 ms exec bound of trivy and grype.
 
-## Integrated Tools (27)
+## Integrated Tools (selection)
 
 **SAST**: Opengrep, Bandit, Gosec, ESLint Security, PMD
 **DAST**: Nuclei, OWASP ZAP
 **SCA**: Trivy, Grype†
-**Secrets**: Gitleaks, detect-secrets
+**Secrets**: Gitleaks
 **IaC**: Checkov†
-**Load Testing**: Locust, Artillery, k6
+**Load Testing**: Locust, Artillery
 **API Testing**: Newman†, Pact, RESTler
 **Browser/Visual**: Playwright, BackstopJS†, Pa11y†
-**Supply Chain**: Syft, in-toto, Cosign
+**Supply Chain**: Syft, Cosign (attestations use the in-toto statement format)
 **Policy/Reporting**: OPA, Conftest
 
 † Only in the opt-in **scanner-extended** image (see below). So are Dockle, Poutine,
@@ -318,8 +323,8 @@ image again since 2026-11-05.
 
 The extended image is the default image plus the tools that carry HIGH/CRITICAL advisories
 with no compatible fix today: grype, dockle, poutine, newman, cdxgen (with its
-atom jars), backstopjs, pa11y, pa11y-ci, checkov, LicenseFinder, and pip. The pytest and
-mutmut scanners use pip to install the scan target's Python dependencies, into a virtual
+atom jars), backstopjs, pa11y, pa11y-ci, checkov, LicenseFinder, and pip. The pytest,
+mutmut and hypothesis scanners use pip to install the scan target's Python dependencies, into a virtual
 environment in the repo-runner step that runs the tests. LicenseFinder does the same for a
 Python project (also one that declares its dependencies only in `pyproject.toml` or
 `setup.py`, or keeps them in a subdirectory), into an empty virtual environment in the step
@@ -342,8 +347,8 @@ the default image**: `quick`, `performance`, `ai-security`, `database`, `chaos`,
 image they report it as a gap and their score is held at the gap cap: `standard` (grype,
 checkov), `comprehensive`, `security`, `api` (newman), `frontend` and `usability` (backstop,
 pa11y), `supply-chain`, `compliance`, `full`, `deep`, and `ai-code-quality` / `unit-test`.
-The last two gap only through pytest, so only on targets that declare Python
-dependencies.
+The last two gap only through pytest, mutmut and hypothesis (pip), so only on targets
+that declare Python dependencies.
 
 A scanner run that **started but could not analyse part of the target** is also a gap, not a
 clean result. For example, gosec reports package-load or type-check errors, which means its
@@ -492,11 +497,12 @@ that they do not**, in every mode unless noted:
 **The spawn chokepoint is a guardrail, not a security boundary.** Every source file under
 `backend/src/services/scanners/` is declared in `repo-code-classes.ts` as gated,
 neutralised, reviewed-safe (it reads the repository only as data, or not at all) or a
-helper, and the declaration lists the exact programs the file starts (116 files: 23 gated, 8
-neutralised, 44 reviewed-safe, 41 helpers; 6 more spawning files outside `scanners/`
+helper, and the declaration lists the exact programs the file starts (129 files: 23 gated, 8
+neutralised, 44 reviewed-safe, 54 helpers; 7 more spawning files outside `scanners/`
 are declared in `NON_SCANNER_SPAWNERS`). The backend's own files start processes through
 `backend/src/services/scanners/spawn/chokepoint.ts`: an adapter calls `startTool`,
-`startToolSync`, `startToolThread` or `startQueueWorker` with its adapter id, the program,
+`startToolSync`, `startToolThread` or `startQueueWorker` (repo-runner steps:
+`startSandboxed`) with its adapter id, the program,
 the arguments and the options. The chokepoint catches developer mistakes: an adapter
 starting a program its declaration does not list, a shell or interpreter outside a gated
 adapter, a program from the target or a writable directory, a gated tool without the
@@ -927,8 +933,8 @@ What this does not cover:
   - package-validator looks up the packages the repository declares on registry.npmjs.org and
     pypi.org, by design: that is the check.
   - **socket contacts registry.npmjs.org** (DNS lookups and a TLS connection). The shipped
-    socket CLI (1.1.158) has no offline flag or variable (`socket --help`, `socket
-    --help-full`), so this is disclosed, not stopped.
+    socket CLI as measured (1.1.158; 0.2.2 ships 1.14.0, not re-measured) has no offline
+    flag or variable (`socket --help`, `socket --help-full`), so this is disclosed, not stopped.
   - Every other adapter in the list contacted nothing. kube-linter (which built the
     kustomization and contacted its remote host before) and schemathesis (which fetched the
     remote `$ref` before) now contact nothing: see their entries above.
@@ -1012,9 +1018,8 @@ timeout that server took about 375 s). Set `NUCLEI_FULL_TEMPLATES=1` on the scan
 container to add the `fuzz`, `dos` and `intrusive` templates (10,476 load for an http
 target; the off-target exclusion still applies). A slower real target can still reach the
 300 s limit; that is reported as an error, never as clean.
-The scan evidence states which selection ran. jscpd is pinned to 4.3.0:
-5.x ships per-platform binaries and has no linux/arm64 musl build, so it could not run in
-these images. schemathesis tests a running API, so without a target URL it reports
+The scan evidence states which selection ran. jscpd is 5.4.2 (the Rust engine; see
+CHANGELOG, 0.2.2). schemathesis tests a running API, so without a target URL it reports
 `no_target_url`; the spec's security-definition check still runs. schemathesis fetches a
 remote `$ref` itself and has no option that stops it, so a spec with a `$ref` that names a
 URL, or a file whose real path is outside the scan target (followed through the local files
@@ -1103,7 +1108,7 @@ None of this covers the `nuclei` service in `docker-compose.extended.yml` (profi
 
 kubeconform's schema downloads are described above.
 
-All four images (scanner, scanner-extended, backend, dashboard) run **Node 22.23.4 LTS** on
+All four images (scanner, scanner-extended, backend, dashboard) run **Node 22.23.5 LTS** on
 Alpine 3.23, pinned by digest. The previous base, Node 20, reached end-of-life on 2026-04-30.
 
 Opt in only after reading the extended image's section of
@@ -1158,12 +1163,11 @@ CHANGELOG, "0.2.1". What remains:
   `root,1.0.0,unknown`, which becomes a medium "unknown license" finding about the
   project's own licence. Add a `license` field to the manifest, or dismiss the finding.
   To be fixed in 0.2.3.
-- **dotenv-linter and PHPStan are not in the scanner images.** Their install steps in
-  `Dockerfile.scanner` are best-effort, and in the image built for this release
-  (linux/arm64, 2026-11-15) both failed: the build log says "PHPStan unavailable" and
-  "dotenv-linter unavailable on this architecture", and neither binary is in the image.
-  A scan of a PHP project, or of one with dotenv files, reports those two scanners as
-  errored, never as a clean run. To be fixed in 0.2.3.
+- **PHPStan is not in the scanner images.** Its install step in `Dockerfile.scanner` is
+  best-effort and fails (the build log says "PHPStan unavailable"), so a scan of a PHP
+  project reports phpstan as errored, never as a clean run. To be fixed in 0.2.3.
+  (dotenv-linter, missing from the first 0.2.2 arm64 build, is fixed: 4.0.0 installs on
+  both arches. cargo-audit has no arm64 build, so it errors on arm64 images.)
 - **A dismissal applies to the whole project, not to one branch.** A finding dismissed in
   a scan of one branch is carried to the next scan of any branch of the same project
   (measured: a dismissal made on a `feature/x` scan was carried into the next `main` scan).

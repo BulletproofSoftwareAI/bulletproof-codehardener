@@ -33,7 +33,7 @@ AI Agents (Claude Code, Cursor)           Humans (Dashboard UI)
         v                    v                         v
    Scanner Worker       Postgres                    Redis
    (BullMQ jobs,        (projects, scans,           (job queue,
-    27 tools in a        findings, scores,           cache)
+    69 analyzers,        findings, scores,           cache)
     hardened            attestations)
     container)               |
         |                    v
@@ -64,31 +64,33 @@ The platform integrates a broad set of open-source tools, grouped by category:
 - **SAST**: Opengrep, Bandit, Gosec, ESLint Security, PMD
 - **DAST**: Nuclei, OWASP ZAP
 - **SCA**: Trivy, Grype
-- **Secrets**: Gitleaks, detect-secrets
+- **Secrets**: Gitleaks
 - **IaC**: Checkov
-- **Supply chain**: Syft, in-toto, Cosign
-- **Load testing**: Locust, Artillery, k6
+- **Supply chain**: Syft, Cosign, cdxgen
+- **Load testing**: Locust, Artillery
 - **API testing**: Newman, Pact, RESTler
 - **Browser / visual / accessibility**: Playwright, BackstopJS, Pa11y
-- **Policy / reporting**: OPA, Allure, Conftest
+- **Policy**: OPA, Conftest
 
 Not every tool runs in every scan — profiles select an appropriate subset (see
 [HOW-TO-USE](HOW-TO-USE.md)).
 
 ## Scan profiles
 
-Profiles are defined in `backend/src/controllers/tools.controller.ts`. The most
-commonly used are:
+The analyzers a scan runs are defined by `PROFILE_SCANNERS` in
+`backend/src/services/scanners/pipeline.ts`. `POST /api/v1/scans` accepts the
+profiles `auto`, `quick`, `standard`, `comprehensive`, `security`, `api`,
+`performance`, `frontend`, `supply-chain`, `ai-security`, `full` and `deep`. The
+most commonly used are:
 
 | Profile | Purpose | Representative tools |
 |---------|---------|----------------------|
-| `quick` | Fast essential check | trivy, gitleaks, eslint_security, bandit |
-| `standard` | Balanced default | trivy, grype, gitleaks, eslint_security, bandit, gosec, checkov |
-| `comprehensive` | Full SAST + SCA + secrets + IaC assessment | all tools in those categories |
-| `api` | API-focused testing | zap, nuclei, newman, restler, pact |
-| `supply_chain` | Supply-chain analysis | syft, trivy, grype, cosign, gitleaks |
-| `compliance` | Compliance scanning | checkov, trivy, syft, opa |
-| `pre_commit` | Fast pre-commit checks | eslint_security, gitleaks, bandit, gosec |
+| `quick` | Fast essential check | gitleaks, trivy |
+| `standard` | Balanced default | trivy, gitleaks, opengrep, checkov, grype, syft, package-validator, oxlint, ruff, actionlint, jscpd, typos |
+| `comprehensive` | Broad SAST + SCA + secrets + IaC + DAST + testing assessment | 59 analyzers |
+| `api` | API-focused testing | newman, pact, restler, nuclei, schemathesis, keploy, spectral (zap is added when the project has a `target_url`) |
+| `supply-chain` | Supply-chain analysis | syft, cosign, trivy, grype, dockle, hadolint, package-validator, scancode, license-finder, cdxgen, cargo-audit, socket |
+| `full` | Every registered analyzer | 69 analyzers |
 
 > **Note.** The `standard` profile is the recommended default for source-tree
 > scans. Profiles such as `comprehensive` that pull in dynamic/runtime tools

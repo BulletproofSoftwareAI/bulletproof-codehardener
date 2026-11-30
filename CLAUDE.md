@@ -4,9 +4,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-Code Hardener is a security assurance platform for AI-first developers. The platform consists of a **backend** (Node.js/TypeScript), a **dashboard** (Next.js), a **scanner Docker image** (70+ tools), and supporting infrastructure (PostgreSQL, Redis, BullMQ, n8n).
+Code Hardener is a security assurance platform for AI-first developers. The platform consists of a **backend** (Node.js/TypeScript), a **dashboard** (Next.js), a **scanner Docker image** (69 analyzers), and supporting infrastructure (PostgreSQL, Redis, BullMQ, n8n).
 
-**Product Vision**: Security-as-a-service for developers using AI coding assistants (Cursor, GitHub Copilot, Claude Code) who lack traditional security expertise. The platform integrates 70+ security tools into a unified "Assurance Layer."
+**Product Vision**: Security-as-a-service for developers using AI coding assistants (Cursor, GitHub Copilot, Claude Code) who lack traditional security expertise. The platform integrates 69 analyzers (`PROFILE_SCANNERS.full`) into a unified "Assurance Layer."
 
 ## Repository Structure
 
@@ -19,7 +19,7 @@ backend/               # Node.js/TypeScript API server (Express, Drizzle ORM, Bu
     routes/            # Express routes
     services/
       assurance/       # Quality score (0-1000), attestation (Sigstore/Ed25519)
-      scanners/        # 70+ scanner implementations + pipeline orchestrator
+      scanners/        # 69 analyzer implementations (SCANNER_MAP) + pipeline orchestrator
       queue/           # BullMQ scan job processing (scan.queue.ts)
       translator/      # Plain-language finding translation
       test-generator/  # Code analysis modules (CA-001 through CA-010)
@@ -28,16 +28,16 @@ backend/               # Node.js/TypeScript API server (Express, Drizzle ORM, Bu
       reports/         # PDF/compliance report generation
     types/             # Shared TypeScript types (index.ts)
     utils/             # Logger, helpers
-dashboard/             # Next.js 14 (App Router) dashboard
+dashboard/             # Next.js 16 (App Router) dashboard
   src/
     app/               # Page routes (/, /projects, /findings, /scans, /reports, /settings)
     components/        # Reusable UI components
     types/             # Dashboard TypeScript types
     lib/               # Utilities
-scanner/               # Scanner Docker image (Dockerfile.scanner)
+backend/Dockerfile.scanner  # Scanner Docker image (targets scanner, scanner-extended)
 postgres/
   init.sql             # Fresh deployment schema
-  migrations/          # Incremental SQL migrations (001-016)
+  migrations/          # Incremental SQL migrations (002-031; no 020-022)
 docker-compose.yml     # Local dev stack
 ```
 
@@ -50,7 +50,7 @@ Core abstraction providing a single interface (prompt, MCP server, skill, or RES
 - Cryptographic attestation via Sigstore (Cosign, Fulcio, Rekor) with Ed25519 fallback
 - Quality score (0-1000) with sqrt penalty scaling and 12 security bonuses
 
-### Integrated Tool Stack (70+ scanners)
+### Integrated Tool Stack (69 analyzers)
 - **SAST**: Bandit, Gosec, ESLint Security, PMD, Opengrep, Semgrep
 - **DAST**: OWASP ZAP, Nuclei
 - **SCA/Container**: Trivy, Grype
@@ -66,7 +66,7 @@ Core abstraction providing a single interface (prompt, MCP server, skill, or RES
 - **Supply Chain**: Syft (SBOM), Cosign/Sigstore, package-validator, ScanCode, Socket.dev
 - **Mutation Testing**: Stryker, mutmut, pitest
 - **Test Runners**: Jest, pytest
-- **AI Code Quality**: DeepEval, code-complexity, dead-code-detector, consistency-checker, duplication-detector, naming-analyzer, error-pattern-detector, type-safety-checker, dependency-analyzer, documentation-coverage
+- **AI Code Quality** (`ai-code-quality` profile): package-validator (hallucinated packages), DeepEval, knip (dead code), jscpd (duplication), oxlint, ruff, typos, libyear, plus the mutation, property and test-runner tools above
 - **Threat Modeling**: STRIDE threat model analyzer
 - **Policy/Reporting**: OPA, DefectDojo, Giskard
 
@@ -77,9 +77,9 @@ Four-stage static analysis powered by Claude, gating on opt-in per-project priva
 - **llm-triage**: N-vote verification (default 3 independent Haiku votes per finding, majority verdict). Cross-scanner deduplication, test-file FP exclusion, threat-model recalibration. Finds that dispatch to triage bypass the single-shot llm-verifier.
 - **llm-patch**: Generates candidate patch diffs for verified findings (Sonnet agent loop). Stored as `proposed` patches, never auto-applied, rendered in reports with unverified disclaimer. Includes rationale + validation notes (build/exploit-path-closed/tests/bypass checklist).
 
-**Configuration**: All four stages are gated by the per-project `llm_analysis_enabled` boolean (defaults false) — no opt-in, no stage runs, on any transport. Registered in `deep` and `full` scan profiles only (not `quick`, `standard`, `comprehensive`).
+**Configuration**: All four stages are gated by the per-project `llm_analysis_enabled` boolean (defaults false) — no opt-in, no stage runs, on any transport. `llm-threatmodel` and `llm-vuln-scan` are registered in the `deep` and `full` scan profiles only (not `quick`, `standard`, `comprehensive`); `llm-triage`, LLM verification and `llm-patch` run after the pipeline for a scan of any profile when `llmVerifyEnabled` and the project has opted in.
 
-**What is transmitted, and where** (REQ-SB-073 — this text must match `llm-agent.ts:1658`):
+**What is transmitted, and where** (REQ-SB-073 — this text must match the transport in `llm-agent.ts`: `runViaBridge` and `runBoundedAgent`):
 - **No transport is configured by default (0.2.2).** The operator chooses one; `docs/AI-TRANSPORTS.md` is the operator guide. One rule decides for every stage (`decideLlmTransport`, `backend/src/services/scanners/llm-transport.ts`): a transport is used ONLY when `LLM_TRANSPORT` (`api-key` | `runner`) names it AND it is configured. `LLM_TRANSPORT` unset means the AI stages are off whatever credentials are present (Compose also passes a key exported in the operator's shell, so presence is not a choice); a credential or runner URL with no choice, or a chosen transport that is not configured, is a fail-closed skip (`llm_transport_misconfigured`) that names the setting, with no fallback to the other. `llmVerifyEnabled` (`config/env.ts`) is the same answer as a boolean.
 - **Runner (bridge) transport — opt-in, self-hosted installs only.** The optional `llm-runner` compose service (profile `llm-runner`, `llm-runner/Dockerfile`) runs the pinned, unmodified Claude Code CLI behind `scripts/claude-bridge.mjs`; the scanner reaches it over `CLAUDE_BRIDGE_URL=http://llm-runner:7010` on a network only those two services join. The operator's own sign-in (`CLAUDE_CODE_OAUTH_TOKEN`, from `claude setup-token`) is given to that service alone. This path is **single-shot and given no file tools**, so the model reads no files and **no file contents leave the container on it**. What is transmitted is the prompt: instructions plus metadata — file paths, line numbers, CWE ids, scanner titles and descriptions, and the CA-001–CA-010 code-analysis summary. Egress still reaches Anthropic, under the *host operator's* Claude credentials rather than a product API key. Token counts on this path are **measured, not estimated** (INC-J): the bridge runs `--output-format stream-json` and charges the `usage.input_tokens`/`output_tokens` the CLI's own result frame reports, with `usageEstimated: false`. The chars/4 estimate survives only as a **labelled fallback** (`usageEstimated: true`) for a call that failed before any result frame, a usage block the bridge could not read, or a bridge predating INC-J — never as a silent zero, which would leave the budget ceiling nominally present and actually absent.
 - **Direct-API transport — the operator's own `ANTHROPIC_API_KEY`, passed through to `backend` and `scanner` as set.** The bounded agent loop then runs container-side with path-confined `read_file`/`list_files`/`grep`, and the file contents the model reads **are** transmitted to `api.anthropic.com` under that key. Secret redaction applies to tool output.
@@ -121,7 +121,7 @@ Post-scan intelligence layer that reduces false positives:
 
 ### Scan Pipeline Flow
 ```
-prepareScanTarget → collectFileInventory → runCodeAnalysis → detectProjectContext → checkTargetHealth → augmentScannersWithContext → runScanners (llm-threatmodel pre-pass → chunked scanners incl. llm-vuln-scan) → enrichFindings → insertFindings → applySuppressions → llm-triage → LLM verification → calculateQualityScore → createAttestation → llm-patch
+prepareScanTarget → collectFileInventory → runCodeAnalysis → detectProjectContext → checkTargetHealth → augmentScannersWithContext → runScanners (llm-threatmodel pre-pass → chunked scanners incl. llm-vuln-scan) → enrichFinding (per finding) → INSERT findings → applySuppressions → llm-triage → LLM verification → calculateQualityScore → createScanAttestation → DefectDojo import → llm-patch
 ```
 
 **Key change (LLM Assurance integration)**: Triage now runs *before* quality score and attestation (reorders per adversarial-review finding A1/F1). This ensures the attestation attests to the final, triaged set of findings, not the pre-triage snapshot.
@@ -144,7 +144,7 @@ docker compose restart backend    # Restart after rebuild
 ### Database
 ```bash
 # Apply a migration
-docker exec -i codehardener-postgres-1 psql -U codehardener -d codehardener < postgres/migrations/NNN_name.sql
+docker compose exec -T postgres psql -U codehardener -d codehardener < postgres/migrations/NNN_name.sql
 ```
 
 ### Testing

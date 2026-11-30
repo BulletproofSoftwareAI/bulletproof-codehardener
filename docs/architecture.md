@@ -4,7 +4,7 @@
 
 Code Hardener is a security assurance platform for AI-first developers. It provides automated security scanning, vulnerability management, finding enrichment, cryptographic attestation, and compliance reporting through a unified API, MCP protocol, and web dashboard.
 
-The platform integrates 62 unique security tools (64 SCANNER_MAP entries including 2 aliases) into a single "Assurance Layer" that requires zero configuration -- it auto-detects languages, selects appropriate scanners, enriches findings with code analysis, and produces a quality score (0-1000).
+The platform integrates 69 unique security tools (71 SCANNER_MAP entries including 2 aliases) into a single "Assurance Layer" that requires zero configuration -- it auto-detects languages, selects appropriate scanners, enriches findings with code analysis, and produces a quality score (0-1000).
 
 ## Service Architecture
 
@@ -13,13 +13,17 @@ The platform integrates 62 unique security tools (64 SCANNER_MAP entries includi
 | `postgres` | PostgreSQL 16 -- single instance, 3 databases | 5432 | 5432 |
 | `redis` | BullMQ job queue + cache (Redis 7) | 6379 | 6379 |
 | `backend` | Express API server + MCP SSE endpoint | 4000 | 4000 |
-| `scanner` | BullMQ worker -- executes scan pipeline with 62 tools installed | - | - |
-| `dashboard` | Next.js 14 web UI (App Router) | 3000 | 3001 |
+| `scanner` | BullMQ worker -- executes the scan pipeline (69 analyzers registered; Grype, Checkov, Newman, BackstopJS, Pa11y, Dockle, Poutine, LicenseFinder and cdxgen are installed only in the scanner-extended image, Playwright in neither) | - | - |
+| `dashboard` | Next.js 16 web UI (App Router) | 3000 | 3001 |
 | `n8n` | Workflow automation (scan orchestration, webhooks) | 5678 | 5678 |
 | `defectdojo` | Vulnerability management UI (optional, profile-gated) | 8080 | 8083 |
 | `init` | One-shot container: runs migrations, imports n8n workflows | - | - |
+| `repo-runner` | Runs repository code steps the scanner sends it (optional, profile `repo-code`) | - | - |
+| `repo-egress` | HTTP proxy: the repo-runner's only way out, to package indexes and `REPO_CODE_EGRESS_ALLOW` (optional, profile `repo-code`) | - | - |
+| `llm-runner` | Claude Code CLI + `claude -p` bridge for the AI stages (optional, profile `llm-runner`) | - | - |
+| `llm-runner-init` | One-shot: makes the runner's secrets volume writable by its uid (profile `llm-runner`) | - | - |
 
-All services communicate over a shared `codehardener` Docker bridge network. The scanner container has no exposed ports -- it connects to PostgreSQL and Redis directly and processes jobs from the BullMQ queue.
+The core services communicate over a shared `codehardener` Docker bridge network. The optional runner services are not on it: `llm-runner` is on `llm_runner` (shared only with `scanner`), `repo-runner` and `repo-egress` are on the internal `repo_code` network (shared with `scanner`; `repo-egress` also on `repo_egress`), and `llm-runner-init` has no network. The scanner container has no exposed ports -- it connects to PostgreSQL and Redis directly and processes jobs from the BullMQ queue.
 
 **Key architectural split**: The backend queues scan jobs via `addScanJob()`. The scanner container runs the actual pipeline via `runScanPipeline()`. Rebuilding `backend` alone does NOT update pipeline logic -- you must rebuild `scanner`.
 
@@ -29,7 +33,7 @@ Single PostgreSQL 16 instance hosts three databases:
 
 | Database | Owner | Purpose |
 |----------|-------|---------|
-| `codehardener` | Application | 35 tables -- core application data |
+| `codehardener` | Application | 42 tables -- core application data |
 | `defectdojo` | DefectDojo | Managed by DefectDojo migrations |
 | `n8n` | n8n | Managed by n8n |
 
@@ -72,8 +76,15 @@ Single PostgreSQL 16 instance hosts three databases:
 | `registry_credentials` | Encrypted container registry credentials |
 | `oauth_audit_log` | OAuth operation audit trail |
 | `schema_migrations` | Migration tracking |
+| `threat_models` | Per-project LLM threat models (migration 023) |
+| `candidate_patches` | Proposed LLM patch suggestions (migration 023) |
+| `consent_events` | LLM-analysis consent ledger: who set it, when, against which disclosure (migration 027) |
+| `sso_configurations` | SAML IdP settings per team (migration 019) |
+| `sso_sessions` | SAML auth flow state (migration 019) |
+| `processing_records` | GDPR Article 30 records of processing activities (migration 019) |
+| `saml_assertion_replay` | Single-use SAML assertion IDs (migration 024) |
 
-**Migrations**: `postgres/migrations/` contains migrations 002-018 (007 consolidated earlier migrations). `init.sql` represents the final schema state.
+**Migrations**: `postgres/migrations/` contains migrations 002-019 and 023-031 (there is no 020-022; 007 consolidated earlier migrations). `init.sql` holds the 001-018 schema (plus the 023 and 027 tables and the 028/029 column changes); the `init` container runs every migration file on top of it, where 002-018 are expected to fail as already present and 019 onwards apply (`scripts/init-all.sh`).
 
 **Conventions**: All string columns use TEXT (not VARCHAR) for findings/scan data. No Drizzle ORM schema -- raw SQL via tagged templates. Mixed `db.execute(sql\`...\`)` and `pool.query()` patterns.
 
@@ -97,34 +108,37 @@ checkTargetHealth        Verify targetUrl is reachable (for DAST scanners)
 augmentScannersWithContext  Add DAST/API scanners based on detected context
         |
 runScanners              Execute scanners in parallel batches (default: 5 concurrent)
-        |                └─ llm-threatmodel (if deep/full profile + opt-in)
-        |                └─ llm-vuln-scan (if deep/full profile + opt-in)
+        |                └─ llm-threatmodel (if deep/full profile + transport + opt-in)
+        |                └─ llm-vuln-scan (if deep/full profile + transport + opt-in)
         |
 enrichFindings           Reachability + dataflow + exploitability enrichment
-        |                └─ llm-triage: N-vote verify, dedupe, FP exclusion, recalibration (if deep/full + opt-in)
         |
 insertFindings           Store findings with deduplication (3-layer)
         |
 applySuppressions        Framework-aware + project-level suppression rules
         |
+llm-triage               N-vote verify, dedupe, FP exclusion, recalibration (any profile; transport + opt-in)
+        |
+LLM verification         Claude Haiku exploit verification (any profile; transport + opt-in, non-fatal)
+        |
 calculateQualityScore    Compute raw + adjusted scores with bonuses
         |
 createAttestation        Sign with the local Ed25519 key (cosign is tried first; it does not succeed in the shipped images)
         |
-llm-patch                Generate candidate patch suggestions (if deep/full + opt-in)
-        |
-LLM verification         Claude Haiku exploit verification (Premium, non-fatal)
-        |
 importToDefectDojo       Push results to DefectDojo (if enabled, non-fatal)
+        |
+llm-patch                Generate candidate patch suggestions, last (any profile; transport + opt-in)
 ```
+
+llm-triage and LLM verification change finding status and severity, so they run before the score and the attestation; llm-patch changes neither, so it runs last (`backend/src/services/queue/scan.queue.ts`). All three run on any profile when an LLM transport is chosen and configured (`llmVerifyEnabled`) and the project opted in; only llm-threatmodel and llm-vuln-scan are profile members (`deep` and `full`).
 
 ### n8n Delegation
 
-When `N8N_ENABLED=true`, the worker first attempts to delegate the scan to n8n via webhook. If n8n is unavailable, it falls back to the local pipeline. n8n communicates back via `/internal/*` routes authenticated with `X-Internal-API-Key`.
+When `N8N_ENABLED=true`, the worker first attempts to delegate the scan to n8n via webhook. If n8n is unavailable, it falls back to the local pipeline. In the shipped compose files `N8N_ENABLED` is passed only to the `backend` service; the scan worker (the `scanner` service, `backend/src/worker.ts`) does not receive it, so scans run in the local pipeline. `N8N_ENABLED` is parsed with `z.coerce.boolean()` (`backend/src/config/env.ts`), so any non-empty value, including `false`, reads as on. n8n communicates back via `/internal/*` routes authenticated with `X-Internal-API-Key`.
 
 ### LLM Assurance Layer (defending-code-reference-harness integration)
 
-Four-stage static analysis using Claude, available in `deep` and `full` scan profiles when the project has `llm_analysis_enabled=true` (default false; protects source code privacy) AND the operator has chosen an LLM transport with `LLM_TRANSPORT` and configured it. Neither is configured or chosen by default (`docs/AI-TRANSPORTS.md`): route A is an operator-set `ANTHROPIC_API_KEY`; route B is the optional `llm-runner` container, which runs the `claude -p` bridge on the operator's own Claude sign-in:
+Four-stage static analysis using Claude (llm-threatmodel and llm-vuln-scan in the `deep` and `full` scan profiles; llm-triage and llm-patch on any profile), run when the project has `llm_analysis_enabled=true` (default false; protects source code privacy) AND the operator has chosen an LLM transport with `LLM_TRANSPORT` and configured it. Neither is configured or chosen by default (`docs/AI-TRANSPORTS.md`): route A is an operator-set `ANTHROPIC_API_KEY`; route B is the optional `llm-runner` container, which runs the `claude -p` bridge on the operator's own Claude sign-in:
 
 **Stages:**
 
@@ -132,9 +146,9 @@ Four-stage static analysis using Claude, available in `deep` and `full` scan pro
 
 2. **llm-vuln-scan** (`runScanners` phase): Threat-model-scoped static review. Extracts focus areas from threat model (capped at `LLM_SCAN_MAX_FOCUS_AREAS`, default 8), fans out Sonnet agent-loop calls per focus area (concurrency 3), parses `<finding>` XML output. Light deduplication on file:line+category. Confidence-pass second-opinion scoring via Haiku (skippable). Falls back to quick recon mode if threat model unavailable.
 
-3. **llm-triage** (`enrichFindings` phase): N-vote verification (default 3 independent Haiku votes per finding, majority verdict). Cross-scanner deduplication (collapses Semgrep + llm-vuln-scan on the same sink; richer finding retained). Test-file FP exclusion via content patterns. Threat-model recalibration (findings on unmitigated surfaces rank up; deprioritized surfaces rank down). Triaged findings bypass the single-shot `llm-verifier` call.
+3. **llm-triage** (after `applySuppressions`, before the score): N-vote verification (default 3 independent Haiku votes per finding, majority verdict). Cross-scanner deduplication (collapses Semgrep + llm-vuln-scan on the same sink; richer finding retained). Test-file FP exclusion via content patterns. Threat-model recalibration (findings on unmitigated surfaces rank up; deprioritized surfaces rank down). Triaged findings bypass the single-shot `llm-verifier` call.
 
-4. **llm-patch** (after `createAttestation` phase): Generates candidate patch diffs for verified/confirmed findings (Sonnet agent loop, `LLM_PATCH_MAX_FINDINGS` default 5). Stored as `proposed` patches in `candidate_patches` table; never auto-applied. Includes rationale and validation notes (build/exploit-path-closed/tests/bypass checklist). Exposed via `GET /api/v1/findings/:id/patches`.
+4. **llm-patch** (last, after `createAttestation` and the DefectDojo import): Generates candidate patch diffs for verified/confirmed findings (Sonnet agent loop, `LLM_PATCH_MAX_FINDINGS` default 5). Stored as `proposed` patches in `candidate_patches` table; never auto-applied. Includes rationale and validation notes (build/exploit-path-closed/tests/bypass checklist). Exposed via `GET /api/v1/findings/:id/patches`.
 
 **Security & Cost Controls:**
 
@@ -166,53 +180,60 @@ Four-stage static analysis using Claude, available in `deep` and `full` scan pro
 
 ### Scanner Registry
 
-62 unique scanners registered in `SCANNER_MAP` (64 entries with 2 aliases: `semgrep` -> `opengrep`, `eslint` -> `eslint-security`).
+69 unique scanners registered in `SCANNER_MAP` (71 entries with 2 aliases: `semgrep` -> `opengrep`, `eslint` -> `eslint-security`).
 
 | Category | Scanners | Count |
 |----------|----------|-------|
 | **SAST** | Opengrep, Bandit (Python), Gosec (Go), ESLint Security (JS/TS), PMD (multi-language) | 5 |
-| **DAST** | Nuclei, OWASP ZAP | 2 |
-| **SCA / Container** | Trivy, Grype, Dockle | 3 |
+| **DAST** | Nuclei, OWASP ZAP, sqlmap (SQL injection testing), dalfox (XSS scanning), ffuf (web fuzzing) | 5 |
+| **SCA / Container** | Trivy, Grype, Dockle, Hadolint (Dockerfile linting) | 4 |
 | **Secrets** | Gitleaks | 1 |
 | **IaC** | Checkov | 1 |
-| **Load Testing** | Locust, Artillery, Gatling | 3 |
-| **API Testing** | Newman, Pact, RESTler, WireMock, Schemathesis, Keploy | 6 |
-| **Browser / Visual** | Playwright, BackstopJS, Pa11y | 3 |
-| **Supply Chain** | Syft (SBOM), in-toto, Cosign | 3 |
+| **Load Testing** | Locust, Artillery | 2 |
+| **API Testing** | Newman, Pact, RESTler, Schemathesis, Keploy | 5 |
+| **Browser / Visual** | Playwright, BackstopJS, Pa11y, axe-core (WCAG accessibility), lychee (link checking) | 5 |
+| **Supply Chain** | Syft (SBOM), Cosign, Socket (supply chain attack detection) | 3 |
 | **Mutation Testing** | Stryker (JS/TS), mutmut (Python), pitest (Java) | 3 |
-| **Test Runners** | Jest (JS/TS), pytest (Python) | 2 |
-| **AI Code Quality** | DeepEval, package-validator (hallucinated packages) | 2 |
+| **Test Runners** | Jest (JS/TS), pytest (Python), c8 (code coverage) | 3 |
+| **Property-Based Testing** | fast-check (JS/TS), Hypothesis (Python) | 2 |
+| **AI Code Quality** | DeepEval, package-validator (hallucinated packages), Giskard (LLM vulnerability testing) | 3 |
 | **Threat Modeling** | STRIDE threat model analyzer | 1 |
+| **LLM Assurance** | llm-threatmodel (persistent per-project threat model), llm-vuln-scan (threat-model-scoped static vulnerability review) | 2 |
 | **Code Quality** | Knip (dead code), Oxlint (fast linter), jscpd (copy-paste), Ruff (Python), PHPStan, typos, Vale (prose), libyear (dependency freshness) | 8 |
 | **CI/CD Security** | Actionlint (GitHub Actions), Poutine (pipeline security), OpenSSF Scorecard, Kubeconform (K8s validation), KubeLinter (K8s security) | 5 |
 | **SCA / Compliance** | cargo-audit (Rust), Spectral (OpenAPI linting), dotenv-linter, license-finder, cdxgen (CycloneDX SBOM), ScanCode (license snippets) | 6 |
 | **Fuzz Testing** | AFL++ | 1 |
-| **Runtime / Chaos** | Falco (runtime rules), Toxiproxy (chaos config) | 2 |
-| **Database** | Flyway (migration security) | 1 |
-| **Policy / Reporting** | OPA, Allure, Conftest | 3 |
+| **Chaos** | Toxiproxy (chaos config) | 1 |
+| **Policy** | OPA, Conftest | 2 |
 | **Test Generation** | selenium-gen (Selenium test generator) | 1 |
 
-**Removed scanners**: detect-secrets (redundant with Gitleaks), garak (minimal value), pip-audit (redundant with Trivy+Grype), k6 (AGPL-3.0 license incompatible).
+**Removed scanners**: detect-secrets (redundant with Gitleaks), garak (minimal value), pip-audit (redundant with Trivy+Grype), k6 (AGPL-3.0 license incompatible), and, in v2, in-toto, Allure, WireMock, Falco, Flyway and Gatling.
 
 ### Scan Profiles
 
-13 profiles (12 named + `full`):
+`PROFILE_SCANNERS` (`backend/src/services/scanners/pipeline.ts`) defines 19 profiles. `POST /api/v1/scans` accepts `auto`, `quick`, `standard`, `comprehensive`, `security`, `api`, `performance`, `frontend`, `supply-chain`, `ai-security`, `full` and `deep`; the other profiles below (`ai-code-quality`, `database`, `chaos`, `pr`, `pre-commit`, `compliance`, `usability`, `unit-test`) are defined but rejected by that endpoint.
 
 | Profile | Scanners | Use Case |
 |---------|----------|----------|
 | `quick` | 2 | Fast feedback (~30s) -- gitleaks, trivy |
 | `standard` | 12 | Regular development (~2-5 min) |
-| `comprehensive` | 49 | Releases/audits (~10-15 min) |
-| `security` | 16 | Security-focused scan |
-| `api` | 8 | API testing focused |
-| `performance` | 3 | Load testing -- locust, artillery, gatling |
-| `frontend` | 5 | Browser, accessibility, visual testing |
-| `supply-chain` | 11 | SBOM, attestation, license, container |
-| `ai-security` | 7 | AI/LLM-specific security risks |
-| `ai-code-quality` | 22 | Purpose-built for AI-generated codebases |
-| `database` | 3 | Database/migration security |
-| `chaos` | 4 | Chaos/resilience testing |
-| `full` | 62 | All unique scanners (aliases excluded) |
+| `comprehensive` | 59 | Releases/audits (~10-15 min) |
+| `security` | 22 | Security-focused scan |
+| `api` | 7 | API testing focused |
+| `performance` | 2 | Load testing -- locust, artillery |
+| `frontend` | 7 | Browser, accessibility, visual testing |
+| `supply-chain` | 12 | SBOM, attestation, license, container |
+| `ai-security` | 9 | AI/LLM-specific security risks |
+| `ai-code-quality` | 26 | Purpose-built for AI-generated codebases |
+| `database` | 2 | Database/migration security |
+| `chaos` | 3 | Chaos/resilience testing |
+| `pr` | 7 | Pull request checks |
+| `pre-commit` | 6 | Pre-commit checks |
+| `compliance` | 16 | SBOM, license, policy, CI/CD and container compliance |
+| `usability` | 7 | Accessibility, visual and link checking |
+| `unit-test` | 8 | Unit, coverage, mutation and property-based testing |
+| `deep` | 61 | `comprehensive` + llm-threatmodel + llm-vuln-scan |
+| `full` | 69 | All unique scanners (aliases excluded) |
 
 Additionally, the `auto` profile auto-detects languages via `detectLanguages()` and selects appropriate scanners, falling back to `standard` if detection fails.
 
@@ -290,7 +311,7 @@ Uses square-root scaling: `penalty = weight * sqrt(count)`, capped per severity.
 | High | 60 | 300 | -60 pts | -190 pts |
 | Medium | 18 | 250 | -18 pts | -57 pts |
 | Low | 4 | 150 | -4 pts | -13 pts |
-| Info | 0 | 0 | 0 | 0 |
+| Info | 1 | 20 | -1 pts | -3 pts |
 
 ### Severity Ceilings
 
@@ -304,7 +325,7 @@ Hard caps regardless of bonuses:
 | Bonus | Points | Condition |
 |-------|--------|-----------|
 | SBOM Generated | 25 | Syft ran successfully |
-| Signed Attestation | 30 | Sigstore/Ed25519 signing succeeded |
+| Signed Attestation | 30 | Sigstore/Ed25519 signing succeeded and the coverage assessment was evaluated with 0 gaps (REQ-SB-029) |
 | Clean Secrets Scan | 20 | Gitleaks ran with 0 findings |
 | Clean IaC Scan | 15 | Checkov ran with 0 findings |
 | Supply Chain Verified | 25 | Cosign or in-toto ran successfully |
@@ -342,7 +363,7 @@ The `findings_count` JSONB stores both: top-level counts are open-only (for dash
 Cryptographic attestation follows the in-toto attestation format:
 
 1. **Sigstore** (tried first): `cosign sign-blob`. It does not succeed in the shipped images: the backend image has no
-   `cosign`, and the scanner image's `cosign` (v3.1.3) rejects the arguments it is given (it requires `--bundle`).
+   `cosign`, and the scanner image's `cosign` (v3.1.4) rejects the arguments it is given (it requires `--bundle`).
 2. **Ed25519** (what signs every attestation in the shipped stack): a local key pair generated at
    `$SIGNING_KEYS_DIR/attestation-signing.pem`
 
@@ -428,13 +449,13 @@ Two transport modes for AI coding assistant integration:
 | Mode | Transport | Auth | Use Case |
 |------|-----------|------|----------|
 | **stdio** | Direct process | Single-user (default context) | Local dev with Claude Code |
-| **SSE** | `GET /mcp/sse` + `POST /mcp/rpc` | API key or JWT | Cursor, remote agents, multi-user |
+| **SSE** | `GET /mcp/sse` + `POST /mcp/rpc` | JWT (API keys are refused, 403) | Cursor, remote agents, multi-user |
 
 MCP tools: `codehardener_scan`, `codehardener_status`, `codehardener_findings`, plus report generation and project management tools.
 
 ## Dashboard
 
-Next.js 14 App Router with 26 pages and 13 reusable components.
+Next.js 16 App Router with 26 pages and 17 reusable components.
 
 ### Pages
 
@@ -458,11 +479,11 @@ Next.js 14 App Router with 26 pages and 13 reusable components.
 
 ### Components
 
-`DashboardLayout`, `Sidebar`, `Header`, `Logo`, `StatsCard`, `ScoreGauge`, `SeverityBadge`, `StatusBadge`, `ExploitabilityBadge`, `Pagination`, `EmptyState`, `ErrorBoundary`, `Providers`
+`DashboardLayout`, `Sidebar`, `Header`, `Logo`, `StatsCard`, `ScoreGauge`, `SeverityBadge`, `StatusBadge`, `ExploitabilityBadge`, `Pagination`, `EmptyState`, `ErrorBoundary`, `Providers`, `AttestedLeftOut`, `LeftOutByDefault`, `OpenFindingsCard`, `ProjectScoreVerdict`
 
 ### Tech Stack
 
-- React Query hooks defined in `useApi.ts` (515 lines)
+- React Query hooks defined in `useApi.ts` (514 lines)
 - Dev mode auth (`NEXT_PUBLIC_DEV_MODE=true` at build time only): the dashboard sends `X-User-Id: dev@codehardener.local`, which the backend honours only with `CODEHARDENER_DEV_HEADER_AUTH=1` outside production; otherwise the dashboard signs in with a JWT
 - `NEXT_PUBLIC_*` env vars must be build args, not runtime env
 
@@ -525,7 +546,7 @@ Used for finding enrichment (not standalone scanning):
 | CA-004 | Authentication pattern detection |
 | CA-005 | Dataflow analysis (sources, sinks, sanitization) |
 
-Modules CA-006 through CA-010 exist but are skipped during scan enrichment because existing scanners cover their domain (sensitive data -> Gitleaks, dependencies -> Trivy/Grype, infrastructure -> Checkov).
+Modules CA-006 through CA-010 exist; CA-006 through CA-008 are skipped during scan enrichment because existing scanners cover their domain (sensitive data -> Gitleaks, dependencies -> Trivy/Grype, infrastructure -> Checkov).
 
 ## Worker Configuration
 

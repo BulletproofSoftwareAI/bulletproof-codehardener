@@ -61,10 +61,10 @@ never accepted here.
 | Image | Release artifact? | image-risk | Blocking | Accepted (OS, no fix) |
 |---|---|---|---:|---:|
 | backend | yes | PASS (exit 0) with the trivy DB of 2026-11-19T19:04Z, built 2026-11-20 on node 22.23.5 | 0 | 0 |
-| dashboard | yes | PASS (exit 0) with the trivy DB of 2026-11-19T19:04Z, built 2026-11-20 on node 22.23.5 (next 16.4.6) | 0 | 0 |
+| dashboard | no (built locally; image held for GHSA-xqc2-xf4c-x3h3) | PASS (exit 0) with the trivy DB of 2026-11-19T19:04Z, built 2026-11-20 on node 22.23.5 (next 16.4.6) | 0 | 0 |
 | scanner (default) | yes | PASS (exit 0) with the trivy DB of 2026-11-19T19:04Z, built 2026-11-20 with go 1.27.4 and selenium-webdriver 4.52.0 under `@axe-core/cli`. 0.2.0 as released: FAIL (exit 1), 12 blocking, with the trivy DB of 2026-11-07 (see below) | 0 | 0 |
-| scanner-extended (opt-in) | **no** | FAIL (exit 1), by design, with the trivy DB of 2026-11-19T19:04Z, built 2026-11-20 | 16 listed below (no golang.org/x/net, node-forge, body-parser, Go stdlib or zip row left) | 0 |
-| llm-runner (opt-in profile) | yes | PASS (exit 0) with the trivy DB of 2026-11-19T19:04Z, built 2026-11-20 on node 22.23.5 with npm removed. Before that: FAIL (exit 1), 10 blocking, all in the bundled npm 10.9.9 | 0 | 38 |
+| scanner-extended (opt-in) | published as its own opt-in image (`codehardener-scanner-extended`), never as the scanner image | FAIL (exit 1), by design, with the trivy DB of 2026-11-19T19:04Z, built 2026-11-20 | 16 listed below (no golang.org/x/net, node-forge, body-parser, Go stdlib or zip row left) | 0 |
+| llm-runner (opt-in profile) | no (built locally under its compose profile) | PASS (exit 0) with the trivy DB of 2026-11-19T19:04Z, built 2026-11-20 on node 22.23.5 with npm removed. Before that: FAIL (exit 1), 10 blocking, all in the bundled npm 10.9.9 | 0 | 38 |
 
 ## backend — `backend/Dockerfile`
 
@@ -160,7 +160,7 @@ In the default image, every scanner for a moved tool skips with `tool_not_instal
 the hint "Requires the scanner-extended image". The score counts that as a coverage gap;
 it is never reported as clean (`backend/src/services/scanners/extended-image.ts`).
 
-## scanner-extended (OPT-IN) — `backend/Dockerfile.scanner`, target `scanner-extended` — NOT A RELEASE ARTIFACT
+## scanner-extended (OPT-IN) — `backend/Dockerfile.scanner`, target `scanner-extended` — OPT-IN, PUBLISHED SEPARATELY
 
 Built from this tree with `--target scanner-extended`, on `node:22.23.5-alpine3.23@sha256:6868d4695b947ee120bffaa463fecd68cde370d7bfec92955e7c8ac576b4f475` (node 22.23.4 until 2026-11-20). A local image ID differs from build to build; the rows below identify the result. Base OS: alpine 3.23.8 (3.23.7 before 2026-11-20). image-risk exit code: **1** (FAIL).
 
@@ -188,14 +188,17 @@ Blocking findings: **16** (trivy result rows; 16 rows below: CRITICAL 0, HIGH 16
 **Why an image that fails the release rule is acceptable here.** It is acceptable only
 because the image is **opt-in and disclosed**:
 
-- It is never built or run by default. `docker compose up` builds the default `scanner`
-  target, and the extended image needs the `docker-compose.scanner-extended.yml` override
-  or an explicit `--target scanner-extended`.
-- It is not a release artifact. It must not be published as the scanner image.
+- It is never pulled or run by default. `docker compose up` pulls the default
+  `codehardener-scanner` image (`docker compose build` builds the default `scanner` target),
+  and the extended image needs the `docker-compose.scanner-extended.yml` override, which
+  pulls `ghcr.io/bulletproofsoftwareai/codehardener-scanner-extended`, or an explicit
+  `--target scanner-extended`.
+- It is published only under its own name, `codehardener-scanner-extended`
+  (`.github/workflows/release-images.yml`). It must not be published as the scanner image.
 - Every remaining finding is listed above with the tool that brings it in.
 
 image-risk exits 1 on this image, and that is expected. Do not make this image the
-default, and do not publish it.
+default, and do not publish it under the scanner image's name.
 
 Summary of the 16 rows. **None has a compatible fixed release:**
 
