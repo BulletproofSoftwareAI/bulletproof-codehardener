@@ -1,5 +1,5 @@
 # Code Hardener - Development Makefile
-# Full-stack security platform with 27 integrated tools
+# Full-stack security platform: 69 analyzers (PROFILE_SCANNERS.full in backend/src/services/scanners/pipeline.ts)
 #
 # Usage:
 #   make help           - Show all commands
