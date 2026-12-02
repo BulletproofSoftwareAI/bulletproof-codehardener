@@ -111,6 +111,27 @@ function redactToken(error: unknown, token: string): string {
   return redacted;
 }
 
+/**
+ * An owner, organization or repository name as GitHub allows it: letters,
+ * digits, `.`, `_` and `-`, at most 100 characters. Nothing else may reach a
+ * GitHub API path: `/`, `?`, `#`, `%` or a `.`/`..` segment would let a
+ * caller-supplied name point the user's OAuth token at a different API
+ * endpoint than the one the method names (CodeQL js/request-forgery).
+ */
+export const GITHUB_NAME_PATTERN = /^[A-Za-z0-9._-]{1,100}$/;
+
+/**
+ * `value` as one GitHub API path segment, or an error when it is not a
+ * GitHub name. The name is checked first and then percent-encoded, so the
+ * segment can never be read as more than one path component.
+ */
+export function githubApiPathSegment(value: string, kind: string): string {
+  if (typeof value !== 'string' || !GITHUB_NAME_PATTERN.test(value) || value === '.' || value === '..') {
+    throw new Error(`Invalid GitHub ${kind} name`);
+  }
+  return encodeURIComponent(value);
+}
+
 export class GitHubRepositoryService {
   /**
    * List repositories for a user's GitHub connection
@@ -202,7 +223,8 @@ export class GitHubRepositoryService {
       type: query.type || 'all',
     });
 
-    const response = await fetch(`${GITHUB_API_URL}/orgs/${query.org}/repos?${params}`, {
+    const org = githubApiPathSegment(query.org, 'organization');
+    const response = await fetch(`${GITHUB_API_URL}/orgs/${org}/repos?${params}`, {
       headers: {
         'Authorization': `Bearer ${accessToken}`,
         'Accept': 'application/vnd.github+json',
@@ -299,7 +321,9 @@ export class GitHubRepositoryService {
       throw new Error('GitHub connection not found or token unavailable');
     }
 
-    const response = await fetch(`${GITHUB_API_URL}/repos/${owner}/${repo}`, {
+    const ownerSegment = githubApiPathSegment(owner, 'owner');
+    const repoSegment = githubApiPathSegment(repo, 'repository');
+    const response = await fetch(`${GITHUB_API_URL}/repos/${ownerSegment}/${repoSegment}`, {
       headers: {
         'Authorization': `Bearer ${accessToken}`,
         'Accept': 'application/vnd.github+json',

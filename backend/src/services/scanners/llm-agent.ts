@@ -336,23 +336,38 @@ export async function resolveConfined(
     return null;
   }
 
-  // Resolve the requested path relative to the real root.
-  const joined = path.resolve(realRoot, requestedPath);
+  // An absolute path spelled through the root as given (`/tmp/x/f` when the
+  // root `/tmp/x` really is `/private/tmp/x`) is re-expressed relative to it,
+  // so the lexical check below compares like with like.
+  let candidate = requestedPath;
+  if (path.isAbsolute(requestedPath)) {
+    const rel = path.relative(path.resolve(targetRoot), path.resolve(requestedPath));
+    if (rel === '') candidate = '.';
+    else if (!rel.startsWith('..') && !path.isAbsolute(rel)) candidate = rel;
+  }
 
-  // realpath the candidate; fall back to its existing parent so we can still
-  // confine paths that don't yet exist (defensive — tools only read existing files).
+  // Resolve the requested path relative to the real root.
+  const joined = path.resolve(realRoot, candidate);
+  const rootWithSep = realRoot.endsWith(path.sep) ? realRoot : realRoot + path.sep;
+
+  // Lexical containment FIRST, before the filesystem is asked anything about
+  // the candidate: a `..` or absolute escape is refused without even a
+  // realpath() of a path outside the root (CodeQL js/path-injection).
+  if (joined === realRoot) return realRoot;
+  if (!joined.startsWith(rootWithSep)) return null;
+
+  // realpath the candidate so a symlink inside the root that points out of it
+  // is caught; a path that does not exist keeps its lexical resolution, which
+  // was confined above (defensive — tools only read existing files).
   let realTarget: string;
   try {
     realTarget = await fs.realpath(joined);
   } catch {
-    // Path may not exist; confine the lexical resolution instead.
-    realTarget = joined;
+    return joined;
   }
 
-  const rootWithSep = realRoot.endsWith(path.sep) ? realRoot : realRoot + path.sep;
-  if (realTarget !== realRoot && !realTarget.startsWith(rootWithSep)) {
-    return null;
-  }
+  if (realTarget === realRoot) return realRoot;
+  if (!realTarget.startsWith(rootWithSep)) return null;
   return realTarget;
 }
 

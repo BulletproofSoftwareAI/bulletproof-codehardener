@@ -72,7 +72,7 @@ import { createServer } from 'node:http';
 import { spawn, execFileSync } from 'node:child_process';
 import {
   mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync, chmodSync,
-  openSync, writeSync, closeSync, appendFileSync, statSync, renameSync, existsSync,
+  openSync, writeSync, closeSync, appendFileSync, fstatSync, renameSync, existsSync,
   readdirSync, realpathSync,
   constants as FS,
 } from 'node:fs';
@@ -867,7 +867,9 @@ function loadOrMintToken() {
     // F-5: O_NOFOLLOW on the READ too. A symlink planted at the token path would
     // otherwise let a local process feed the bridge a token it chose, and the
     // bridge would then accept that attacker-known value as valid auth.
-    const fd = openSync(TOKEN_FILE, FS.O_RDONLY | FS.O_NOFOLLOW);
+    // Read-only (no O_CREAT), so the mode is unused; it is stated so that a
+    // later change to the flags cannot create the file readable by others.
+    const fd = openSync(TOKEN_FILE, FS.O_RDONLY | FS.O_NOFOLLOW, 0o600);
     try {
       existing = readFileSync(fd, 'utf8').trim();
     } finally { closeSync(fd); }
@@ -906,7 +908,8 @@ function loadOrMintHmacKey() {
   if (process.env.CLAUDE_BRIDGE_HMAC_KEY) return process.env.CLAUDE_BRIDGE_HMAC_KEY;
   let existing = '';
   try {
-    const fd = openSync(HMAC_KEY_FILE, FS.O_RDONLY | FS.O_NOFOLLOW);
+    // Read-only (no O_CREAT); the owner-only mode is stated as for the bearer token above.
+    const fd = openSync(HMAC_KEY_FILE, FS.O_RDONLY | FS.O_NOFOLLOW, 0o600);
     try {
       existing = readFileSync(fd, 'utf8').trim();
     } finally { closeSync(fd); }
@@ -1346,13 +1349,22 @@ function audit(record) {
     // once to `.1` instead — one generation is kept, and the guarantee degrades
     // from "everything forever" to "everything since the last roll", which is
     // stated rather than silent.
+    //
+    // The file is opened ONCE and its size is read from that descriptor. The
+    // previous stat-the-path-then-append-to-the-path sequence measured one file
+    // and wrote to whatever was at the name a moment later (CodeQL
+    // js/file-system-race); O_NOFOLLOW also refuses a symlink planted at the
+    // name. The roll happens after the append, so the record that reaches the
+    // cap is the last one of the generation it rolls into `.1`.
+    const fd = openSync(AUDIT_FILE, FS.O_WRONLY | FS.O_APPEND | FS.O_CREAT | FS.O_NOFOLLOW, 0o600);
+    let size;
     try {
-      if (statSync(AUDIT_FILE).size >= AUDIT_MAX_BYTES) {
-        renameSync(AUDIT_FILE, AUDIT_FILE + '.1');
-      }
-    } catch { /* absent, or rename raced another writer — append anyway */ }
-
-    appendFileSync(AUDIT_FILE, JSON.stringify(record) + '\n', { mode: 0o600 });
+      appendFileSync(fd, JSON.stringify(record) + '\n');
+      size = fstatSync(fd).size;
+    } finally { closeSync(fd); }
+    if (size >= AUDIT_MAX_BYTES) {
+      try { renameSync(AUDIT_FILE, AUDIT_FILE + '.1'); } catch { /* raced another writer: the next call rolls */ }
+    }
   } catch (e) {
     process.stderr.write(`claude-bridge: audit write failed: ${e.message}\n`);
   }

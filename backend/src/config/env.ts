@@ -2,6 +2,9 @@ import { config } from 'dotenv';
 import { z } from 'zod';
 import { parseTrustProxy, type TrustProxySetting } from './trust-proxy.js';
 import { parseLycheeExcludeHosts } from './lychee-exclude-hosts.js';
+// A leaf module (it imports nothing), so it adds no cycle here. A setting's parse error
+// echoes the value it rejected; that value is redacted before it reaches the console.
+import { redactSecrets } from '../services/scanners/redact-secrets.js';
 
 // Load .env file
 config();
@@ -410,7 +413,7 @@ let parsedTrustProxy: TrustProxySetting;
 try {
   parsedTrustProxy = parseTrustProxy(env.TRUST_PROXY);
 } catch (error) {
-  console.error(`[FATAL] ${(error as Error).message}`);
+  console.error(`[FATAL] ${redactSecrets((error as Error).message)}`);
   process.exit(1);
 }
 /** The value given to Express's `trust proxy` setting (app.ts). */
@@ -420,7 +423,7 @@ let parsedLycheeExcludeHosts: string[];
 try {
   parsedLycheeExcludeHosts = parseLycheeExcludeHosts(env.LYCHEE_EXCLUDE_HOSTS);
 } catch (error) {
-  console.error(`[FATAL] ${(error as Error).message}`);
+  console.error(`[FATAL] ${redactSecrets((error as Error).message)}`);
   process.exit(1);
 }
 /** The hostnames (and their subdomains) lychee is told not to request (scanners/lychee.ts). */

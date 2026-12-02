@@ -99,6 +99,7 @@ vi.mock('fs', async (orig) => {
     existsSync: (p: string) => (typeof p === 'string' && p.startsWith('/scan-target') ? virtualTarget.has(p) : actual.existsSync(p)),
   };
 });
+import { virtualOpen } from './__fixtures__/virtual-file-handle.js';
 vi.mock('fs/promises', async (orig) => {
   const actual = await orig<typeof import('fs/promises')>();
   return {
@@ -109,6 +110,9 @@ vi.mock('fs/promises', async (orig) => {
     lstat: ((p: unknown, ...rest: unknown[]) => (typeof p === 'string' && virtualTarget.has(p)
       ? Promise.resolve({ isFile: () => true })
       : (actual.lstat as Function)(p, ...rest))) as typeof actual.lstat,
+    open: ((p: unknown, ...rest: unknown[]) => (typeof p === 'string' && virtualTarget.has(p)
+      ? virtualOpen(virtualTarget.get(p))
+      : (actual.open as Function)(p, ...rest))) as typeof actual.open,
     writeFile: ((p: unknown, data: unknown, ...rest: unknown[]) => (p === '/tmp/sbom-cyclonedx.json'
       ? Promise.resolve(void virtualWrites.set(p, String(data)))
       : (actual.writeFile as Function)(p, data, ...rest))) as typeof actual.writeFile,

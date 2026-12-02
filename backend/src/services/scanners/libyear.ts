@@ -1,5 +1,6 @@
 import { existsSync } from 'fs';
-import { lstat, mkdir, readFile, writeFile } from 'fs/promises';
+import { lstat, mkdir, writeFile } from 'fs/promises';
+import { readRegularFile } from '../../utils/read-regular-file.js';
 import { join } from 'path';
 import { createLogger } from '../../utils/logger.js';
 import type { ScanJobData } from '../queue/scan.queue.js';
@@ -92,9 +93,9 @@ export function libyearNpmFlags(userrc: string, globalrc: string): string[] {
 /** A manifest's text when it is a regular file in the target (a symlink is refused), else null. */
 async function regularTargetFile(p: string): Promise<string | null> {
   try {
-    const st = await lstat(p);
-    if (!st.isFile()) return null;
-    return await readFile(p, 'utf-8');
+    // Opened once and checked through the descriptor: a symlink is refused.
+    const read = await readRegularFile(p);
+    return read.ok ? read.content : null;
   } catch {
     return null;
   }
@@ -246,9 +247,9 @@ async function installedVersion(work: string, name: string): Promise<string | nu
   try {
     const dir = join(work, 'node_modules', name);
     if (!(await lstat(dir)).isDirectory()) return null;
-    const pj = join(dir, 'package.json');
-    if (!(await lstat(pj)).isFile()) return null;
-    const v = (JSON.parse(await readFile(pj, 'utf-8')) as { version?: unknown }).version;
+    const read = await readRegularFile(join(dir, 'package.json'));
+    if (!read.ok) return null;
+    const v = (JSON.parse(read.content) as { version?: unknown }).version;
     return typeof v === 'string' && v ? v : null;
   } catch {
     return null;

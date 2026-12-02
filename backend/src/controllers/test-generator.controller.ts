@@ -16,8 +16,18 @@ import { randomUUID } from 'crypto';
 import { promises as fs } from 'fs';
 import path from 'path';
 import os from 'os';
+import { resolveConfined } from '../services/scanners/llm-agent.js';
 
 const logger = createLogger('test-generator-controller');
+
+/**
+ * The single directory `POST /analyze-code` may analyze: the code mount the
+ * `file://` mapping has always targeted (HOST_CODE_DIR, default `/repos`). Read
+ * when called so a test or an operator change is seen.
+ */
+function codeAnalysisRoot(): string {
+  return process.env.HOST_CODE_DIR || '/repos';
+}
 
 // Maximum file size for BRD uploads (SEC-014: 10MB)
 const MAX_BRD_FILE_SIZE = 10 * 1024 * 1024;
@@ -206,6 +216,25 @@ export async function analyzeCode(req: Request, res: Response) {
     throw new BadRequestError('No repository URL or path available');
   }
 
+  // Resolve the directory to analyze: an explicit path, else a file:// URL
+  // mapped onto the code mount. Either is caller-supplied, so it must resolve
+  // (symlinks followed) inside HOST_CODE_DIR. Without this the analyzer read
+  // any directory the caller named (`/etc`, the application's own tree, other
+  // checkouts on the host) and stored what it found.
+  let requestedPath: string | undefined = repoPath;
+  if (!requestedPath && repoUrl?.startsWith('file://')) {
+    const localPath = repoUrl.replace('file://', '');
+    requestedPath = localPath.replace(/^\/[^/]+\/[^/]+\/Code\//, `${codeAnalysisRoot()}/`);
+  }
+  let confinedPath: string | undefined;
+  if (requestedPath) {
+    const confined = await resolveConfined(codeAnalysisRoot(), requestedPath);
+    if (!confined) {
+      throw new BadRequestError('repositoryPath must resolve inside the configured code directory');
+    }
+    confinedPath = confined;
+  }
+
   // Create analysis record
   const analysisId = randomUUID();
   await db.execute(sql`
@@ -226,17 +255,8 @@ export async function analyzeCode(req: Request, res: Response) {
     `);
 
     const startTime = Date.now();
-    // Resolve analysis path: prefer explicit path, then file:// URL mapped to /repos mount
-    let analysisPath = repoPath;
-    if (!analysisPath && repoUrl?.startsWith('file://')) {
-      const localPath = repoUrl.replace('file://', '');
-      const homeDir = process.env.HOST_CODE_DIR || '/repos';
-      analysisPath = localPath.replace(/^\/[^/]+\/[^/]+\/Code\//, `${homeDir}/`);
-      if (analysisPath === localPath) {
-        analysisPath = localPath;
-      }
-    }
-    if (!analysisPath) analysisPath = `/tmp/repo-${analysisId}`;
+    // The path confined above; a remote URL has no local checkout yet.
+    const analysisPath = confinedPath ?? `/tmp/repo-${analysisId}`;
 
     // If URL provided, clone would happen here (via existing GitHub integration)
     // For now, we assume the path is available

@@ -147,22 +147,23 @@ export async function createApiKey(req: Request, res: Response) {
     ]
   );
 
-  const apiKey = result.rows[0];
-  if (!apiKey) {
+  // The stored row: metadata only (the key itself exists only in fullKey and is never logged).
+  const created = result.rows[0];
+  if (!created) {
     return apiError(res, 'Failed to create API key', 500);
   }
 
-  logger.info({ apiKeyId: apiKey.id, userId }, 'API key created');
+  logger.info({ keyRecordId: created.id, userId }, 'API key created');
 
   // Return the full key - this is the only time it will be shown
   return apiSuccess(res, {
-    id: apiKey.id,
-    name: apiKey.name,
+    id: created.id,
+    name: created.name,
     key: fullKey,
-    keyPrefix: apiKey.key_prefix,
-    permissions: apiKey.permissions,
-    expiresAt: apiKey.expires_at?.toISOString() ?? null,
-    createdAt: apiKey.created_at.toISOString(),
+    keyPrefix: created.key_prefix,
+    permissions: created.permissions,
+    expiresAt: created.expires_at?.toISOString() ?? null,
+    createdAt: created.created_at.toISOString(),
   }, 201);
 }
 
@@ -220,7 +221,7 @@ export async function updateApiKey(req: Request, res: Response) {
   );
 
   const apiKey = result.rows[0];
-  logger.info({ apiKeyId: id, userId }, 'API key updated');
+  logger.info({ keyRecordId: id, userId }, 'API key updated');
 
   return apiSuccess(res, {
     id: apiKey!.id,
@@ -247,7 +248,7 @@ export async function deleteApiKey(req: Request, res: Response) {
 
   await pool.query('DELETE FROM api_keys WHERE id = $1', [id]);
 
-  logger.info({ apiKeyId: id, userId }, 'API key deleted');
+  logger.info({ keyRecordId: id, userId }, 'API key deleted');
 
   return apiSuccess(res, { message: 'API key deleted successfully' });
 }
@@ -280,7 +281,7 @@ export async function regenerateApiKey(req: Request, res: Response) {
 
   const apiKey = result.rows[0];
 
-  logger.info({ apiKeyId: id, userId }, 'API key regenerated');
+  logger.info({ keyRecordId: id, userId }, 'API key regenerated');
 
   return apiSuccess(res, {
     id: apiKey!.id,

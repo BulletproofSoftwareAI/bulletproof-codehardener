@@ -22,7 +22,7 @@
  * version, one installed from a URL or a path, one the index does not have, a
  * file it could not read, and everything when the index cannot be reached.
  */
-import { lstat, readFile } from 'fs/promises';
+import { readRegularFile } from '../../utils/read-regular-file.js';
 import path from 'path';
 import type { NormalizedFinding, Severity } from '../../types/index.js';
 import type { ManifestFile } from './dependency-manifests.js';
@@ -353,10 +353,10 @@ export async function checkPythonFreshness(root: string, files: readonly Manifes
     const full = path.join(root, f.rel);
     if (f.rel.split('/').includes('..') || path.isAbsolute(f.rel) || !full.startsWith(`${root}${path.sep}`)) { result.filesNotRead.push({ file: cut(f.rel, 120), why: 'not a path inside the scan target' }); continue; }
     try {
-      const st = await lstat(full);
-      if (!st.isFile()) throw new Error('not a regular file (a symbolic link is not followed)');
-      if (st.size > MAX_PYTHON_MANIFEST_BYTES) throw new Error(`larger than ${MAX_PYTHON_MANIFEST_BYTES} bytes`);
-      deps.push(...parser(await readFile(full, 'utf-8'), f.rel));
+      const read = await readRegularFile(full, { maxBytes: MAX_PYTHON_MANIFEST_BYTES });
+      if (!read.ok && read.reason === 'not-regular') throw new Error('not a regular file (a symbolic link is not followed)');
+      if (!read.ok) throw new Error(`larger than ${MAX_PYTHON_MANIFEST_BYTES} bytes`);
+      deps.push(...parser(read.content, f.rel));
       result.filesRead.push(f.rel);
     } catch (e) {
       result.filesNotRead.push({ file: f.rel, why: e instanceof Error ? cut(e.message.replace(root, ''), 120) : 'unreadable' });

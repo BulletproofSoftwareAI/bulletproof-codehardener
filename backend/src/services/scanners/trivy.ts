@@ -1,4 +1,5 @@
-import { existsSync, mkdtempSync, readFileSync, rmdirSync, statSync, unlinkSync, writeFileSync } from 'fs';
+import { existsSync, mkdtempSync, readFileSync, rmdirSync, unlinkSync, writeFileSync } from 'fs';
+import { readRegularFileSync } from '../../utils/read-regular-file.js';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { load as loadYaml } from 'js-yaml';
@@ -431,8 +432,9 @@ export function countInlineIgnores(paths: readonly string[], root: string): { co
     const rel = abs.startsWith(`${root}/`) ? abs.slice(root.length + 1) : abs;
     if (!IAC_FILE.test(rel)) continue;
     try {
-      if (statSync(abs).size > INLINE_IGNORE_MAX_BYTES) { unread++; continue; }
-      const n = (readFileSync(abs, 'utf8').match(/trivy:ignore:/g) ?? []).length;
+      const read = readRegularFileSync(abs, { maxBytes: INLINE_IGNORE_MAX_BYTES, followSymlinks: true });
+      if (!read.ok) { unread++; continue; }
+      const n = (read.content.match(/trivy:ignore:/g) ?? []).length;
       if (n) { count += n; files.push(rel); }
     } catch {
       unread++;

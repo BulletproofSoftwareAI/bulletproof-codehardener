@@ -1,5 +1,6 @@
 import { readFile } from 'fs/promises';
-import { existsSync, mkdtempSync, readFileSync, statSync, writeFileSync } from 'fs';
+import { existsSync, mkdtempSync, statSync, writeFileSync } from 'fs';
+import { readRegularFileSync } from '../../utils/read-regular-file.js';
 import { isAbsolute, join, resolve } from 'path';
 import { createLogger } from '../../utils/logger.js';
 import type { ScanJobData } from '../queue/scan.queue.js';
@@ -77,8 +78,9 @@ export function countIgnoreMarkers(files: readonly string[]): { count: number; f
   const hit: string[] = [];
   for (const abs of files) {
     try {
-      if (statSync(abs).size > 1024 * 1024) { unread++; continue; }
-      const n = readFileSync(abs, 'utf8').split('jscpd:ignore-start').length - 1;
+      const read = readRegularFileSync(abs, { maxBytes: 1024 * 1024, followSymlinks: true });
+      if (!read.ok) { unread++; continue; }
+      const n = read.content.split('jscpd:ignore-start').length - 1;
       if (n) { count += n; hit.push(targetRel(abs)); }
     } catch {
       unread++;

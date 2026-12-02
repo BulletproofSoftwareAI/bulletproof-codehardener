@@ -3,12 +3,16 @@ import type { ScanJobData } from '../queue/scan.queue.js';
 import type { ScannerResult, NormalizedFinding } from '../../types/index.js';
 import { SCANNER_EXEC_TIMEOUT_MS } from './exec-timeouts.js';
 import { writeFile } from 'fs/promises';
+import { constants } from 'fs';
 import { execArgv, execArgvTolerant } from './argv-exec.js';
 import { reported, noReport, toolDidNotRun } from './tool-did-not-run.js';
 import { findDependencyManifests, nameManifests } from './dependency-manifests.js';
 import { scrubDiagnostic } from './scrub-diagnostic.js';
 
 const logger = createLogger('scanner-syft');
+
+/** Create or truncate, never through a symlink at the final path component. */
+const SBOM_WRITE_FLAGS = constants.O_WRONLY | constants.O_CREAT | constants.O_TRUNC | constants.O_NOFOLLOW;
 
 interface SyftResult {
   artifacts: Array<{
@@ -90,10 +94,13 @@ export async function runSyft(_jobData: ScanJobData): Promise<ScannerResult> {
     const { stdout } = run;
 
     // Also generate CycloneDX SBOM for attestation and standards compliance
-    // `> /tmp/sbom-cyclonedx.json`, without the shell.
+    // `> /tmp/sbom-cyclonedx.json`, without the shell. The name is fixed, so the
+    // write refuses a symlink planted there (O_NOFOLLOW) rather than following
+    // it to another file, and a file it creates is readable by its owner only
+    // (CodeQL js/insecure-temporary-file).
     await execArgvTolerant('syft', 'syft', ['dir:/scan-target', '-o', 'cyclonedx-json', '--quiet'],
       { maxBuffer: 50 * 1024 * 1024, timeout: SCANNER_EXEC_TIMEOUT_MS })
-      .then(({ stdout: sbom }) => writeFile('/tmp/sbom-cyclonedx.json', sbom))
+      .then(({ stdout: sbom }) => writeFile('/tmp/sbom-cyclonedx.json', sbom, { mode: 0o600, flag: SBOM_WRITE_FLAGS }))
       .catch(() => {});
 
     if (stdout.trim()) {

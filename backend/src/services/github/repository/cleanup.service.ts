@@ -205,7 +205,9 @@ export class CloneCleanupService {
       // disappeared mid-cleanup would be *created* under CLONE_BASE_DIR, which
       // lives in the world-writable os.tmpdir(). O_WRONLY|O_NOFOLLOW opens an
       // already-existing regular file and nothing else.
-      const handle = await fs.open(filePath, constants.O_WRONLY | constants.O_NOFOLLOW);
+      // No O_CREAT, so nothing is ever created here; the owner-only mode is
+      // stated so that this stays true if the flags ever change.
+      const handle = await fs.open(filePath, constants.O_WRONLY | constants.O_NOFOLLOW, 0o600);
 
       try {
         const { size } = await handle.stat();

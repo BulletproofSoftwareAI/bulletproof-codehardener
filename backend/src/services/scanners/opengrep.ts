@@ -1,4 +1,5 @@
-import { existsSync, readFileSync, statSync } from 'fs';
+import { existsSync } from 'fs';
+import { readRegularFileSync } from '../../utils/read-regular-file.js';
 import { createLogger } from '../../utils/logger.js';
 import type { ScanJobData } from '../queue/scan.queue.js';
 import type { ScannerResult, NormalizedFinding, Severity, LeftOutByDefault } from '../../types/index.js';
@@ -71,8 +72,9 @@ export function countNosemComments(scanned: readonly string[]): { count: number;
   const files: string[] = [];
   for (const abs of scanned) {
     try {
-      if (statSync(abs).size > 1024 * 1024) { unread++; continue; }
-      const n = (readFileSync(abs, 'utf8').match(/\bnosem(?:grep)?\b/g) ?? []).length;
+      const read = readRegularFileSync(abs, { maxBytes: 1024 * 1024, followSymlinks: true });
+      if (!read.ok) { unread++; continue; }
+      const n = (read.content.match(/\bnosem(?:grep)?\b/g) ?? []).length;
       if (n) { count += n; files.push(abs.replace('/scan-target/', '')); }
     } catch {
       unread++;
