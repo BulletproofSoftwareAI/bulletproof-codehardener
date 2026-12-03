@@ -10,7 +10,7 @@
  * for audit trail.
  */
 
-import { lstat, readFile } from 'node:fs/promises';
+import { readRegularFile } from '../../utils/read-regular-file.js';
 import path from 'node:path';
 import { db } from '../../db/client.js';
 import { sql } from 'drizzle-orm';
@@ -193,9 +193,10 @@ const MAX_PACKAGE_JSON_BYTES = 1024 * 1024;
 export async function readTargetNpmDependencies(root: string): Promise<ReadonlySet<string> | null> {
   const file = path.join(root, 'package.json');
   try {
-    const st = await lstat(file);
-    if (!st.isFile() || st.size > MAX_PACKAGE_JSON_BYTES) return null;
-    const pkg: unknown = JSON.parse(await readFile(file, 'utf-8'));
+    // Opened once and checked through the descriptor (no symlink, size bound).
+    const read = await readRegularFile(file, { maxBytes: MAX_PACKAGE_JSON_BYTES });
+    if (!read.ok) return null;
+    const pkg: unknown = JSON.parse(read.content);
     const deps = pkg && typeof pkg === 'object' ? (pkg as Record<string, unknown>).dependencies : undefined;
     if (!deps || typeof deps !== 'object' || Array.isArray(deps)) return new Set();
     return new Set(Object.keys(deps));

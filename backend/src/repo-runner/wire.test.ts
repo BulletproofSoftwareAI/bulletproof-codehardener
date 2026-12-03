@@ -7,6 +7,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { PassThrough } from 'node:stream';
 import { mkdtempSync, mkdirSync, writeFileSync, symlinkSync, readFileSync, rmSync, existsSync, lstatSync, statSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import {
   FrameReader, MAX_FRAME, WireError, agentHandshake, clientHandshake, isCleanAbsolute, pack, parseKey, readJson, scratchRootsOf, sendJson, unpack, writeFrame,
@@ -130,6 +131,19 @@ describe('pack: the sender never follows a symbolic link', () => {
     symlinkSync(path.join(dir, 'secret'), path.join(dir, 'report.json'));
     const b = await collect((w) => pack(w, [path.join(dir, 'report.json')], LIMITS, { links: false }));
     expect(b.includes('SENTINEL-TOKEN')).toBe(false);
+  });
+
+  it('a FIFO in the tree is skipped without blocking: each entry is opened first and judged by what was opened', async () => {
+    // The sender now opens before it looks (fstat on the descriptor, not lstat on the
+    // name), so a FIFO is opened too; O_NONBLOCK must keep that open from waiting for a writer.
+    const root = path.join(dir, 'fifo');
+    mkdirSync(root);
+    writeFileSync(path.join(root, 'a.txt'), 'plain');
+    try { execFileSync('mkfifo', [path.join(root, 'pipe')]); } catch { return; /* no mkfifo: nothing to prove here */ }
+    const b = await collect((w) => pack(w, [root], LIMITS, { links: false }));
+    expect(b.includes('plain')).toBe(true);
+    expect(b.includes('"skipped":1')).toBe(true);
+    expect(b.includes('"files":1')).toBe(true);
   });
 
   it('stops at its limits', async () => {

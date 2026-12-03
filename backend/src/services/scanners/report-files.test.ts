@@ -333,7 +333,7 @@ describe('static guard: no adapter reads a fixed /tmp report file', () => {
   const NOT_A_REPORT_READ: Record<string, string> = {
     "const OUTPUT_FILE = '/tmp/schemathesis-report.json';":
       'schemathesis: --cassette-path is written, never read back (results come from stdout)',
-    ".then(({ stdout: sbom }) => writeFile('/tmp/sbom-cyclonedx.json', sbom))":
+    ".then(({ stdout: sbom }) => writeFile('/tmp/sbom-cyclonedx.json', sbom, { mode: 0o600, flag: SBOM_WRITE_FLAGS }))":
       'syft: the CycloneDX file is write-only (writeFile truncates it; nothing reads it)',
   };
 

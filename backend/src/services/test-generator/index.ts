@@ -28,6 +28,21 @@ import type {
 
 const logger = createLogger('test-generator-service');
 
+/**
+ * The code analyzer's switches for the service-level analysis options. Only
+ * the documented options are translated, each to the module it turns off; an
+ * options object from a request body is never handed to the analyzer as is,
+ * so a caller cannot set analyzer flags (such as skipping auth detection) that
+ * the API does not offer. Until now the two documented options were passed
+ * through under names the analyzer never read, so neither had any effect.
+ */
+export function analyzerOptions(options?: AnalysisOptions): codeAnalyzer.AnalysisOptions {
+  return {
+    skipDataFlowTracing: options?.includeDataFlow === false,
+    skipSensitiveDataDetection: options?.includeSensitiveData === false,
+  };
+}
+
 export interface TestGeneratorOptions {
   /** Code analysis options */
   analysis?: AnalysisOptions;
@@ -66,7 +81,7 @@ export async function generateFromRepo(
   const startTime = Date.now();
 
   // Step 1: Analyze code
-  const codeAnalysis = await codeAnalyzer.analyzeCode(repoPath, options.analysis);
+  const codeAnalysis = await codeAnalyzer.analyzeCode(repoPath, analyzerOptions(options.analysis));
 
   // Step 2: Generate test cases
   const testGeneration = await generator.generateTestCases(
@@ -112,7 +127,7 @@ export async function generateFromRepoAndBrd(
   const startTime = Date.now();
 
   // Step 1: Analyze code
-  const codeAnalysis = await codeAnalyzer.analyzeCode(repoPath, options.analysis);
+  const codeAnalysis = await codeAnalyzer.analyzeCode(repoPath, analyzerOptions(options.analysis));
 
   // Step 2: Parse BRD
   const brdParseResult = await brdParser.parseBRDFile(brdPath, options.brd);
@@ -248,7 +263,7 @@ export async function analyzeCode(
   repoPath: string,
   options?: AnalysisOptions
 ): Promise<codeAnalyzer.FullAnalysisResult> {
-  return codeAnalyzer.analyzeCode(repoPath, options);
+  return codeAnalyzer.analyzeCode(repoPath, analyzerOptions(options));
 }
 
 /**

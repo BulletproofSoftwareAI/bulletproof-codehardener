@@ -1,6 +1,7 @@
 import { db } from '../db/client.js';
 import { sql } from 'drizzle-orm';
 import { createLogger } from '../utils/logger.js';
+import { redactSecrets } from './scanners/redact-secrets.js';
 import { decryptCredential, decryptAuthConfig, type StoredAuthConfig } from './crypto/credential-encryption.js';
 import type { ScanJobData } from './queue/scan.queue.js';
 
@@ -40,7 +41,9 @@ export async function buildScanContext(
       const decrypted = decryptAuthConfig(stored);
       authConfig = decrypted;
     } catch (err) {
-      logger.warn({ projectId, error: (err as Error).message }, 'Failed to decrypt auth config');
+      // Redacted here, at the call: the message of a failure inside the decryption of a
+      // credential must never carry any of it to the log (CodeQL js/clear-text-logging).
+      logger.warn({ projectId, error: redactSecrets((err as Error).message) }, 'Failed to decrypt auth config');
     }
   }
 
@@ -58,7 +61,7 @@ export async function buildScanContext(
         ),
       };
     } catch (err) {
-      logger.warn({ projectId, error: (err as Error).message }, 'Failed to decrypt registry credentials');
+      logger.warn({ projectId, error: redactSecrets((err as Error).message) }, 'Failed to decrypt registry credentials');
     }
   }
 

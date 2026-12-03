@@ -1,5 +1,5 @@
 import { readdirSync, type Dirent } from 'fs';
-import { readFile, writeFile, access, mkdir } from 'fs/promises';
+import { readFile, writeFile, mkdir } from 'fs/promises';
 import { createHash } from 'crypto';
 import { join } from 'path';
 import { createLogger } from '../../utils/logger.js';
@@ -387,7 +387,7 @@ async function onTargetArgs(templateRoots: string[], dir: string): Promise<Scope
   for (const root of templateRoots) {
     if (root === NUCLEI_SCOPE_PATHS.imageTemplates) {
       try {
-        await access(NUCLEI_SCOPE_PATHS.offTargetList);
+        // No separate access() check first: a missing list makes readFile throw into the catch below.
         const list = await readFile(NUCLEI_SCOPE_PATHS.offTargetList, 'utf8');
         imageExcluded = list.split('\n').filter(Boolean).length;
       } catch {

@@ -309,14 +309,21 @@ export const NEGATION_PATTERNS: RegExp[] = [
 ];
 
 // Compound prompt connectors for NLU-009
+//
+// Each pattern may only START at the beginning of a whitespace run (`(?<!\s)`).
+// Without that, a long run of whitespace with no connector after it was
+// re-scanned from every one of its positions, which is quadratic: 40,000
+// spaces took seconds per pattern (CodeQL js/polynomial-redos). The matches
+// are unchanged, because the leftmost match of a pattern that begins with a
+// whitespace quantifier already starts at the beginning of its run.
 export const COMPOUND_CONNECTORS: RegExp[] = [
-  /\s+and\s+(?:also\s+)?/i,
-  /\s+as\s+well\s+as\s+/i,
-  /\s*,\s*(?:and\s+)?/,
-  /\s+then\s+/i,
-  /\s+after\s+that\s+/i,
-  /\s+followed\s+by\s+/i,
-  /\s*;\s*/,
+  /(?<!\s)\s+and\s+(?:also\s+)?/i,
+  /(?<!\s)\s+as\s+well\s+as\s+/i,
+  /(?<!\s)\s*,\s*(?:and\s+)?/,
+  /(?<!\s)\s+then\s+/i,
+  /(?<!\s)\s+after\s+that\s+/i,
+  /(?<!\s)\s+followed\s+by\s+/i,
+  /(?<!\s)\s*;\s*/,
 ];
 
 // Tool reference patterns for NLU-008

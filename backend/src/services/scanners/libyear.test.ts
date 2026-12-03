@@ -92,6 +92,7 @@ vi.mock('child_process', async (orig) => {
 
 /** /scan-target does not exist on the host: its files are virtual. A value of null is a symlink. */
 const target = new Map<string, string | null>();
+import { virtualOpen } from './__fixtures__/virtual-file-handle.js';
 vi.mock('fs', async (orig) => {
   const actual = await orig<typeof import('fs')>();
   return {
@@ -109,6 +110,9 @@ vi.mock('fs/promises', async (orig) => {
     lstat: ((p: unknown, ...rest: unknown[]) => (typeof p === 'string' && p.startsWith('/scan-target')
       ? (target.has(p) ? Promise.resolve({ isFile: () => target.get(p) !== null, isSymbolicLink: () => target.get(p) === null }) : Promise.reject(Object.assign(new Error('ENOENT'), { code: 'ENOENT' })))
       : (actual.lstat as Function)(p, ...rest))) as typeof actual.lstat,
+    open: ((p: unknown, ...rest: unknown[]) => (typeof p === 'string' && p.startsWith('/scan-target')
+      ? virtualOpen(target.get(p))
+      : (actual.open as Function)(p, ...rest))) as typeof actual.open,
   };
 });
 

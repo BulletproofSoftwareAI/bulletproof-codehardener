@@ -55,7 +55,10 @@ export function parseLycheeExcludeHosts(raw: string | undefined): string[] {
  */
 export function lycheeExcludeHostPattern(host: string): string {
   if (!isPlainHostname(host)) throw new Error('lycheeExcludeHostPattern: not a plain hostname');
-  const escaped = host.replace(/\./g, '\\.');
+  // Every regex metacharacter, backslash included, is escaped, not only the
+  // dots a plain hostname can contain: the result stays a literal match even
+  // if the hostname check above is ever loosened (CodeQL js/incomplete-sanitization).
+  const escaped = host.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&');
   return `^[a-z][a-z0-9+.-]*://([^/?#@]*@)?([^/?#@:]*\\.)?${escaped}\\.?(:[0-9]+)?([/?#]|$)`;
 }
 

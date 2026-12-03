@@ -193,8 +193,22 @@ export interface PackOptions {
 export async function pack(w: Writable, roots: readonly string[], limits: ArchiveLimits, opts: PackOptions): Promise<ArchiveStats> {
   const stats: ArchiveStats = { files: 0, bytes: 0, skipped: 0 };
   const walk = async (p: string): Promise<void> => {
+    // OPEN FIRST, then look at what was opened. The entry used to be lstat()ed and then
+    // opened by name, so the size and mode sent could describe a different file from the
+    // bytes that followed if the name was swapped in between (CodeQL js/file-system-race).
+    // A regular file's header now comes from fstat() on the descriptor its bytes are read
+    // from. O_NOFOLLOW makes a symlink fail the open (it is then lstat()ed and sent as a
+    // link, never followed); O_NONBLOCK keeps a FIFO from blocking the open.
+    let fd: number | undefined;
+    try { fd = fs.openSync(p, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK); } catch { fd = undefined; }
     let st: fs.Stats;
-    try { st = fs.lstatSync(p); } catch { return; }
+    try {
+      st = fd === undefined ? fs.lstatSync(p) : fs.fstatSync(fd);
+    } catch {
+      if (fd !== undefined) fs.closeSync(fd);
+      return;
+    }
+    if (fd !== undefined && !st.isFile()) { fs.closeSync(fd); fd = undefined; }
     if (st.isSymbolicLink()) {
       if (!opts.links) { stats.skipped++; return; }
       await sendJson(w, { t: 'ent', k: 'l', p, l: fs.readlinkSync(p) });
@@ -207,14 +221,12 @@ export async function pack(w: Writable, roots: readonly string[], limits: Archiv
       for (const n of names) await walk(path.join(p, n));
       return;
     }
-    if (!st.isFile()) { stats.skipped++; return; }
-    if (++stats.files > limits.maxFiles) throw new WireError(`more than ${limits.maxFiles} files`, 'limit');
-    if (st.size > limits.maxFileBytes) throw new WireError(`${p} is larger than ${limits.maxFileBytes} bytes`, 'limit');
-    if ((stats.bytes += st.size) > limits.maxBytes) throw new WireError(`more than ${limits.maxBytes} bytes in total`, 'limit');
-    // O_NOFOLLOW: the entry was a regular file at lstat; if it is a link by now, the open fails.
-    let fd: number;
-    try { fd = fs.openSync(p, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW); } catch { stats.files--; stats.bytes -= st.size; stats.skipped++; return; }
+    // Not a regular file, or a regular file that could not be opened (unreadable).
+    if (!st.isFile() || fd === undefined) { stats.skipped++; return; }
     try {
+      if (++stats.files > limits.maxFiles) throw new WireError(`more than ${limits.maxFiles} files`, 'limit');
+      if (st.size > limits.maxFileBytes) throw new WireError(`${p} is larger than ${limits.maxFileBytes} bytes`, 'limit');
+      if ((stats.bytes += st.size) > limits.maxBytes) throw new WireError(`more than ${limits.maxBytes} bytes in total`, 'limit');
       await sendJson(w, { t: 'ent', k: 'f', p, m: st.mode & 0o777, s: st.size });
       const buf = Buffer.alloc(Math.min(CHUNK, Math.max(1, st.size)));
       let left = st.size;

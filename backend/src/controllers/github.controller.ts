@@ -11,7 +11,7 @@
 import { Request, Response } from 'express';
 import { z } from 'zod';
 import { getGitHubOAuthService } from '../services/github/oauth/github-oauth.service.js';
-import { getGitHubRepositoryService } from '../services/github/repository/repository.service.js';
+import { getGitHubRepositoryService, GITHUB_NAME_PATTERN } from '../services/github/repository/repository.service.js';
 import { getGitHubWebhookService } from '../services/github/webhook/webhook.service.js';
 import { getOAuthAuditLogger } from '../services/github/oauth/oauth-audit-logger.js';
 import { getWebhookData } from '../middleware/webhookSignature.js';
@@ -69,7 +69,7 @@ const listReposQuerySchema = z.object({
 
 const listOrgReposQuerySchema = z.object({
   connectionId: z.string().guid(),
-  org: z.string().min(1),
+  org: z.string().regex(GITHUB_NAME_PATTERN).refine((o) => o !== '.' && o !== '..', 'not an organization name'),
   page: z.coerce.number().int().positive().optional().default(1),
   perPage: z.coerce.number().int().min(1).max(100).optional().default(30),
   type: z.enum(['all', 'public', 'private', 'forks', 'sources', 'member']).optional().default('all'),

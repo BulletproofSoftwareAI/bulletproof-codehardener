@@ -931,6 +931,10 @@ const CHECKOV_FLAGS: readonly string[] = Object.freeze(['--quiet', '--compact', 
 
 /** A neutralised tool must carry its neutralisation, with its private files outside the target. */
 function neutralisedArgs(adapter: string, program: string, args: readonly string[], cwd: string | undefined, strict = false): void {
+  // The loops below walk `args` by index. Only a real array is walked: an
+  // object with a forged `length` (argv can carry request-derived values) would
+  // otherwise make them run as long as it said (CodeQL js/loop-bound-injection).
+  if (!Array.isArray(args)) return refuse(adapter, program, 'arguments are not an array');
   const name = path.basename(program);
   const privateFile = (flag: string) => {
     const v = after(args, flag);

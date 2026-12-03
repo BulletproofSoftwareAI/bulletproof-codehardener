@@ -168,6 +168,7 @@ vi.mock('./report-files.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./report-files.js')>()),
   moveAsidePlanted: () => null,
 }));
+import { virtualOpen } from './__fixtures__/virtual-file-handle.js';
 vi.mock('fs/promises', async (orig) => {
   const actual = await orig<typeof import('fs/promises')>();
   return {
@@ -183,6 +184,10 @@ vi.mock('fs/promises', async (orig) => {
       if (!exists(p)) throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' });
       return { isFile: () => true, isDirectory: () => false, isSymbolicLink: () => false };
     }) as typeof actual.lstat,
+    open: (async (p: string, ...rest: unknown[]) => {
+      if (!inTarget(p)) return (actual.open as Function)(p, ...rest);
+      return virtualOpen(exists(p) ? fileText(p) : undefined);
+    }) as typeof actual.open,
   };
 });
 

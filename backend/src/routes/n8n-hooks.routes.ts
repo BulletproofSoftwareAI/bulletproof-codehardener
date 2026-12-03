@@ -267,8 +267,14 @@ router.post('/scanners/execute', async (req: Request, res: Response): Promise<vo
       return;
     }
 
-    const runScanner = SCANNER_MAP[scanner];
-    if (!runScanner) {
+    // Only the map's OWN entries are scanners. A plain lookup also answered for
+    // inherited names (`constructor`, `toString`, `__proto__`), so
+    // `scanner: "constructor"` called Object() as a scanner
+    // (CodeQL js/unvalidated-dynamic-method-call).
+    const runScanner = (typeof scanner === 'string'
+      ? Object.getOwnPropertyDescriptor(SCANNER_MAP, scanner)?.value
+      : undefined) as (typeof SCANNER_MAP)[string] | undefined;
+    if (typeof runScanner !== 'function') {
       res.status(400).json({ error: `Unknown scanner: ${scanner}` });
       return;
     }

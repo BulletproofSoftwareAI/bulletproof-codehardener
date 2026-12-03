@@ -63,6 +63,7 @@ vi.mock('fs', async () => {
   };
 });
 
+import { virtualOpen } from './__fixtures__/virtual-file-handle.js';
 // libyear reads package.json (a regular file) before its npm leg runs.
 vi.mock('fs/promises', async () => {
   const actual = await vi.importActual<typeof import('fs/promises')>('fs/promises');
@@ -71,6 +72,7 @@ vi.mock('fs/promises', async () => {
     ...actual,
     lstat: (async (p: string, ...rest: unknown[]) => (present(p) ? { isFile: () => true } : (actual.lstat as Function)(p, ...rest))) as typeof actual.lstat,
     readFile: (async (p: string, ...rest: unknown[]) => (present(p) ? '{"name":"t"}' : (actual.readFile as Function)(p, ...rest))) as typeof actual.readFile,
+    open: (async (p: string, ...rest: unknown[]) => (present(p) ? virtualOpen('{"name":"t"}') : (actual.open as Function)(p, ...rest))) as typeof actual.open,
   };
 });
 

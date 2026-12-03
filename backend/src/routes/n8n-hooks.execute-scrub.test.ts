@@ -98,3 +98,23 @@ describe('POST /internal/scanners/execute — `error` is scrubbed at the route b
     expect(res.json.mock.calls[0][0].error).toBeUndefined();
   });
 });
+
+describe('POST /internal/scanners/execute — only registered scanners run', () => {
+  // CodeQL js/unvalidated-dynamic-method-call. `SCANNER_MAP[scanner]` also
+  // answered for names every object inherits, so `constructor` called Object()
+  // as if it were a scanner instead of being refused as unknown.
+  it.each(['constructor', 'toString', '__proto__', 'hasOwnProperty', 'valueOf'])('refuses the inherited name %s as unknown', async (name) => {
+    const handler = await executeHandler();
+    const res = mockRes();
+    await handler({ body: { scanId: 's', projectId: 'p', userId: 'u', scanner: name } } as any, res);
+    expect(res.status).toHaveBeenCalledWith(400);
+    expect(res.json.mock.calls[0][0].error).toBe(`Unknown scanner: ${name}`);
+  });
+
+  it('refuses a scanner name that is not a string', async () => {
+    const handler = await executeHandler();
+    const res = mockRes();
+    await handler({ body: { scanId: 's', projectId: 'p', userId: 'u', scanner: ['gitleaks'] } } as any, res);
+    expect(res.status).toHaveBeenCalledWith(400);
+  });
+});
