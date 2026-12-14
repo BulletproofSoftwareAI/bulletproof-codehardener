@@ -626,12 +626,21 @@ RUN apk add --no-cache afl++ 2>/dev/null || echo "AFL++ not available on Alpine 
 # 52. Ruff - Ultra-fast Python linter (MIT)
 RUN pip3 install --no-cache-dir --require-hashes -r /app/scanner-requirements/ruff.txt --break-system-packages
 
-# 53. PHPStan - PHP static analysis (MIT) — optional, PHP projects only
-RUN apk add --no-cache php82 php82-phar php82-json php82-mbstring php82-openssl php82-tokenizer composer 2>/dev/null && \
-    composer global require phpstan/phpstan 2>/dev/null && \
-    ln -sf /root/.composer/vendor/bin/phpstan /usr/local/bin/phpstan \
-    && which phpstan && echo "PHPStan installed" \
-    || echo "PHPStan unavailable — scanner will skip at runtime"
+# 53. PHPStan - PHP static analysis (MIT), PHP projects only
+# Until 0.2.3 this step asked for php82, which Alpine 3.23 does not carry, hid the
+# error and linked a binary under /root that the `scanner` user cannot read, so no
+# image ever had PHPStan. Now: PHP 8.4 from Alpine (php84 provides /usr/bin/php) and
+# the release phar, pinned by version and SHA-256. The phar's signature
+# (phpstan.phar.asc) was checked when this pin was taken: good signature from
+# "PHPStan Bot", key CA7C2C7A30C8E8E1274A847651C67305FFC2E5C0. The phar is
+# architecture-independent, so one checksum serves amd64 and arm64.
+# No fallback: a failed install fails the build.
+RUN apk add --no-cache php84 php84-phar php84-mbstring php84-openssl php84-tokenizer php84-ctype \
+    && wget -q -O /tmp/phpstan.phar https://github.com/phpstan/phpstan/releases/download/2.3.7/phpstan.phar \
+    && echo "87fa9aa451bb9b61d7c65d40ec7d14d5bab67e3ad74ce75a09b3140d6f22631a  /tmp/phpstan.phar" | sha256sum -c - \
+    && install -m 0755 /tmp/phpstan.phar /usr/local/bin/phpstan \
+    && rm -f /tmp/phpstan.phar \
+    && phpstan --version
 
 # 54. typos - Source code spell checker (MIT/Apache-2.0)
 RUN ARCH=$(uname -m); \
@@ -942,7 +951,7 @@ RUN set -eu; \
 # stage, and asserted ABSENT in the default `scanner` stage.
 # Every line fails the build if its tool is missing or broken. The exceptions,
 # each marked EXCEPTION, are tools whose install is best-effort or absent by
-# design (RESTler, PHPStan, cargo-audit, dotenv-linter); their adapters report
+# design (RESTler, cargo-audit, dotenv-linter); their adapters report
 # that loudly at scan time (tool_not_installed, or an error), never a clean run.
 # `mutmut version` needs a project to mutate and crashes at `/`, so mutmut is
 # checked by import; `pact --version` is not a pact flag.
@@ -981,7 +990,7 @@ RUN echo "=== Verifying External Security Tools (shared by both images) ===" && 
     echo "32. Oxlint:" && oxlint --version && \
     echo "33. jscpd:" && jscpd --version && \
     echo "34. Ruff:" && ruff --version && \
-    echo "35. PHPStan: EXCEPTION, optional (step 53 is best-effort; absent, the adapter reports an error, never a clean run):" && (phpstan --version 2>/dev/null || echo "PHPStan not installed") && \
+    echo "35. PHPStan:" && phpstan --version && \
     echo "36. typos:" && typos --version && \
     echo "37. Vale:" && vale --version && \
     echo "38. actionlint:" && actionlint --version && \
