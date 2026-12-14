@@ -1,4 +1,4 @@
-import { existsSync } from 'fs';
+import { existsSync, readFileSync } from 'fs';
 import { readFile } from 'fs/promises';
 import { createLogger } from '../../utils/logger.js';
 import type { ScanJobData } from '../queue/scan.queue.js';
@@ -25,6 +25,25 @@ export const MAX_PYTHON_PROJECT_DIRS = 20;
 export const LICENSE_FINDER_PYTHON_TIMEOUT_MS = 600_000;
 /** Root files that make the scan a license_finder scan (it runs at the root). */
 const ROOT_MANIFESTS = ['package.json', 'Gemfile', 'requirements.txt', 'go.mod', 'pom.xml', 'build.gradle', 'composer.json', 'Cargo.toml', 'pyproject.toml', 'setup.py'];
+/**
+ * The scanned project's own npm package, as its root package.json names it. license_finder's NPM
+ * manager lists the project itself among its packages (measured, license_finder 7.2.1: a project
+ * whose package.json is `{"name":"root","version":"1.0.0"}` and names no license gave the row
+ * `root,1.0.0,unknown`, which became a medium "unknown license" finding about the project's own
+ * licence). That row is not a dependency, so it is not checked. Null when package.json is absent,
+ * unreadable, over 1 MB, not JSON, or lacks a string name and version: then no row is dropped.
+ */
+export function ownNpmPackage(): { name: string; version: string } | null {
+  try {
+    const raw = readFileSync(path.join(SCAN_TARGET, 'package.json'), 'utf8');
+    if (raw.length > 1024 * 1024) return null;
+    const pkg = JSON.parse(raw) as { name?: unknown; version?: unknown } | null;
+    return pkg && typeof pkg.name === 'string' && typeof pkg.version === 'string' ? { name: pkg.name, version: pkg.version } : null;
+  } catch {
+    return null;
+  }
+}
+
 /** The lines of license_finder's report that are read; the rest are not parsed. */
 export const LICENSE_FINDER_MAX_LINES = 500;
 
@@ -204,7 +223,15 @@ export async function runLicenseFinder(_jobData: ScanJobData): Promise<ScannerRe
     // and are kept whole, so pip's error is not cut off.
     const reported = [scrubDiagnostic(ownFailures.join(' '), 300), ...pythonNote].filter(Boolean).join(' ');
 
-    const lines = text.trim().split('\n');
+    // The project's own row (license_finder lists the project among its packages) is dropped once,
+    // wherever it is in the report, before the line cap is applied.
+    const own = ownNpmPackage();
+    const allLines = text.trim().split('\n');
+    const ownIndex = own ? allLines.findIndex((l) => {
+      const m = l.match(PACKAGE_ROW);
+      return !!m && m[1] === own.name && m[2] === own.version;
+    }) : -1;
+    const lines = ownIndex >= 0 ? allLines.filter((_, i) => i !== ownIndex) : allLines;
     let totalPackages = 0;
     let concerningCount = 0;
 

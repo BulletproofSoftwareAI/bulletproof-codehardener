@@ -70,7 +70,7 @@ docker compose --profile defectdojo up -d
 
 ### DefectDojo
 
-To disable DefectDojo (reduces resource usage), leave the value empty (in 0.2.2 any non-empty value, `false` included, turns it on):
+To disable DefectDojo (reduces resource usage), leave the value empty (in 0.2.3 any non-empty value, `false` included, turns it on):
 ```env
 DEFECTDOJO_ENABLED=
 ```

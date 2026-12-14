@@ -201,3 +201,39 @@ describe('the Python caps', () => {
     expect(entry(r, 'license-finder.requirements-file-cap')).toMatchObject({ count: 1, examples: ['requirements-12.txt'] });
   });
 });
+
+describe('the scanned project itself', () => {
+  // license_finder's NPM manager lists the project among its packages: nested-root.stdout ends with
+  // `root,1.0.0,unknown` for a package.json named root@1.0.0 that names no license (measured).
+  it('measured: the project\'s own row is not checked, so its missing license is no finding', async () => {
+    target.set('/scan-target/package.json', JSON.stringify({ name: 'root', version: '1.0.0' }));
+    manifests.push('package.json');
+    rootStdout = fx('nested-root.stdout');
+    const r = await run();
+    // left-pad (WTFPL) is listed but is not a license this scanner flags.
+    expect(r.findings.map((f) => f.metadata?.package)).toEqual([]);
+    expect(r.evidence?.rulesEvaluated).toBe(1);
+  });
+
+  it('a dependency that shares the name but not the version is still checked', async () => {
+    target.set('/scan-target/package.json', JSON.stringify({ name: 'root', version: '2.0.0' }));
+    manifests.push('package.json');
+    rootStdout = fx('nested-root.stdout');
+    expect((await run()).findings.map((f) => f.metadata?.package)).toEqual(['root']);
+  });
+
+  it('a package.json without a name or version drops nothing', async () => {
+    target.set('/scan-target/package.json', '{}');
+    manifests.push('package.json');
+    rootStdout = fx('nested-root.stdout');
+    expect((await run()).findings.map((f) => f.metadata?.package)).toEqual(['root']);
+  });
+
+  it('the project\'s row past the line cap is not counted among the packages left unchecked', async () => {
+    target.set('/scan-target/package.json', JSON.stringify({ name: 'root', version: '1.0.0' }));
+    manifests.push('package.json');
+    rootStdout = fx('npm-600.stdout');
+    const cap = entry(await run(), 'license-finder.output-line-cap');
+    expect(cap).toMatchObject({ count: 101, unit: 'packages' });
+  });
+});

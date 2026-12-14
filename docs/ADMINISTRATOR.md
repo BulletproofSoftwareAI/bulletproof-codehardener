@@ -55,7 +55,7 @@ interpolates every service), and publishes no default for them. `DD_ADMIN_USER`,
 `DD_ADMIN_PASSWORD` and `DD_DATABASE_URL` in `.env.example` are not passed by
 `docker-compose.yml` (it builds the database URL from `DB_PASSWORD`).
 
-`DEFECTDOJO_ENABLED` is off only when empty (`DEFECTDOJO_ENABLED=`): in 0.2.2 any non-empty
+`DEFECTDOJO_ENABLED` is off only when empty (`DEFECTDOJO_ENABLED=`): in 0.2.3 any non-empty
 value, `false` included, turns it on. `docker-compose.yml` replaces an empty value with its
 default `false`, so its backend always has it on.
 
@@ -66,7 +66,7 @@ default `false`, so its backend always has it on.
 required by `docker-compose.yml`, with no published default), and the `N8N_DB_*`
 Postgres-backing settings.
 
-`N8N_ENABLED` is off only when empty (`N8N_ENABLED=`): in 0.2.2 any non-empty value, `false`
+`N8N_ENABLED` is off only when empty (`N8N_ENABLED=`): in 0.2.3 any non-empty value, `false`
 included, turns it on. In the shipped `docker-compose.yml` the scan worker (`scanner` service)
 does not receive `N8N_ENABLED`, so scans run in the local pipeline.
 

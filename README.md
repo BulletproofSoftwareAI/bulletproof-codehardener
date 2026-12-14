@@ -36,17 +36,17 @@ docker compose up -d
 **What you need.** Docker with Compose v2 and git. `verify-e2e.sh` also needs bash, curl
 and jq. The first `docker compose up -d` pulls the published backend and scanner images
 (`ghcr.io/bulletproofsoftwareai/codehardener-backend` and `codehardener-scanner`, tag
-`0.2.2`, linux/amd64 and linux/arm64; the scanner is about 12 GB unpacked) and builds only
+`0.2.3`, linux/amd64 and linux/arm64; the scanner is about 12 GB unpacked) and builds only
 the dashboard. `CH_VERSION` and `CH_IMAGE_REGISTRY` in `.env` select another release or a
 mirror. To build everything from source instead, run `docker compose build` first.
 Measured on 2026-11-16 on an empty Docker store (arm64, 12 CPUs): backend 2 min (523 MB),
 dashboard 2 min (309 MB), scanner 32 min (12.1 GB); with the build cache the Docker store
 held 58 GB after a from-source start, so allow 70 GB of disk for that path.
 
-**The dashboard is built on your machine for now.** Its image is not published: the
-Next.js it is built with bundles a React affected by the critical advisory
-[GHSA-xqc2-xf4c-x3h3](https://github.com/advisories/GHSA-xqc2-xf4c-x3h3), and the
-image will be published once a stable Next.js release carries the fix. Until then
+**The dashboard is built on your machine.** Its image is not published: the backend
+URL it calls (`NEXT_PUBLIC_API_URL`, from your `BACKEND_PORT`) is fixed when the image
+is built. Since 0.2.3 it is built with Next.js 16.5.0, which carries the fix for the
+critical React advisory [GHSA-xqc2-xf4c-x3h3](https://github.com/advisories/GHSA-xqc2-xf4c-x3h3).
 `docker compose up -d` builds it from `dashboard/` (about 2 minutes). If you would
 rather not build or run it, start every other service by name
 (`docker compose up -d postgres redis backend scanner n8n init`) and use the CLI (`cli/`), the REST API
@@ -133,7 +133,7 @@ runner URL is present (Compose also passes variables exported in your shell, so 
 can be present without your having put it in `.env`). A stage that finds a credential
 but no choice skips and says which setting to set.
 
-**Docker Compose only in 0.2.2.** The AI stages are wired in `docker-compose.yml`.
+**Docker Compose only in 0.2.3.** The AI stages are wired in `docker-compose.yml`.
 Helm / Kubernetes installs have no AI stages in this release, and neither does
 `docker-compose.prod.yml`.
 
@@ -734,7 +734,7 @@ host you have not allowed, or that ignores `HTTP_PROXY`/`HTTPS_PROXY`, fails to 
 the proxy log shows the host. Scanners that target a URL from inside a repository-code step
 (artillery, locust, newman, Playwright, backstop, RESTler) reach it only if you allow it.
 
-`docker-compose.prod.yml` and the Helm chart have no `repo-runner` in 0.2.2. There the
+`docker-compose.prod.yml` and the Helm chart have no `repo-runner` in 0.2.3. There the
 setting (`scanner.runRepoCode: true` in Helm) leads to the skip above, not to a run.
 
 **The scanner container has a process cap.** `docker-compose.yml` and
@@ -1152,22 +1152,7 @@ CHANGELOG, "0.2.1". What remains:
     dashboard image is built. Measured on k3s: the proxy answered 500 without it and 200
     with it. The browser's own API calls still go to the host the image was built with
     (`NEXT_PUBLIC_API_URL`), through the Ingress, which is untested.
-- **The shipped trivy license lists replace trivy's own.** `scanner-configs/trivy.yaml`
-  names the forbidden (AGPL) and restricted (GPL, SSPL) licenses, and trivy then uses only
-  those two lists. Measured with trivy 0.76.0: LGPL-2.1 (restricted on trivy's own list)
-  and WTFPL (forbidden on trivy's own list) are reported in category `unknown`, severity
-  info. The scan result counts such packages (`trivy.license-lists-replaced`). To be fixed
-  in 0.2.3.
-- **license-finder lists the scanned project as one of its packages.** Measured in the
-  scanner-extended image on a project whose `package.json` names no license:
-  `root,1.0.0,unknown`, which becomes a medium "unknown license" finding about the
-  project's own licence. Add a `license` field to the manifest, or dismiss the finding.
-  To be fixed in 0.2.3.
-- **PHPStan is not in the scanner images.** Its install step in `Dockerfile.scanner` is
-  best-effort and fails (the build log says "PHPStan unavailable"), so a scan of a PHP
-  project reports phpstan as errored, never as a clean run. To be fixed in 0.2.3.
-  (dotenv-linter, missing from the first 0.2.2 arm64 build, is fixed: 4.0.0 installs on
-  both arches. cargo-audit has no arm64 build, so it errors on arm64 images.)
+- **cargo-audit has no arm64 build**, so it errors on arm64 images.
 - **A dismissal applies to the whole project, not to one branch.** A finding dismissed in
   a scan of one branch is carried to the next scan of any branch of the same project
   (measured: a dismissal made on a `feature/x` scan was carried into the next `main` scan).

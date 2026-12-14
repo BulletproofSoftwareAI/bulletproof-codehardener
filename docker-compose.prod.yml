@@ -130,7 +130,7 @@ services:
       # Excluded links are reported as not checked, with their count. Empty = none.
       LYCHEE_EXCLUDE_HOSTS: ${LYCHEE_EXCLUDE_HOSTS:-}
       # Scanners that run the scanned repository's own code are OFF unless this is
-      # exactly 1. NOT AVAILABLE WITH THIS FILE IN 0.2.2: repository code runs only
+      # exactly 1. NOT AVAILABLE WITH THIS FILE IN 0.2.3: repository code runs only
       # in the `repo-runner` container (docs/security/repo-code-isolation.md), which
       # this file does not define. Setting this to 1 here runs nothing: those
       # scanners report "skipped: repository code runs only in the repo-runner,

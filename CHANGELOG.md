@@ -4,6 +4,59 @@ All notable changes to Code Hardener are recorded here. Versions follow
 [semver](https://semver.org/). `backend/package.json` is the single version source;
 every other manifest matches it (enforced by `backend/src/version-consistency.test.ts`).
 
+## 0.2.3 — 2026-12-14: security fixes, published images that carry them, three scanner fixes
+
+0.2.2's published backend and scanner images were built before the fixes below, so an
+install that followed the README ran without them. 0.2.3 publishes images that carry them
+(`CH_VERSION` now defaults to `0.2.3`) and fixes the three scanner faults the README
+listed for this release.
+
+### Security
+- **The first CodeQL (security-extended) scan's findings are fixed** (#6). Among them:
+  GitHub owner, organization and repository names are checked and percent-encoded before
+  they reach an api.github.com path, so a name such as `../user` can no longer send the
+  user's OAuth token to another API endpoint; `POST /test-generator/analyze-code` confines
+  `repositoryPath` to `HOST_CODE_DIR`; files the scanners read are opened once and checked
+  with `fstat` (no check-then-read race); the compound-prompt patterns no longer take
+  polynomial time (50,000 spaces: 18 s to milliseconds); `/scanners/execute` runs only
+  entries of the scanner map; decryption and settings errors are redacted before they are
+  logged. 20 of the new test cases fail against 0.2.2.
+- **The dashboard is built with Next.js 16.5.0** (#7), which carries the fix for the
+  critical React Server Components advisory GHSA-xqc2-xf4c-x3h3 (CVE-2026-126187).
+  Rebuild the dashboard: `docker compose build dashboard && docker compose up -d dashboard`.
+
+### Fixed
+- **trivy's own license lists are kept.** A list in a trivy config replaces trivy's own,
+  and `scanner-configs/trivy.yaml` named only this product's additions, so every license
+  trivy itself classes forbidden or restricted that they did not name was reported as
+  `unknown`, severity info. Measured with trivy 0.76.2, one package per license: WTFPL,
+  CC-BY-NC-4.0, OSL-3.0, Sleepycat, LGPL-2.1-only and LGPL-3.0-or-later were `unknown`.
+  The lists are now trivy's own plus the additions: WTFPL and CC-BY-NC-4.0 forbidden
+  (CRITICAL), OSL-3.0 and Sleepycat restricted (HIGH). LGPL stays off the restricted list,
+  as before, and is now reciprocal (MEDIUM, weak copyleft) instead of `unknown`. The
+  `trivy.license-lists-replaced` entry now appears only for a config whose lists drop some
+  of trivy's own, and names them. Tests: `trivy.license-lists.test.ts`.
+- **license-finder no longer reports the scanned project as one of its packages.** Its NPM
+  manager lists the project itself (`root,1.0.0,unknown` for a `package.json` that names
+  no license), which became a medium "unknown license" finding about the project's own
+  licence. The row whose name and version match the root `package.json` is dropped.
+- **PHPStan is in both scanner images.** Its install step asked Alpine 3.23 for `php82`,
+  which it does not carry, hid the error and linked a binary under `/root` that the
+  `scanner` user cannot read, so no image had PHPStan and every PHP project's scan reported
+  it as errored. The images now carry PHP 8.4 and the PHPStan 2.3.7 release phar, pinned
+  by SHA-256 (signature checked when the pin was taken); a failed install fails the build,
+  and the image self-test requires `phpstan --version`. Tests: `phpstan.image.test.ts`.
+
+### Changed
+- **Version 0.2.3** in every manifest, the Helm chart and the SDKs; `docker-compose.yml`
+  and `docker-compose.scanner-extended.yml` pull `:0.2.3` by default.
+- **CI:** CodeQL code scanning (actions, go, javascript-typescript, python) on push, pull
+  request, weekly and on demand (#4); the published GitHub Action's `upload-sarif` moves
+  from CodeQL Action v3, deprecated in December 2026, to v4.39.3 (#5). Consumers of the
+  action need no change.
+- **Action for existing installs:** `docker compose pull backend scanner`, then
+  `docker compose build dashboard`, then `docker compose up -d`. No database migration.
+
 ## 0.2.2 — 2026-11-30: AI transports that work on any install
 
 In 0.2.1 the AI stages could not run on an install other than the maintainer's: the

@@ -1,6 +1,6 @@
 {
   "name": "@codehardener/backend",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "Code Hardener Backend API - Security assurance platform for developers",
   "main": "dist/index.js",
   "scripts": {

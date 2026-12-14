@@ -1,6 +1,6 @@
 {
   "name": "@codehardener/cli",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "Code Hardener CLI — security scanning from your terminal",
   "type": "module",
   "bin": {

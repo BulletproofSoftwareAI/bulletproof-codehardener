@@ -29,8 +29,8 @@ services:
   scanner:
     build:
       target: scanner-extended
-    image: ${CH_IMAGE_REGISTRY:-ghcr.io/bulletproofsoftwareai}/codehardener-scanner-extended:${CH_VERSION:-0.2.2}
+    image: ${CH_IMAGE_REGISTRY:-ghcr.io/bulletproofsoftwareai}/codehardener-scanner-extended:${CH_VERSION:-0.2.3}
   repo-runner:
     build:
       target: scanner-extended
-    image: ${CH_IMAGE_REGISTRY:-ghcr.io/bulletproofsoftwareai}/codehardener-scanner-extended:${CH_VERSION:-0.2.2}
+    image: ${CH_IMAGE_REGISTRY:-ghcr.io/bulletproofsoftwareai}/codehardener-scanner-extended:${CH_VERSION:-0.2.3}
