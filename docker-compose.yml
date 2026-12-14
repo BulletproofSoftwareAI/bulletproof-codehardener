@@ -53,7 +53,7 @@ services:
   # ============================================================
   backend:
     # Published image; `docker compose up` pulls it, `docker compose build` builds it from ./backend.
-    image: ${CH_IMAGE_REGISTRY:-ghcr.io/bulletproofsoftwareai}/codehardener-backend:${CH_VERSION:-0.2.2}
+    image: ${CH_IMAGE_REGISTRY:-ghcr.io/bulletproofsoftwareai}/codehardener-backend:${CH_VERSION:-0.2.3}
     build:
       context: ./backend
       dockerfile: Dockerfile
@@ -158,7 +158,7 @@ services:
   # ============================================================
   scanner:
     # Published image; `docker compose up` pulls it, `docker compose build` builds it from ./backend.
-    image: ${CH_IMAGE_REGISTRY:-ghcr.io/bulletproofsoftwareai}/codehardener-scanner:${CH_VERSION:-0.2.2}
+    image: ${CH_IMAGE_REGISTRY:-ghcr.io/bulletproofsoftwareai}/codehardener-scanner:${CH_VERSION:-0.2.3}
     build:
       context: ./backend
       dockerfile: Dockerfile.scanner
@@ -308,7 +308,7 @@ services:
   # ============================================================
   repo-runner:
     profiles: ["repo-code"]
-    image: ${CH_IMAGE_REGISTRY:-ghcr.io/bulletproofsoftwareai}/codehardener-scanner:${CH_VERSION:-0.2.2}
+    image: ${CH_IMAGE_REGISTRY:-ghcr.io/bulletproofsoftwareai}/codehardener-scanner:${CH_VERSION:-0.2.3}
     build:
       context: ./backend
       dockerfile: Dockerfile.scanner
@@ -365,7 +365,7 @@ services:
   # gets 403 and a line in this service's log. Holds no secret.
   repo-egress:
     profiles: ["repo-code"]
-    image: ${CH_IMAGE_REGISTRY:-ghcr.io/bulletproofsoftwareai}/codehardener-scanner:${CH_VERSION:-0.2.2}
+    image: ${CH_IMAGE_REGISTRY:-ghcr.io/bulletproofsoftwareai}/codehardener-scanner:${CH_VERSION:-0.2.3}
     build:
       context: ./backend
       dockerfile: Dockerfile.scanner

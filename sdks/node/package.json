@@ -1,6 +1,6 @@
 {
   "name": "@codehardener/sdk",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "Official Node.js SDK for Code Hardener — security scanning API",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",

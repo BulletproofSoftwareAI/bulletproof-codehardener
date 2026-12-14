@@ -48,12 +48,12 @@ linux/arm64) instead of building them:
 
 | Image | Used by |
 |-------|---------|
-| `ghcr.io/bulletproofsoftwareai/codehardener-backend:0.2.2` | `backend` |
-| `ghcr.io/bulletproofsoftwareai/codehardener-scanner:0.2.2` | `scanner`, `repo-runner`, `repo-egress` |
-| `ghcr.io/bulletproofsoftwareai/codehardener-scanner-extended:0.2.2` | `scanner` and `repo-runner` with the opt-in `docker-compose.scanner-extended.yml` |
+| `ghcr.io/bulletproofsoftwareai/codehardener-backend:0.2.3` | `backend` |
+| `ghcr.io/bulletproofsoftwareai/codehardener-scanner:0.2.3` | `scanner`, `repo-runner`, `repo-egress` |
+| `ghcr.io/bulletproofsoftwareai/codehardener-scanner-extended:0.2.3` | `scanner` and `repo-runner` with the opt-in `docker-compose.scanner-extended.yml` |
 
 The scanner images are large (about 12 GB unpacked), so the first pull takes a while.
-`CH_VERSION` (default `0.2.2`) and `CH_IMAGE_REGISTRY` (default
+`CH_VERSION` (default `0.2.3`) and `CH_IMAGE_REGISTRY` (default
 `ghcr.io/bulletproofsoftwareai`) in `.env` select another release or a mirror. To build
 every image from source instead, run `docker compose build` (or `docker compose up -d
 --build`); the scanner takes about 30 minutes.
@@ -107,7 +107,7 @@ variables you **must** change before any real use:
 | `INTERNAL_API_KEY` | Shared key for n8n → backend calls. |
 
 Optional integrations are toggled by `DEFECTDOJO_ENABLED` and `N8N_ENABLED` (off only
-when empty, e.g. `N8N_ENABLED=`: in 0.2.2 any non-empty value, `false` included, turns
+when empty, e.g. `N8N_ENABLED=`: in 0.2.3 any non-empty value, `false` included, turns
 it on, and `docker-compose.yml` turns an empty value into `false`; see
 [deployment.md](deployment.md)), each with their own URL / credential / secret variables (see `.env.example` for
 the full list, including DefectDojo `DD_*` and n8n `N8N_*` settings and OAuth

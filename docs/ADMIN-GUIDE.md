@@ -1,6 +1,6 @@
 # Code Hardener Administration Guide
 
-**Version:** 0.2.2
+**Version:** 0.2.3
 **Last Updated:** November 2026
 **Platform:** Code Hardener Security Assurance Platform
 
@@ -466,7 +466,7 @@ docker compose exec postgres psql -U codehardener -c "
 SELECT id, email, email_verified, created_at FROM users;
 "
 
-# There is no admin role or disable flag in 0.2.2. A signed-in user can erase their own
+# There is no admin role or disable flag in 0.2.3. A signed-in user can erase their own
 # account and data: DELETE /api/v1/gdpr/erase with header X-Confirm-Erasure: DELETE-ALL-MY-DATA
 ```
 

@@ -13,7 +13,7 @@
  * cli/src/version.test.ts: the SDK is fetch-only and does
  * not read package.json at runtime, so the drift test is what keeps one source.
  */
-export const SDK_VERSION = '0.2.2';
+export const SDK_VERSION = '0.2.3';
 const USER_AGENT = `@codehardener/sdk-node/${SDK_VERSION}`;
 
 export interface CodeHardenerConfig {

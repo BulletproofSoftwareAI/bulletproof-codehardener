@@ -232,7 +232,7 @@ code and is parsed as such. A test result or coverage figure that repository cod
 is whatever that code chose to report: the boundary protects the scanner, the other
 services and other scans, not the truth of a hostile repository's own test output.
 
-It is not available with `docker-compose.prod.yml` or the Helm chart in 0.2.2: there the
+It is not available with `docker-compose.prod.yml` or the Helm chart in 0.2.3: there the
 steps report the skip. The chokepoint remains a guardrail against developer mistakes in the
 scanner's Node.js process, and scanners that are not meant to run repository code still run
 in the scanner container; README.md ("The security model for scanning an untrusted
@@ -815,10 +815,10 @@ npm audit --production
 docker run --rm -v $(pwd):/src returntocorp/semgrep semgrep scan --config auto /src
 
 # 4. Container scan
-docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy image ghcr.io/bulletproofsoftwareai/codehardener-backend:0.2.2
+docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy image ghcr.io/bulletproofsoftwareai/codehardener-backend:0.2.3
 
 # 5. Check for hardcoded secrets in built images
-docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy image --security-checks secret ghcr.io/bulletproofsoftwareai/codehardener-backend:0.2.2
+docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy image --security-checks secret ghcr.io/bulletproofsoftwareai/codehardener-backend:0.2.3
 ```
 
 ---

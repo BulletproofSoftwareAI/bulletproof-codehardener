@@ -11,9 +11,10 @@ name: Release Images
 # images, so `docker compose up -d` pulls them instead of building.
 #
 # NOT published:
-#   - the dashboard: its Next.js bundles a React affected by the critical advisory
-#     GHSA-xqc2-xf4c-x3h3. Its image is held until a stable Next.js release carries
-#     the fix; until then compose builds it locally (owner ruling 2026-11-30).
+#   - the dashboard: the backend URL it calls (NEXT_PUBLIC_API_URL) is fixed at build
+#     time, so compose builds it locally. (Until 0.2.3 it was also held back by the
+#     critical React advisory GHSA-xqc2-xf4c-x3h3, owner ruling 2026-11-30; 0.2.3
+#     builds it with Next.js 16.5.0, which carries the fix.)
 #   - llm-runner: built locally under its compose profile (docs/AI-TRANSPORTS.md).
 #
 # Each platform is built on a runner of that architecture (arm64 on GitHub's arm64

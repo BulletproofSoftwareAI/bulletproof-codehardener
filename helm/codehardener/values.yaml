@@ -67,7 +67,7 @@ scanner:
   # lifecycle scripts, jest, pytest, stryker, mutmut, ...): rendered as
   # CODEHARDENER_RUN_REPO_CODE ("1" when true, else "0"). Off, they report
   # "skipped: runs repository code".
-  # NOT AVAILABLE IN THIS CHART IN 0.2.2: repository code runs only in the
+  # NOT AVAILABLE IN THIS CHART IN 0.2.3: repository code runs only in the
   # repo-runner container (docs/security/repo-code-isolation.md), which this chart
   # does not deploy. true runs nothing: those scanners report "skipped: repository
   # code runs only in the repo-runner, which is not available"
