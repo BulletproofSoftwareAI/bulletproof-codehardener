@@ -372,6 +372,7 @@ export const SCANNER_FILE_CLASSES: Readonly<Record<string, ScannerFileClass>> = 
   'target-health.ts': helper('target URL health probe'),
   'test-run-settings.ts': helper('a project\'s test-run settings (extras, pytest step limit) and their bounds (starts nothing)'),
   'tool-env.ts': helper('tool environment allow-list and run homes'),
+  'trivy-license-lists.ts': helper('trivy\'s own license categories, and which a trivy config leaves unclassified (data; starts nothing)'),
   'tracked-files.ts': helper('the files git tracks in the target (`git ls-files` with GIT_SAFE_ARGS; read-only, runs no hook)', ['git']),
   'spawn/chokepoint.ts': helper('THE spawn chokepoint: the only file that references process and evaluation primitives'),
 });

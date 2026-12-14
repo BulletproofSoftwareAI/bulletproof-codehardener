@@ -31,6 +31,9 @@ describe('shipped scanner-configs/trivy.yaml', () => {
       'license.forbidden',
       'license.full',
       'license.ignored',
+      // Read by trivy (pkg/flag/license_flags.go, ConfigName "license.reciprocal"); measured 2026-12-14
+      // with trivy 0.76.2: LGPL-2.1-only listed here is reported in category reciprocal.
+      'license.reciprocal',
       'license.restricted',
       'misconfiguration.include-non-failures',
       'timeout',

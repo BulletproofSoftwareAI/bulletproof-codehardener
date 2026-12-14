@@ -12,6 +12,7 @@ import { BAKED, dockerCliVars } from './tool-env.js';
 import { enumerateScanTargetFiles, type ScanTargetFileList } from './scan-target-files.js';
 import { leftOutCounted, leftOutFiles, leftOutList, leftOutUncounted, withDefaultExclusion, type DefaultExclusion } from './left-out.js';
 import { hasDirSegmentIn } from './tracked-files.js';
+import { licensesLeftUnclassified } from './trivy-license-lists.js';
 import { scrubDiagnostic } from './scrub-diagnostic.js';
 
 const logger = createLogger('scanner-trivy');
@@ -404,16 +405,6 @@ export function trivyConfigIgnoredLicenses(yamlText: string): string[] | null {
   }
 }
 
-/** Whether a trivy config sets its own `license.forbidden` or `license.restricted` list. */
-function setsLicenseLists(yamlText: string): boolean {
-  try {
-    const lic = (loadYaml(yamlText) as { license?: Record<string, unknown> } | null)?.license;
-    return !!lic && (Array.isArray(lic.forbidden) || Array.isArray(lic.restricted));
-  } catch {
-    return false;
-  }
-}
-
 /** Files of the kinds trivy's misconfiguration scanner reads, where a `trivy:ignore:` comment applies. */
 const IAC_FILE = /(?:^|\/)(?:Dockerfile|Containerfile)[^/]*$|\.(?:tf|tfvars|hcl|ya?ml|json)$/i;
 const INLINE_IGNORE_MAX_BYTES = 1024 * 1024;
@@ -575,14 +566,21 @@ async function filesystemLeftOut(fsResult: TrivyResult, findings: NormalizedFind
       source: 'scanner-configs/trivy.yaml license.ignored',
     }, pkgs.length, 'packages', pkgs));
   }
-  if (configText && setsLicenseLists(configText)) {
+  // A license list in the config replaces trivy's own for that category. The shipped lists
+  // carry trivy's own, so this reports only a config that drops some of them.
+  const unclassified = configText ? licensesLeftUnclassified(configText) : [];
+  if (unclassified.length) {
+    const dropped = new Set(unclassified);
     const unknown: string[] = [];
-    for (const t of fsResult.Results ?? []) for (const l of t.Licenses ?? []) if (l.Category === 'unknown') unknown.push(`${l.PkgName || l.FilePath || t.Target}: ${l.Name}`);
+    for (const t of fsResult.Results ?? []) {
+      for (const l of t.Licenses ?? []) if (l.Category === 'unknown' && dropped.has(l.Name.replace(/-(only|or-later)$/, ''))) unknown.push(`${l.PkgName || l.FilePath || t.Target}: ${l.Name}`);
+    }
     out.push(leftOutCounted({
       rule: 'trivy.license-lists-replaced',
-      what: 'license findings reported in category `unknown` (severity info): the shipped forbidden and restricted lists replace trivy\'s own, so a license trivy itself classes forbidden or restricted that the shipped lists do not name (measured: WTFPL, LGPL-2.1) is reported as unknown. These findings are in the scan; the count is of them',
-      why: 'the shipped lists name the licenses this product treats as forbidden (AGPL) and restricted (GPL, SSPL, BSL, EUPL)',
-      source: 'scanner-configs/trivy.yaml license.forbidden, license.restricted',
+      what: `license findings reported in category \`unknown\` (severity info): the config's license lists replace trivy's own and name none of ${unclassified.join(', ')}, which trivy itself classes forbidden or restricted. These findings are in the scan; the count is of them`,
+      countKind: 'partial',
+      why: 'a license list in a trivy config replaces trivy\'s own list for that category',
+      source: 'the trivy config\'s license.forbidden, license.restricted, license.reciprocal',
     }, unknown.length, 'findings', unknown));
   }
   out.push(leftOutUncounted({

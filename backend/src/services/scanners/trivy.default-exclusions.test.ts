@@ -15,9 +15,10 @@
  *    .zip) and a file with a NUL byte.
  *  - A `# trivy:ignore:AVD-DS-0001` comment above `FROM ubuntu:latest`: DS-0001 not reported; its twin
  *    Dockerfile without the comment: reported. `--show-suppressed` does not list it.
- *  - The shipped license lists: MIT, Apache-2.0, ISC, BSD-3-Clause and `MIT AND ISC` packages give no
+ *  - The 0.2.2 license lists: MIT, Apache-2.0, ISC, BSD-3-Clause and `MIT AND ISC` packages give no
  *    license finding; LGPL-2.1 and WTFPL come out in category `unknown` (trivy's own lists: restricted,
- *    forbidden).
+ *    forbidden). 0.2.3 ships trivy's own lists plus this product's additions (measured with trivy
+ *    0.76.2: LGPL-2.1-only reciprocal, WTFPL forbidden; trivy.license-lists.test.ts).
  *
  * The adapter built from this tree, run in that image on a fixture with all of these, returned 56
  * findings: 32 open, 6 trivy.dev-dependencies, 7 tests, 3 examples, 3 markdown, 2 vendor,
@@ -172,11 +173,20 @@ describe('trivy: what the defaults leave out', () => {
     expect(entry(await leftOut(), 'trivy.secret-skip-lock-files')).toMatchObject({ count: null });
   });
 
-  it('the shipped license settings: ignored packages are counted, and licenses the replaced lists leave unknown', async () => {
+  it('the shipped license settings: ignored packages are counted, and no list drops one of trivy\'s own', async () => {
     const list = await leftOut();
     expect(entry(list, 'trivy.license-ignored')).toMatchObject({ count: 2, unit: 'packages', examples: ['package-lock.json: lodash', 'package-lock.json: minimist'] });
-    expect(entry(list, 'trivy.license-lists-replaced')).toMatchObject({ count: 1, examples: ['d-lgpl: LGPL-2.1-only'] });
+    expect(entry(list, 'trivy.license-lists-replaced')).toBeUndefined();
     expect(entry(list, 'trivy.license-confidence')).toMatchObject({ count: null });
+  });
+
+  it('a config whose lists drop some of trivy\'s own: the licenses it drops are named and their unknown findings counted', async () => {
+    // The 0.2.2 shape: forbidden and restricted name only the additions.
+    state.config = 'license:\n  forbidden:\n    - AGPL-3.0-only\n  restricted:\n    - GPL-3.0-only\n    - SSPL-1.0\n';
+    const e = entry(await leftOut(), 'trivy.license-lists-replaced');
+    expect(e).toMatchObject({ count: 1, examples: ['d-lgpl: LGPL-2.1-only'] });
+    expect(e?.what).toContain('WTFPL');
+    expect(e?.what).toContain('LGPL-2.1');
   });
 
   it('without the shipped config there is no ignored list and no replaced lists to report', async () => {

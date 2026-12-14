@@ -37,33 +37,86 @@ vulnerability:
 # ─────────────────────────────────────────────
 
 license:
-  # These two lists REPLACE trivy's own forbidden and restricted lists; they do not add to them.
-  # Measured 2026-11-15, trivy 0.76.0, packages with one license each:
-  #   AGPL-3.0  CRITICAL forbidden    GPL-3.0   HIGH restricted    SSPL-1.0  HIGH restricted
-  #   LGPL-2.1  UNKNOWN  (trivy's own list: HIGH restricted)
-  #   WTFPL     UNKNOWN  (trivy's own list: CRITICAL forbidden)
-  # A license on neither list keeps trivy's other categories (MPL-2.0 MEDIUM reciprocal,
-  # Unlicense LOW unencumbered), and one trivy itself classes forbidden or restricted is
-  # reported in category `unknown` (severity info). The scan result counts those
-  # (trivy.license-lists-replaced).
+  # trivy sorts licenses into forbidden (CRITICAL), restricted (HIGH), reciprocal (MEDIUM),
+  # notice, permissive and unencumbered (LOW). A list set here REPLACES trivy's own list for
+  # that category, so each list below is trivy's own (v0.76.2, pkg/licensing/expression/
+  # category.go) plus what this product adds. Until 0.2.3 forbidden and restricted held only
+  # the additions, and every license trivy itself classes forbidden or restricted that they
+  # did not name fell to category `unknown`, severity info. Measured with trivy 0.76.2 on one
+  # package per license: WTFPL, CC-BY-NC-4.0, OSL-3.0, Sleepycat, LGPL-2.1-only and
+  # LGPL-3.0-or-later were `unknown`; with these lists each is in the category named here.
+  # backend/src/services/scanners/trivy.license-lists.test.ts pins every one of trivy's
+  # forbidden, restricted and reciprocal licenses to a list here; re-take trivy's lists
+  # when the scanner image moves to another trivy release.
 
   # Forbidden licenses: reported CRITICAL.
-  # AGPL requires source disclosure of any linked/modified code.
+  # trivy's own: AGPL, the non-commercial Creative Commons licenses, Commons Clause, the
+  # Facebook licenses and WTFPL. Added: the AGPL -only/-or-later identifiers.
   forbidden:
     - AGPL-1.0
+    - AGPL-3.0
+    - CC-BY-NC-1.0
+    - CC-BY-NC-2.0
+    - CC-BY-NC-2.5
+    - CC-BY-NC-3.0
+    - CC-BY-NC-4.0
+    - CC-BY-NC-ND-1.0
+    - CC-BY-NC-ND-2.0
+    - CC-BY-NC-ND-2.5
+    - CC-BY-NC-ND-3.0
+    - CC-BY-NC-ND-4.0
+    - CC-BY-NC-SA-1.0
+    - CC-BY-NC-SA-2.0
+    - CC-BY-NC-SA-2.5
+    - CC-BY-NC-SA-3.0
+    - CC-BY-NC-SA-4.0
+    - Commons-Clause
+    - Facebook-2-Clause
+    - Facebook-3-Clause
+    - Facebook-Examples
+    - WTFPL
     - AGPL-1.0-only
     - AGPL-1.0-or-later
-    - AGPL-3.0
     - AGPL-3.0-only
     - AGPL-3.0-or-later
 
   # Restricted licenses: reported HIGH.
-  # Strong copyleft: source disclosure required for derivative works.
+  # trivy's own, without LGPL (see reciprocal): GPL, the no-derivatives and share-alike
+  # Creative Commons licenses, OSL, NPL, QPL, Sleepycat, BCL. Added: the GPL
+  # -only/-or-later identifiers, SSPL, BSL and EUPL (strong copyleft or source-available).
   restricted:
+    - BCL
+    - CC-BY-ND-1.0
+    - CC-BY-ND-2.0
+    - CC-BY-ND-2.5
+    - CC-BY-ND-3.0
+    - CC-BY-ND-4.0
+    - CC-BY-SA-1.0
+    - CC-BY-SA-2.0
+    - CC-BY-SA-2.5
+    - CC-BY-SA-3.0
+    - CC-BY-SA-4.0
+    - GPL-1.0
     - GPL-2.0
+    - GPL-2.0-with-autoconf-exception
+    - GPL-2.0-with-bison-exception
+    - GPL-2.0-with-classpath-exception
+    - GPL-2.0-with-font-exception
+    - GPL-2.0-with-GCC-exception
+    - GPL-3.0
+    - GPL-3.0-with-autoconf-exception
+    - GPL-3.0-with-GCC-exception
+    - NPL-1.0
+    - NPL-1.1
+    - OSL-1.0
+    - OSL-1.1
+    - OSL-2.0
+    - OSL-2.1
+    - OSL-3.0
+    - QPL-1.0
+    - Sleepycat
     - GPL-2.0-only
     - GPL-2.0-or-later
-    - GPL-3.0
     - GPL-3.0-only
     - GPL-3.0-or-later
     - SSPL-1.0
@@ -71,8 +124,36 @@ license:
     - EUPL-1.1
     - EUPL-1.2
 
-  # LGPL is NOT restricted: dynamic linking (how Node.js uses native deps like sharp/libvips)
-  # satisfies LGPL requirements. It is on neither list, so it is reported UNKNOWN (see above).
+  # Reciprocal licenses: reported MEDIUM.
+  # trivy's own (MPL, EPL, CDDL, CPL, APSL, IPL, Ruby, FreeImage) plus LGPL, which trivy
+  # lists as restricted. This product does not: dynamic linking (how Node.js uses native
+  # dependencies such as sharp/libvips) meets LGPL's terms, so it is reported as weak
+  # copyleft for review, not as a blocker.
+  reciprocal:
+    - APSL-1.0
+    - APSL-1.1
+    - APSL-1.2
+    - APSL-2.0
+    - CDDL-1.0
+    - CDDL-1.1
+    - CPL-1.0
+    - EPL-1.0
+    - EPL-2.0
+    - FreeImage
+    - IPL-1.0
+    - MPL-1.0
+    - MPL-1.1
+    - MPL-2.0
+    - Ruby
+    - LGPL-2.0
+    - LGPL-2.0-only
+    - LGPL-2.0-or-later
+    - LGPL-2.1
+    - LGPL-2.1-only
+    - LGPL-2.1-or-later
+    - LGPL-3.0
+    - LGPL-3.0-only
+    - LGPL-3.0-or-later
 
   # Ignored licenses — permissive terms that carry no review obligation.
   # These were previously emitted as one LOW/INFO finding per package, which
