@@ -295,6 +295,31 @@ externalRedis:
   existingSecretPasswordKey: redis-password
 
 # ============================================================================
+# Attestation signing key
+# ============================================================================
+# The scan worker signs each completed scan's attestation and the API verifies it,
+# so both must hold the same Ed25519 key. The chart mounts one Secret, read-only,
+# into the backend and scanner pods at /etc/codehardener/signing-keys (file
+# attestation-signing.pem, mode 0440, group = the pod's fsGroup) and sets
+# SIGNING_KEYS_DIR to that directory in both.
+attestation:
+  signingKey:
+    # Leave empty and the chart generates a key once and keeps it across upgrades
+    # (Secret <release>-codehardener-attestation-signing-key, key
+    # `attestation-signing.pem`). Uninstalling deletes it, and an attestation
+    # signed with a deleted key no longer verifies; supply your own Secret to keep
+    # the key outside the release. Rendering without a cluster (`helm template`,
+    # GitOps tools that render offline) cannot see the live Secret and generates a
+    # new key on every render: use existingSecret there.
+    # To supply your own (an Ed25519 private key, PKCS8 PEM):
+    #   openssl genpkey -algorithm ed25519 -out attestation-signing.pem
+    #   kubectl create secret generic my-signing-key --from-file=attestation-signing.pem
+    #   --set attestation.signingKey.existingSecret=my-signing-key
+    existingSecret: ""
+    # The key inside existingSecret that holds the PEM.
+    existingSecretKey: attestation-signing.pem
+
+# ============================================================================
 # Ingress
 # ============================================================================
 ingress:
