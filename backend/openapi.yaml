@@ -225,7 +225,7 @@ paths:
               type: object
               properties:
                 projectId: { type: string, format: uuid }
-                profile: { type: string, enum: [quick, standard, comprehensive, security, api, performance, frontend, supply-chain, ai-security, ai-code-quality, database, chaos, pr, pre-commit, compliance, usability, unit-test, full] }
+                profile: { type: string, enum: [auto, quick, standard, comprehensive, security, api, performance, frontend, supply-chain, ai-security, ai-code-quality, database, chaos, pr, pre-commit, compliance, usability, unit-test, full, deep] }
                 scanners: { type: array, items: { type: string } }
               required: [projectId]
       responses:

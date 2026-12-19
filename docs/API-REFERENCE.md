@@ -757,7 +757,8 @@ POST /api/v1/scans
 | options | object | No | `depth` (`shallow`/`full`), `excludePatterns` (string[]), `failThreshold`, `timeout`, `parallel` |
 
 **Scan Profiles:** `auto`, `quick`, `standard`, `comprehensive`, `security`, `api`, `performance`, `frontend`,
-`supply-chain`, `ai-security`, `full`, `deep`. Any other value answers `422 VALIDATION_ERROR`.
+`supply-chain`, `ai-security`, `ai-code-quality`, `database`, `chaos`, `pr`, `pre-commit`, `compliance`,
+`usability`, `unit-test`, `full`, `deep`. Any other value answers `422 VALIDATION_ERROR`.
 
 **Example:**
 

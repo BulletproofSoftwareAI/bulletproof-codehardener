@@ -613,6 +613,12 @@ PROFILE_SCANNERS.deep = [
   'llm-vuln-scan',
 ];
 
+// The profile names a scan request may carry: `auto`, which runScanPipeline
+// resolves by language detection rather than a list, then every key above
+// (`deep` included). The REST create-scan schema builds its enum from this, so a
+// profile added to PROFILE_SCANNERS is requestable without a second edit.
+export const REQUESTABLE_PROFILES: readonly [string, ...string[]] = ['auto', ...Object.keys(PROFILE_SCANNERS)];
+
 const SCAN_TARGET = '/scan-target';
 
 // ==========================================

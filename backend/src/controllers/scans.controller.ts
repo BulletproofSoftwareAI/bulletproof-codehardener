@@ -16,6 +16,7 @@ import { getScannerAuditMeta } from '../services/scanners/scanner-registry.js';
 import { refreshScanFindingsCount } from './findings.controller.js';
 import { splitOpenCounts, ACTIONABLE_SEVERITIES } from '../services/assurance/open-findings.js';
 import { isValidBranchName, isValidCommitSha } from '../services/scanners/scan-target.js';
+import { REQUESTABLE_PROFILES } from '../services/scanners/pipeline.js';
 
 const logger = createLogger('scans-controller');
 
@@ -352,9 +353,10 @@ function transformScan(row: Record<string, unknown>) {
 
 const createScanSchema = z.object({
   projectId: z.string().guid(),
-  // Accept both 'profile' and 'scanType' for flexibility
-  profile: z.enum(['auto', 'quick', 'standard', 'comprehensive', 'security', 'api', 'performance', 'frontend', 'supply-chain', 'ai-security', 'full', 'deep']).optional(),
-  scanType: z.enum(['auto', 'quick', 'standard', 'comprehensive', 'security', 'api', 'performance', 'frontend', 'supply-chain', 'ai-security', 'full', 'deep']).optional(),
+  // Accept both 'profile' and 'scanType' for flexibility. The names come from the
+  // pipeline's PROFILE_SCANNERS (plus 'auto'), so this list cannot drift from it.
+  profile: z.enum(REQUESTABLE_PROFILES).optional(),
+  scanType: z.enum(REQUESTABLE_PROFILES).optional(),
   // Constrained at the boundary, not just in the git layer. `branch` and `commitSha`
   // are forwarded to prepareScanTarget and end up in a git argv; a value beginning
   // with `-` is read by git as an OPTION, and git has options that run commands. The
