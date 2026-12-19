@@ -51,7 +51,7 @@ import {
   type RunAgentOptions,
 } from './llm-agent.js';
 import { redactSecrets } from './redact-secrets.js';
-import { leftOutCounted, leftOutList } from './left-out.js';
+import { leftOutByCap, leftOutCounted, leftOutList } from './left-out.js';
 import { sanitizeModelText } from './sanitize-model-text.js';
 import { cweToOwasp } from './cwe-owasp-map.js';
 import {
@@ -764,7 +764,6 @@ Output only the focus-area lines, nothing else.`;
 
 async function reconFocusAreas(
   budget: ScanTokenBudget,
-  cap_: number,
   signal?: AbortSignal,
   /**
    * REQ-SB-SEC-037. OPTIONAL, and absence is honest rather than lazy: this helper
@@ -791,7 +790,6 @@ async function reconFocusAreas(
     .split('\n')
     .map((l) => l.trim())
     .filter((l) => l.length > 0 && !/^[-*#]/.test(l))
-    .slice(0, cap_)
     .map((l) => cap(l, MAX_TITLE_CHARS));
   return { areas, filesRead: agent.filesRead };
 }
@@ -1735,8 +1733,13 @@ export function readLogScanScope(
   focusAreaCount: number,
   filesReadTotal: number,
   listedCount: number,
+  /** Focus areas determined before LLM_SCAN_MAX_FOCUS_AREAS was applied; absent: all were reviewed. */
+  focusAreasDetermined: number = focusAreaCount,
 ): string {
-  const base = `Static LLM review across ${focusAreaCount} focus area(s); ${filesReadTotal} file(s) read`;
+  const areas = focusAreasDetermined > focusAreaCount
+    ? `${focusAreaCount} of ${focusAreasDetermined} focus area(s) determined (the rest are past LLM_SCAN_MAX_FOCUS_AREAS, not reviewed)`
+    : `${focusAreaCount} focus area(s)`;
+  const base = `Static LLM review across ${areas}; ${filesReadTotal} file(s) read`;
   return listedCount < filesReadTotal
     ? `${base}; read log lists the first ${listedCount} of ${filesReadTotal} path(s)`
     : base;
@@ -1895,7 +1898,9 @@ export async function runLlmVulnScan(_jobData: ScanJobData): Promise<ScannerResu
 
     const tmContent = await loadThreatModelContent(_jobData.projectId);
     if (tmContent) {
-      focusAreas = extractFocusAreas(tmContent, maxAreas);
+      // Every focus area the threat model yields, not the first `maxAreas`: the cap is applied once, where
+      // the fan-out is built, so the areas past it are counted in `evidence.leftOut`.
+      focusAreas = extractFocusAreas(tmContent, Number.POSITIVE_INFINITY);
       const tbMatch = tmContent.match(/trust_boundary[^\n]*\n[^\n]*\|\s*([^|]+?)\s*\|/i);
       // REQ-SB-SEC-060 (§12.7.4): `capRedacted`, NOT bare `cap`. `cap` trims and
       // slices only — it does not redact. This is deliberate BELT-AND-BRACES, not
@@ -1932,7 +1937,7 @@ export async function runLlmVulnScan(_jobData: ScanJobData): Promise<ScannerResu
     const usedStoredThreatModel = tmContent !== null && focusAreas.length > 0;
 
     if (focusAreas.length === 0) {
-      const recon = await reconFocusAreas(budget, maxAreas, _jobData.llmAbortSignal, auditContext);
+      const recon = await reconFocusAreas(budget, _jobData.llmAbortSignal, auditContext);
       focusAreas = recon.areas;
       for (const f of recon.filesRead) filesRead.add(f);
     }
@@ -2021,6 +2026,9 @@ export async function runLlmVulnScan(_jobData: ScanJobData): Promise<ScannerResu
         },
       };
     }
+    // How many focus areas were determined, before the cap: the ones past it are never reviewed,
+    // and `evidence.leftOut`, `scanScope` and `rawOutput` say how many.
+    const focusAreasDetermined = focusAreas.length;
     focusAreas = focusAreas.slice(0, maxAreas);
 
     // Fan out: one Sonnet agent per focus area, concurrency 3, shared budget.
@@ -2659,6 +2667,10 @@ export async function runLlmVulnScan(_jobData: ScanJobData): Promise<ScannerResu
       duration: Date.now() - startTime,
       rawOutput:
         `Scanned ${focusAreas.length} focus area(s); ${findings.length} finding(s).` +
+        (focusAreasDetermined > focusAreas.length
+          ? ` Focus areas past LLM_SCAN_MAX_FOCUS_AREAS (${maxAreas}), not reviewed: `
+            + `${focusAreasDetermined - focusAreas.length}.`
+          : '') +
         (failedAreas.length ? ` Failed areas: ${failedAreas.length}.` : '') +
         // REQ-SB-012: `rawOutput` is an operator surface too, and "0 finding(s)"
         // alone reads as clean on every one of them.
@@ -2710,7 +2722,7 @@ export async function runLlmVulnScan(_jobData: ScanJobData): Promise<ScannerResu
         // "no findings were dropped" and "the drop check never ran" are different
         // facts and an operator cannot otherwise tell them apart.
         scanScope:
-          readLogScanScope(focusAreas.length, filesRead.size, readLog.length)
+          readLogScanScope(focusAreas.length, filesRead.size, readLog.length, focusAreasDetermined)
           + pathOracle.note,
         checksPerformed: [
           'Memory-safety review', 'Injection & code-execution review',
@@ -2721,6 +2733,12 @@ export async function runLlmVulnScan(_jobData: ScanJobData): Promise<ScannerResu
         // the dropped findings are model-authored text, see FindingLossTally). These were in the
         // `rawOutput` sentence only, and not at all when the count was 0.
         leftOut: leftOutList(
+          leftOutByCap({
+            rule: 'llm-vuln-scan.focus-area-cap',
+            what: `focus areas past the first ${maxAreas} determined from the threat model (or by recon): no review agent was run for them, so their code was not reviewed`,
+            why: 'Bounds the review agents, and so the LLM cost and time, one scan spends.',
+            source: `the environment setting LLM_SCAN_MAX_FOCUS_AREAS (${maxAreas}; default in backend/src/config/env.ts), applied in backend/src/services/scanners/llm-vuln-scan.ts`,
+          }, focusAreasDetermined, focusAreas.length, 'focus areas'),
           leftOutCounted({
             rule: 'llm-vuln-scan.category-allowlist',
             what: 'well-formed findings whose category is not one this scanner maps to a CWE: dropped before they become findings, not stored',
