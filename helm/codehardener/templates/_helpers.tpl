@@ -156,6 +156,19 @@ Redis auth is optional. Returns "true" when a password is in play.
 {{- end }}
 
 {{/*
+Attestation signing key: the Secret mounted into the backend and scanner pods
+(templates/secrets.yaml generates it unless attestation.signingKey.existingSecret
+names one), and the key inside it that holds the PEM.
+*/}}
+{{- define "codehardener.attestation.signingKeySecretName" -}}
+{{- .Values.attestation.signingKey.existingSecret | default (printf "%s-attestation-signing-key" (include "codehardener.fullname" .)) -}}
+{{- end }}
+
+{{- define "codehardener.attestation.signingKeyKey" -}}
+{{- if .Values.attestation.signingKey.existingSecret -}}{{- .Values.attestation.signingKey.existingSecretKey -}}{{- else -}}attestation-signing.pem{{- end -}}
+{{- end }}
+
+{{/*
 Env block giving a container DATABASE_URL and REDIS_URL.
 
 CH_POSTGRES_PASSWORD / CH_REDIS_PASSWORD are declared first so that Kubernetes

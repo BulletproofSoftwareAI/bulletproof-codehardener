@@ -438,8 +438,10 @@ mounts it at `/app/keys`, where it looks when `SIGNING_KEYS_DIR` is unset. Both 
 service needs the key first creates it (the other then reads it; creation does not overwrite). Before 0.2.2 the
 worker's `/app/keys` was not a volume: it signed with a key of its own that was replaced whenever its container was
 recreated. Attestations signed with such a key are reported as "Signed by a key this server does not hold". The Helm
-chart does not share a key directory between the two pods, so there worker-signed attestations do not verify on the
-API. The worker container therefore holds the server's signing key; a scanner tool tricked into running code inside
+chart (from 0.2.4) gives both pods one key: a Secret, `<release>-codehardener-attestation-signing-key`, generated with
+an Ed25519 key on install and kept on upgrade and uninstall, mounted read-only at `/etc/codehardener/signing-keys`
+(`SIGNING_KEYS_DIR`) in the backend and scanner pods; `attestation.signingKey.existingSecret` uses a Secret of your
+own instead. Before 0.2.4 each pod made its own key, so worker-signed attestations did not verify on the API. The worker container therefore holds the server's signing key; a scanner tool tricked into running code inside
 that container could read it (repository code itself runs in the `repo-runner`, which does not mount it).
 
 ## MCP Protocol

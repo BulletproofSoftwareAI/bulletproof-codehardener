@@ -88,6 +88,9 @@ spec:
                 secretKeyRef:
                   name: codehardener-secrets
                   key: internal-api-key
+            # The attestation signing key, shared with the backend (see volumes).
+            - name: SIGNING_KEYS_DIR
+              value: "/etc/codehardener/signing-keys"
           resources:
             {{- toYaml .Values.scanner.resources | nindent 12 }}
           # The root filesystem is read-only (values: scanner.securityContext), so
@@ -104,6 +107,9 @@ spec:
             - name: scanner-tools
               mountPath: /opt/scanners
               readOnly: true
+            - name: attestation-signing-key
+              mountPath: /etc/codehardener/signing-keys
+              readOnly: true
       volumes:
         - name: scan-workspace
           emptyDir:
@@ -119,3 +125,14 @@ spec:
             sizeLimit: {{ .Values.scanner.volumes.tmpSizeLimit }}
         - name: scanner-tools
           emptyDir: {}
+        # The worker signs attestations and the backend verifies them, so both
+        # mount this one Secret (templates/secrets.yaml, or
+        # attestation.signingKey.existingSecret). Secret files belong to root;
+        # podSecurityContext.fsGroup gives them this pod's group, hence 0440.
+        - name: attestation-signing-key
+          secret:
+            secretName: {{ include "codehardener.attestation.signingKeySecretName" . }}
+            defaultMode: 0440
+            items:
+              - key: {{ include "codehardener.attestation.signingKeyKey" . }}
+                path: attestation-signing.pem
