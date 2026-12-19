@@ -198,6 +198,26 @@ interface PlaywrightError {
   };
 }
 
+/**
+ * The Playwright JSON report in `text` (the run's tee'd output, read back), or
+ * null: empty, not JSON, or not an object with a `suites` array or a `stats`
+ * object. The JSON is taken from the first `{` to the last `}`, as
+ * playwrightRunGap reads the same text: the output is tee'd with `2>&1`, so
+ * what the repository's global setup prints, and Node's warnings, come before
+ * the report (measured with @playwright/test 1.63.0), and `JSON.parse` of the
+ * whole text failed.
+ */
+function playwrightReport(text: string): PlaywrightTestResult | null {
+  const start = text.indexOf('{');
+  if (start < 0) return null;
+  let parsed: unknown;
+  try { parsed = JSON.parse(text.slice(start, text.lastIndexOf('}') + 1)); } catch { return null; }
+  if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+  const r = parsed as Partial<PlaywrightTestResult>;
+  const hasStats = r.stats !== null && typeof r.stats === 'object' && !Array.isArray(r.stats);
+  return Array.isArray(r.suites) || hasStats ? (r as PlaywrightTestResult) : null;
+}
+
 export async function runPlaywright(jobData: ScanJobData): Promise<ScannerResult> {
   const startTime = Date.now();
   const findings: NormalizedFinding[] = [];
@@ -285,84 +305,77 @@ export async function runPlaywright(jobData: ScanJobData): Promise<ScannerResult
       };
     }
 
-    // Try to parse JSON results
+    // Read the report back through the same exec path that wrote it. This was
+    // `cat ... 2>/dev/null || echo "{}"`: a missing or unreadable report became
+    // `{}`, which was skipped, and the run returned success with 0 findings.
+    let jsonOutput = '';
+    let readError = '';
     try {
-      const { stdout: jsonOutput } = await execAsync(`cat ${outputFile} 2>/dev/null || echo "{}"`);
+      ({ stdout: jsonOutput } = await execAsync(`cat ${outputFile}`));
+    } catch (e) {
+      const err = e as { stderr?: string; message?: string };
+      readError = (err.stderr || err.message || '').trim();
+    }
+    const result = playwrightReport(jsonOutput);
+    if (!result) {
+      const why = readError ? `reading it failed: ${scrubDiagnostic(readError.split('\n')[0], 200)}`
+        : jsonOutput.trim() ? 'it is not a Playwright JSON report (no suites or stats)' : 'it is empty';
+      logger.error({ readFailed: Boolean(readError), bytes: jsonOutput.length }, 'Playwright report could not be read back');
+      return {
+        scanner: 'playwright',
+        success: false,
+        findings: [],
+        duration: Date.now() - startTime,
+        error: `Playwright produced no readable JSON report (${why}), so whether the browser tests pass is unknown, not clean.`,
+        rawOutput: stdout.slice(0, 5000),
+      };
+    }
 
-      if (jsonOutput.trim() && jsonOutput.trim() !== '{}') {
-        const result: PlaywrightTestResult = JSON.parse(jsonOutput);
+    // Check for failed tests
+    for (const suite of flattenSuites(result.suites || [])) {
+      for (const spec of suite.specs || []) {
+        for (const test of spec.tests || []) {
+          const bad = (test.results ?? []).find((r) => r.status === 'failed' || r.status === 'timedOut');
+          if (test.status === 'unexpected' || bad) {
+            const timedOut = bad?.status === 'timedOut';
+            const err = bad?.errors?.[0] ?? bad?.error ?? test.errors?.[0];
+            const severity: Severity = timedOut ? 'medium' : 'high';
 
-        // Check for failed tests
-        for (const suite of flattenSuites(result.suites || [])) {
-          for (const spec of suite.specs || []) {
-            for (const test of spec.tests || []) {
-              const bad = (test.results ?? []).find((r) => r.status === 'failed' || r.status === 'timedOut');
-              if (test.status === 'unexpected' || bad) {
-                const timedOut = bad?.status === 'timedOut';
-                const err = bad?.errors?.[0] ?? bad?.error ?? test.errors?.[0];
-                const severity: Severity = timedOut ? 'medium' : 'high';
-
-                findings.push({
-                  ruleId: 'PLAYWRIGHT-FAIL',
-                  severity,
-                  title: `Playwright: ${timedOut ? 'Test Timeout' : 'Test Failed'} - ${spec.title}`,
-                  description: err?.message || `Test "${spec.title}" ${bad?.status ?? test.status}`,
-                  filePath: suite.file?.replace('/scan-target/', '') || '',
-                  lineNumber: err?.location?.line || null,
-                  columnNumber: err?.location?.column || null,
-                  codeSnippet: null,
-                  cweId: null,
-                  owaspCategory: 'A04:2021-Insecure Design',
-                  fixAvailable: false,
-                  fixDescription: 'Review and fix the failing browser test',
-                  metadata: {
-                    suite: suite.title,
-                    spec: spec.title,
-                    status: test.status,
-                    duration: test.duration,
-                  },
-                });
-              }
-            }
-          }
-        }
-
-        // Check for high flakiness
-        const stats = result.stats;
-        if (stats && stats.flaky > 0) {
-          const flakyRate = stats.flaky / (stats.expected + stats.unexpected + stats.flaky);
-          if (flakyRate > 0.1) {
             findings.push({
-              ruleId: 'PLAYWRIGHT-FLAKY',
-              severity: 'low',
-              title: 'Playwright: High Test Flakiness',
-              description: `${stats.flaky} tests are flaky (${(flakyRate * 100).toFixed(1)}% flaky rate)`,
-              filePath: null,
-              lineNumber: null,
-              columnNumber: null,
+              ruleId: 'PLAYWRIGHT-FAIL',
+              severity,
+              title: `Playwright: ${timedOut ? 'Test Timeout' : 'Test Failed'} - ${spec.title}`,
+              description: err?.message || `Test "${spec.title}" ${bad?.status ?? test.status}`,
+              filePath: suite.file?.replace('/scan-target/', '') || '',
+              lineNumber: err?.location?.line || null,
+              columnNumber: err?.location?.column || null,
               codeSnippet: null,
               cweId: null,
               owaspCategory: 'A04:2021-Insecure Design',
               fixAvailable: false,
-              fixDescription: 'Investigate and fix flaky tests for reliable CI/CD',
+              fixDescription: 'Review and fix the failing browser test',
               metadata: {
-                expected: stats.expected,
-                unexpected: stats.unexpected,
-                flaky: stats.flaky,
-                skipped: stats.skipped,
+                suite: suite.title,
+                spec: spec.title,
+                status: test.status,
+                duration: test.duration,
               },
             });
           }
         }
       }
-    } catch {
-      // If JSON parsing fails, check for error patterns in raw output
-      if (stderr.includes('Error') || stdout.includes('FAILED')) {
+    }
+
+    // Check for high flakiness
+    const stats = result.stats;
+    if (stats && stats.flaky > 0) {
+      const flakyRate = stats.flaky / (stats.expected + stats.unexpected + stats.flaky);
+      if (flakyRate > 0.1) {
         findings.push({
-          ruleId: 'PLAYWRIGHT-ERROR',
-          severity: 'medium',
-          title: 'Playwright: Test Execution Errors',
-          description: 'Playwright tests encountered errors during execution',
+          ruleId: 'PLAYWRIGHT-FLAKY',
+          severity: 'low',
+          title: 'Playwright: High Test Flakiness',
+          description: `${stats.flaky} tests are flaky (${(flakyRate * 100).toFixed(1)}% flaky rate)`,
           filePath: null,
           lineNumber: null,
           columnNumber: null,
@@ -370,9 +383,12 @@ export async function runPlaywright(jobData: ScanJobData): Promise<ScannerResult
           cweId: null,
           owaspCategory: 'A04:2021-Insecure Design',
           fixAvailable: false,
-          fixDescription: 'Review test configuration and fix errors',
+          fixDescription: 'Investigate and fix flaky tests for reliable CI/CD',
           metadata: {
-            errorSample: stderr.substring(0, 500),
+            expected: stats.expected,
+            unexpected: stats.unexpected,
+            flaky: stats.flaky,
+            skipped: stats.skipped,
           },
         });
       }
