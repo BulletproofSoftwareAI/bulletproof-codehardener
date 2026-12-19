@@ -306,9 +306,10 @@ attestation:
   signingKey:
     # Leave empty and the chart generates a key once and keeps it across upgrades
     # (Secret <release>-codehardener-attestation-signing-key, key
-    # `attestation-signing.pem`). Uninstalling deletes it, and an attestation
-    # signed with a deleted key no longer verifies; supply your own Secret to keep
-    # the key outside the release. Rendering without a cluster (`helm template`,
+    # `attestation-signing.pem`). `helm uninstall` leaves it in place
+    # (helm.sh/resource-policy: keep), so a reinstall into the same namespace signs
+    # with the same key and earlier attestations still verify; delete the Secret by
+    # hand to retire the key. Supply your own Secret to manage the key yourself. Rendering without a cluster (`helm template`,
     # GitOps tools that render offline) cannot see the live Secret and generates a
     # new key on every render: use existingSecret there.
     # To supply your own (an Ed25519 private key, PKCS8 PEM):

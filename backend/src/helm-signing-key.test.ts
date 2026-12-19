@@ -77,6 +77,8 @@ describe('helm chart attestation signing key', () => {
     expect(block).toContain('attestation-signing.pem: {{ $pem | b64enc | quote }}');
     // Not the Secret the backend imports whole through envFrom.
     expect(block).not.toMatch(/name: codehardener-secrets\n/);
+    // Kept on `helm uninstall`, so a reinstall signs with the same key and old attestations verify.
+    expect(block).toContain('helm.sh/resource-policy: keep');
   });
 
   it('attestation.signingKey.existingSecret names the Secret to mount instead, and its key', () => {
