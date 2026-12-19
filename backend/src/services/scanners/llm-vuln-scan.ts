@@ -2030,6 +2030,28 @@ export async function runLlmVulnScan(_jobData: ScanJobData): Promise<ScannerResu
     // and `evidence.leftOut`, `scanScope` and `rawOutput` say how many.
     const focusAreasDetermined = focusAreas.length;
     focusAreas = focusAreas.slice(0, maxAreas);
+    if (focusAreas.length === 0) {
+      // A cap below 1 leaves every determined focus area out, so no code region is reviewed:
+      // the same "did not look" skip as above, never a run that dispatched no agent. env.ts
+      // refuses such a value at boot; this holds if the setting reaches here some other way.
+      return {
+        scanner: 'llm-vuln-scan',
+        success: true,
+        skipped: true,
+        skipReason: 'llm_no_focus_areas',
+        skipHint:
+          `LLM_SCAN_MAX_FOCUS_AREAS is ${maxAreas}, so none of the ${focusAreasDetermined} focus area(s) `
+          + 'determined was reviewed: NO code region was reviewed by this stage. Set '
+          + 'LLM_SCAN_MAX_FOCUS_AREAS to 1 or more and re-scan.',
+        findings: [],
+        duration: Date.now() - startTime,
+        evidence: {
+          scanScope:
+            `${focusAreasDetermined} focus area(s) determined; 0 reviewed `
+            + `(LLM_SCAN_MAX_FOCUS_AREAS=${maxAreas}); no code reviewed`,
+        },
+      };
+    }
 
     // Fan out: one Sonnet agent per focus area, concurrency 3, shared budget.
     const jobs: RunAgentOptions[] = focusAreas.map((area) => ({

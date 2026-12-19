@@ -162,7 +162,8 @@ const envSchema = z.object({
     .string()
     .regex(/^claude-[a-z0-9.-]+$/, 'must be an Anthropic claude-* model id')
     .default('claude-haiku-4-5-20251001'),
-  LLM_SCAN_MAX_FOCUS_AREAS: z.coerce.number().default(8),
+  // Below 1 no focus area is reviewed and the stage does no work: refused at boot, not clamped.
+  LLM_SCAN_MAX_FOCUS_AREAS: z.coerce.number().min(1).default(8),
   LLM_SCAN_MAX_TOKENS_PER_AREA: z.coerce.number().default(8000),
   // ADV-2: z.coerce.boolean() treats ANY non-empty string (incl. "false") as true,
   // so the off-switch was unusable. Parse the literal token instead.

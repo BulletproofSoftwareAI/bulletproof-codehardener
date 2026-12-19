@@ -12,6 +12,10 @@
  * (section 3) yields five focus areas; the recon fallback's reply lists five. The cap is set to 3,
  * so 2 are past it. The threat-model text and the model replies are made up, in the shapes the
  * adapter parses. The review agents that ran are counted from the prompts the transport received.
+ *
+ * A cap of 0 (refused at boot by env.ts, guarded at run time too): every determined area is past
+ * it, so no code is reviewed, and the result must be the `llm_no_focus_areas` skip, not a run that
+ * dispatched nothing and reported on it.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { promises as fs } from 'node:fs';
@@ -211,5 +215,36 @@ describe('llm-vuln-scan — focus areas past LLM_SCAN_MAX_FOCUS_AREAS are in evi
     expect(r.success).toBe(true);
     expect(reviewedAreas()).toEqual(['AREA_1', 'AREA_2']);
     expect(entry(r)).toBeUndefined();
+  });
+
+  it('a cap of 0 with 5 focus areas from the threat model: the llm_no_focus_areas skip, no review agent', async () => {
+    mockEnv.LLM_SCAN_MAX_FOCUS_AREAS = 0;
+    fromThreatModel(5);
+    const r = await runLlmVulnScan(jobData());
+
+    expect(reviewedAreas()).toEqual([]);
+    expect(r).toMatchObject({ success: true, skipped: true, skipReason: 'llm_no_focus_areas' });
+    expect(r.skipHint).toContain('LLM_SCAN_MAX_FOCUS_AREAS');
+    expect(r.skipHint).toContain('5 focus area(s)');
+    expect(r.evidence?.filesAnalyzed).toBeUndefined();
+    expect(r.evidence?.scanScope).toMatch(/^5 focus area\(s\) determined; 0 reviewed/);
+  });
+
+  it('a cap of 0 with 5 focus areas from recon: the llm_no_focus_areas skip, no review agent', async () => {
+    mockEnv.LLM_SCAN_MAX_FOCUS_AREAS = 0;
+    stubScanTarget();
+    dbExecute
+      .mockResolvedValueOnce({ rows: [{ llm_analysis_enabled: true }] })
+      .mockResolvedValueOnce({ rows: [] }); // no stored threat model: recon scopes the run
+    mockFetch
+      .mockResolvedValueOnce(apiToolUse('read_file', { path: 'src/a.ts' }))
+      .mockResolvedValueOnce(apiText(Array.from({ length: 5 }, (_, i) => `AREA_${i + 1} (a.ts) — op ${i + 1}`).join('\n')))
+      .mockResolvedValue(apiText(FINDING_BLOCK));
+    const r = await runLlmVulnScan(jobData());
+
+    expect(reviewedAreas()).toEqual([]);
+    expect(r).toMatchObject({ success: true, skipped: true, skipReason: 'llm_no_focus_areas' });
+    expect(r.skipHint).toContain('5 focus area(s)');
+    expect(r.evidence?.filesAnalyzed).toBeUndefined();
   });
 });
