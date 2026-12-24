@@ -232,7 +232,7 @@ curl -I http://localhost:3001
 
 | Variable | Description | Example |
 |----------|-------------|---------|
-| `DB_PASSWORD` | PostgreSQL password. Its length is not checked. With `NODE_ENV=production` the backend refuses the published placeholders (the env.ts default, which `docker-compose.yml` also used until this release, and the `.env.example` value), also inside `DATABASE_URL` | `SecureP@ssw0rd123` |
+| `DB_PASSWORD` | PostgreSQL password. Its length is not checked. With `NODE_ENV=production` the backend refuses the published placeholders (the env.ts default, which `docker-compose.yml` also used until 0.2.0, and the `.env.example` value), also inside `DATABASE_URL` | `SecureP@ssw0rd123` |
 | `JWT_SECRET` | JWT signing secret. Its length is not checked: use 32+ random characters (`openssl rand -hex 32`). With `NODE_ENV=production` the backend refuses the published placeholders (the env.ts default and both `.env.example` values) and an empty or whitespace-only value | `a1b2c3d4...` |
 
 #### Optional Variables

@@ -1,5 +1,5 @@
 name: 'Code Hardener Security Scan'
-description: 'Run Code Hardener security scans in your CI/CD pipeline — 35 security tools, one command'
+description: 'Run Code Hardener security scans in your CI/CD pipeline — 69 analyzers, one command'
 author: 'Code Hardener'
 branding:
   icon: 'shield'

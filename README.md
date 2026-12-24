@@ -6,7 +6,7 @@ Security assurance platform for AI-first developers. Integrates open-source secu
 
 > **On the numbers:** 69 analyzers, the set the `full` profile runs and every scan reports a row for (`PROFILE_SCANNERS.full` in `backend/src/services/scanners/pipeline.ts`; `SCANNER_MAP` has 71 entries including the aliases `semgrep` and `eslint`). Most wrap one open-source tool; a few are built in (for example `package-validator`, `threatmodel`, `llm-threatmodel`, `llm-vuln-scan`). Some need the opt-in scanner-extended image (below). The MCP server exposes 21 tools.
 
-> 📚 Full documentation in [`docs/`](docs/) · 🎬 System overview: [briefing](media/system-overview.md) · [deck](media/bulletproof-codehardener-deck.pdf) · [video](media/system-overview.mp4).
+> 📚 Full documentation in [`docs/`](docs/) · 🎬 System overview: [briefing](media/system-overview.md) · [deck](media/bulletproof-codehardener-deck.pdf) (describes 0.2.2) · [video](media/system-overview.mp4).
 
 ## Quick Start
 
@@ -174,7 +174,8 @@ Add to `.cursor/mcp.json`:
   "mcpServers": {
     "codehardener": {
       "url": "http://localhost:4000/mcp/sse",
-      "transport": "sse"
+      "transport": "sse",
+      "headers": { "Authorization": "Bearer <accessToken>" }
     }
   }
 }
@@ -276,7 +277,7 @@ See [docs/architecture.md](docs/architecture.md) for details.
 Every scan checks out its repository into the scanner's one working directory,
 `/scan-target`, so the scan worker processes **one scan job at a time** (BullMQ
 `concurrency: 1` in `backend/src/services/queue/scan.queue.ts`, and a process-wide lock
-around the whole job, `scan-target-lock.ts`). Until this release it took up to 5 jobs at
+around the whole job, `scan-target-lock.ts`). Before 0.2.0 it took up to 5 jobs at
 once, and two scans that overlapped emptied and re-cloned that directory under each other:
 one failed with "Failed to clone ... (branch X)", or the other scored another
 repository's files (`scan.queue.shared-checkout.test.ts` reproduces the failed clone with
@@ -380,7 +381,7 @@ three things, and only these three:
    repository's own code is off unless the operator sets `CODEHARDENER_RUN_REPO_CODE=1`.
    Each such scanner then reports a visible skip (`repo_code_not_opted_in`), which is a
    coverage gap in the quality score, never a clean result (list below).
-2. **The scanner container.** As measured on this release's scanner image and compose
+2. **The scanner container.** As measured on the 0.2.0 scanner image and compose
    files: it runs as the non-root user `scanner` (uid 1001, gid 65533), with tini
    (`/sbin/tini -s`) as its entrypoint and Docker's init in front of it (`init: true`).
    `deploy.resources.limits` caps it at 2400 processes and threads, 2 CPUs and 4 GiB of
@@ -413,7 +414,7 @@ the operator opts in):
 - `pip install` of the repository, then its tests: pytest (and its `conftest.py`),
   hypothesis, mutmut;
 - libyear's npm leg (`npm install` of the dependencies the repository's `package.json`
-  names, in a private directory; off by default since this release, see below);
+  names, in a private directory; off by default since 0.2.0, see below);
 - builds: pitest (Maven/Gradle), AFL++ (CMake/Makefile, then the binary it built), and the
   package managers cdxgen and LicenseFinder run;
 - configs and scripts that are code: artillery's processor, the locustfile, a
@@ -441,7 +442,7 @@ that they do not**, in every mode unless noted:
   reporters and listeners, which jscpd loads with `require()`, and a `../` in a name loads
   any file of the repository. jscpd runs from a private directory with an empty `--config`
   of its own and the target as a path argument, so no repository config is read.
-- libyear's npm leg is no longer one of these: since this release it runs **only with the
+- libyear's npm leg is no longer one of these: since 0.2.0 it runs **only with the
   opt-in** (it is in the list above). Three independent checks in a row found a dependency
   spec the leg misread: `git@host:path`, a hidden directory, a bare `e.tgz`, an
   `npm:x@file:` alias and a relative path out of the directory were "0 packages checked"
@@ -463,7 +464,7 @@ that they do not**, in every mode unless noted:
   an `npm:` alias of any of these), a dependency npm could not install, and every
   dependency left when the leg fails are reported by name as not checked
   (`analysis_incomplete`). A registry dependency counts as checked only when npm installed
-  it. Measured on this release's scanner image with the real adapter, on the independent
+  it. Measured on the 0.2.0 scanner image with the real adapter, on the independent
   check's nine fixtures (each spec form above, the `link` lockfile with a relative and an
   absolute path, a symlinked `package.json`, and two mixed manifests), each with no network
   and on Docker's bridge network: without the opt-in all nine were `repo_code_not_opted_in`
@@ -753,7 +754,7 @@ the opt-in, and five such scans at once (the scan worker then ran up to 5 jobs; 
 one, see "Scans run one at a time") at 546 and 596;
 an independent check measured 158 and 654 by default, and on the image after it 161 and 705.
 Two releases ago, by default, in two measurements: one scan peaked at 167 and 156, five at
-once at 593 and 625. On this release's image, by default: one scan peaked at 142, five at
+once at 593 and 625. On the 0.2.0 image, by default: one scan peaked at 142, five at
 once at 609. 2400 is 3.4x the largest of these (705). A fork storm in a container capped at 64 got `EAGAIN` 1,713
 times while other containers on the same host stayed healthy. Raise `SCANNER_PIDS_LIMIT` in
 `.env` if scans fail with `EAGAIN`. Helm cannot set this per pod: Kubernetes has no
@@ -944,7 +945,7 @@ What this does not cover:
   skip; `LYCHEE_EXCLUDE_HOSTS=host1,host2` names further hosts, with their subdomains, that
   it must not request, and the result then says how many links that setting left
   unchecked), and with the opt-in jest's `npm install` and pip fetch the dependencies the
-  repository declares, and libyear's npm leg (off by default since this release; the
+  repository declares, and libyear's npm leg (off by default since 0.2.0; the
   previous release's leg contacted registry.npmjs.org and a URL dependency's host by default)
   installs the repository's registry dependencies from registry.npmjs.org; a URL dependency
   is no longer fetched, as it is not a registry spec. That is what was measured on these fixtures, not a list of every host

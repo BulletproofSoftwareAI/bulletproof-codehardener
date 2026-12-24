@@ -32,10 +32,10 @@ docker compose up -d
 ./scripts/verify-e2e.sh
 ```
 
-**The dashboard is built on your machine for now.** Its image is not published: the
-Next.js it is built with bundles a React affected by the critical advisory
-[GHSA-xqc2-xf4c-x3h3](https://github.com/advisories/GHSA-xqc2-xf4c-x3h3), and the
-image will be published once a stable Next.js release carries the fix. Until then
+**The dashboard is built on your machine.** Its image is not published: the backend
+URL it calls (`NEXT_PUBLIC_API_URL`, from your `BACKEND_PORT`) is fixed when the image
+is built. Since 0.2.3 it is built with Next.js 16.5.0, which carries the fix for the
+critical React advisory [GHSA-xqc2-xf4c-x3h3](https://github.com/advisories/GHSA-xqc2-xf4c-x3h3).
 `docker compose up -d` builds it from `dashboard/` (about 2 minutes). If you would
 rather not build or run it, start every other service by name
 (`docker compose up -d postgres redis backend scanner n8n init`) and use the CLI (`cli/`), the REST API

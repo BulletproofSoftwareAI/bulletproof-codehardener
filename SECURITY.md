@@ -43,9 +43,9 @@ Every Mitigation cell and every "Controls Implemented" line below states what th
 
 **Controls Implemented:**
 - Passwords hashed with bcrypt (cost factor 12)
-- API keys stored as argon2id hashes; only the prefix is shown after creation. A presented key is looked up by the same prefix it was stored under and verified with argon2 against every active, unexpired key with that prefix; any failure is a 401 (before this release no key could authenticate: the lookup used 8 characters of a 10-character prefix, and the check used bcrypt on argon2 hashes)
+- API keys stored as argon2id hashes; only the prefix is shown after creation. A presented key is looked up by the same prefix it was stored under and verified with argon2 against every active, unexpired key with that prefix; any failure is a 401 (before 0.2.0 no key could authenticate: the lookup used 8 characters of a 10-character prefix, and the check used bcrypt on argon2 hashes)
 - API-key permissions are enforced, fail-closed: a request authenticated by an API key reaches only a route mapped to a permission the key holds (`backend/src/middleware/api-key-permissions.ts`; table in docs/API-REFERENCE.md); every other route, every `/api-keys` route included, answers 403 to a key. JWT sessions are not restricted this way. (Before this release the permissions were stored and never checked.)
-- The `X-User-Id` header login (development only) is honoured only when the backend runs with `CODEHARDENER_DEV_HEADER_AUTH=1` and `NODE_ENV` other than `production`; with `NODE_ENV=production` and that flag the backend refuses to start. Both compose files run the backend with `NODE_ENV=production`. (Before this release `NODE_ENV=development` alone enabled it, and `docker-compose.yml` ran the backend in development, so anyone who could reach port 4000 could log in as, and create, any user.)
+- The `X-User-Id` header login (development only) is honoured only when the backend runs with `CODEHARDENER_DEV_HEADER_AUTH=1` and `NODE_ENV` other than `production`; with `NODE_ENV=production` and that flag the backend refuses to start. Both compose files run the backend with `NODE_ENV=production`. (Before 0.2.0 `NODE_ENV=development` alone enabled it, and `docker-compose.yml` ran the backend in development, so anyone who could reach port 4000 could log in as, and create, any user.)
 - Access tokens expire in 15 minutes by default (`JWT_ACCESS_EXPIRES_IN`), refresh tokens in 7 days (`JWT_REFRESH_EXPIRES_IN`)
 - Login and registration rate limit: 10 attempts per 15 minutes per client address (the TCP peer, or with `TRUST_PROXY` the address the trusted proxy reports; §2.5)
 
@@ -121,7 +121,7 @@ Every Mitigation cell and every "Controls Implemented" line below states what th
 
 **Controls Implemented:**
 - Request body limit: 10 MB; the test generator's file upload: 10 MB
-- API rate limit: 100 requests per minute per client address (`RATE_LIMIT_MAX_REQUESTS`, `RATE_LIMIT_WINDOW_MS`). Exempt: only `127.0.0.1`, `::1`, `::ffff:127.0.0.1` and the health paths (until this release any address containing `172.` or `192.168.` was exempt). The client address is the TCP peer unless `TRUST_PROXY` names the reverse proxy in front (a hop count or addresses; default none, `docker-compose.prod.yml` one hop), and then the address that proxy reports; a client-written `X-Forwarded-For` does not change it. With `docker-compose.yml`, host clients reach the published port through Docker's gateway and share its address. Failed API-key attempts are counted (each costs one argon2id verification per stored key sharing the presented prefix)
+- API rate limit: 100 requests per minute per client address (`RATE_LIMIT_MAX_REQUESTS`, `RATE_LIMIT_WINDOW_MS`). Exempt: only `127.0.0.1`, `::1`, `::ffff:127.0.0.1` and the health paths (until 0.2.0 any address containing `172.` or `192.168.` was exempt). The client address is the TCP peer unless `TRUST_PROXY` names the reverse proxy in front (a hop count or addresses; default none, `docker-compose.prod.yml` one hop), and then the address that proxy reports; a client-written `X-Forwarded-For` does not change it. With `docker-compose.yml`, host clients reach the published port through Docker's gateway and share its address. Failed API-key attempts are counted (each costs one argon2id verification per stored key sharing the presented prefix)
 - `POST /api/v1/scans`: 10 per minute per client address; monthly scan quota per plan
 - Per-scanner timeout `SCANNER_TIMEOUT_MS`: 12 minutes by default and in `docker-compose.yml`, 5 minutes in `docker-compose.prod.yml`
 - Scanner container limits (compose `deploy.resources.limits`): 4 GiB of memory, 2 CPUs, 2400 processes and threads
@@ -447,7 +447,7 @@ network whose only other member is `scanner`, and authenticates every request
 transport is for an install the operator hosts for their own use; it is not for a
 hosted or multi-tenant service.
 
-**Repository code and the scanner's secrets (closed in 0.2.2).** Before this release,
+**Repository code and the scanner's secrets (closed in 0.2.2).** Before 0.2.2,
 with `CODEHARDENER_RUN_REPO_CODE=1` the scanned repository's own code ran as the scanner's
 user in the scanner container. Spawned tools got an allow-listed environment
 (`tool-env.ts`), but code running as the same uid could read the scanner process's
@@ -573,7 +573,7 @@ Bug Bounty: [To be defined]
 
 ### 10.3 Accepted development-only dependency advisories
 
-Measured 2026-11-05 on this release's lockfiles. `npm audit --omit=dev` reports 0 high and 0 critical
+Measured 2026-11-05 on the 0.2.0 lockfiles. `npm audit --omit=dev` reports 0 high and 0 critical
 in `backend`, `dashboard` and `cli`. With development dependencies, `backend` and `dashboard` report 0 high
 and 0 critical; `cli` reports 2 critical, both in its test runner and accepted until a fix is eligible:
 
