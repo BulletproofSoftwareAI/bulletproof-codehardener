@@ -1,6 +1,6 @@
 # Code Hardener — Claude Code Skill
 
-Security scanning skill for Claude Code. Scans your project for vulnerabilities, secrets, misconfigurations, and supply chain risks using 35 integrated open-source security tools.
+Security scanning skill for Claude Code. Scans your project for vulnerabilities, secrets, misconfigurations, and supply chain risks using 69 analyzers, most of them open-source security tools.
 
 ## Prerequisites
 
@@ -18,22 +18,23 @@ Add to your Claude Code MCP settings (`~/.claude/mcp.json`):
       "command": "node",
       "args": ["path/to/codehardener/backend/dist/mcp-server.js"],
       "env": {
-        "DATABASE_URL": "postgresql://codehardener:codehardener@localhost:5435/codehardener",
-        "REDIS_URL": "redis://localhost:6381"
+        "DATABASE_URL": "postgresql://codehardener:YOUR_PASSWORD@localhost:5432/codehardener",
+        "REDIS_URL": "redis://localhost:6379"
       }
     }
   }
 }
 ```
 
-Or connect to a running backend:
+Or connect to a running backend. The SSE endpoint takes a login's access token (JWT); API keys are refused:
 
 ```json
 {
   "mcpServers": {
     "codehardener": {
       "type": "sse",
-      "url": "http://localhost:4000/api/v1/mcp/stream"
+      "url": "http://localhost:4000/mcp/sse",
+      "headers": { "Authorization": "Bearer <accessToken>" }
     }
   }
 }
@@ -54,28 +55,35 @@ Or connect to a running backend:
 - **codehardener_score** — Security score (0-1000) with risk badge
 - **codehardener_history** — Score trend over time
 - **codehardener_compare** — Diff findings between two scans
+- **codehardener_get_findings** — Query findings via DefectDojo
+- **codehardener_get_quality_score** — Quality score and finding breakdown for a project
+- **codehardener_get_trends** — Historical scan data and trends
 
 ### Remediation
 - **codehardener_auto_fix** — Get fix instructions for a specific finding
 - **codehardener_bulk_fix** — Batch fix suggestions grouped by file
 - **codehardener_fix** — Detailed fix guidance with code context
-- **codehardener_dismiss** — Dismiss false positives with audit trail
+- **codehardener_dismiss** — Dismiss a finding as false positive or accepted risk, with the reason stored on it
 
 ### Supply Chain
-- **codehardener_attestation** — Sigstore cryptographic attestation
+- **codehardener_attestation** — Signed (Ed25519) in-toto attestation
 - **codehardener_sbom** — Software Bill of Materials (CycloneDX/SPDX)
+
+### Automation
+- **codehardener_run_tests** — Trigger test execution via n8n
+- **codehardener_workflow_status** — Check n8n workflow execution status
 
 ## Scan Profiles
 
 | Profile | Scanners | Time | Use Case |
 |---------|----------|------|----------|
 | quick | 2 | ~30s | Fast feedback |
-| standard | 8 | ~2-5m | Regular dev |
-| comprehensive | 24 | ~10-15m | Releases/audits |
-| security | 9 | ~3-5m | Security focus |
-| api | 5 | ~2-3m | API testing |
-| performance | 3 | ~5m | Load testing |
-| full | 35 | ~15-20m | Everything |
+| standard | 12 | ~2-5m | Regular dev |
+| comprehensive | 59 | ~10-15m | Releases/audits |
+| security | 22 | ~3-5m | Security focus |
+| api | 7 | ~2-3m | API testing |
+| performance | 2 | ~5m | Load testing |
+| full | 69 | ~15-20m | Everything |
 | auto | varies | varies | Language-detected |
 
 ## Example Workflows

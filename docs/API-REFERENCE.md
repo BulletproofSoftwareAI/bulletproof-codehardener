@@ -1,6 +1,6 @@
 # Code Hardener API Reference
 
-**Version:** 0.2.2
+**Version:** 0.2.3
 **Base URL:** `http://localhost:4000/api/v1` (self-hosted; replace `http://localhost:4000` with your backend's address). Health routes (`/health`, `/ready`, `/live`) sit at the root, without `/api/v1`.
 **Last Updated:** November 2026
 
@@ -211,7 +211,7 @@ GET /ready
   "success": true,
   "data": {
     "status": "healthy",
-    "version": "0.2.2",
+    "version": "0.2.3",
     "uptime": 3600.5,
     "timestamp": "2025-12-23T10:00:00.000Z",
     "checks": {
