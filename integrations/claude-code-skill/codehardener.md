@@ -26,19 +26,7 @@ Add to your Claude Code MCP settings (`~/.claude/mcp.json`):
 }
 ```
 
-Or connect to a running backend. The SSE endpoint takes a login's access token (JWT); API keys are refused:
-
-```json
-{
-  "mcpServers": {
-    "codehardener": {
-      "type": "sse",
-      "url": "http://localhost:4000/mcp/sse",
-      "headers": { "Authorization": "Bearer <accessToken>" }
-    }
-  }
-}
-```
+Or connect to a running backend at `http://localhost:4000/mcp/sse`. That endpoint takes a login's access token (JWT); API keys are refused. The repository README shows the full entry, with its header, under the Cursor example.
 
 ## Available Tools
 
