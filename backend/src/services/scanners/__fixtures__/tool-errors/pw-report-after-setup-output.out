@@ -1,0 +1,188 @@
+Global setup: seeding the test database
+(node:54198) Warning: a node warning
+(Use `node --trace-warnings ...` to show where the warning was created)
+{
+  "config": {
+    "argv": [
+      "/usr/local/bin/node",
+      "/opt/scanner-tools/node_modules/.bin/playwright",
+      "test",
+      "--reporter=json"
+    ],
+    "configFile": "/scan-target/playwright.config.js",
+    "rootDir": "/scan-target/tests",
+    "failOnFlakyTests": false,
+    "forbidOnly": false,
+    "fullyParallel": false,
+    "globalSetup": "/scan-target/setup.js",
+    "globalTeardown": null,
+    "globalTimeout": 0,
+    "grep": {},
+    "grepInvert": null,
+    "maxFailures": 0,
+    "metadata": {
+      "actualWorkers": 1
+    },
+    "preserveOutput": "always",
+    "projects": [
+      {
+        "outputDir": "/scan-target/test-results",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "",
+        "name": "",
+        "testDir": "/scan-target/tests",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.@(spec|test).?(c|m)[jt]s?(x)"
+        ],
+        "timeout": 30000
+      }
+    ],
+    "quiet": false,
+    "reporter": [
+      [
+        "json"
+      ]
+    ],
+    "reportSlowTests": {
+      "max": 5,
+      "threshold": 300000
+    },
+    "shard": null,
+    "tags": [],
+    "updateSnapshots": "missing",
+    "updateSourceMethod": "patch",
+    "version": "1.63.0",
+    "workers": 8,
+    "webServer": null
+  },
+  "suites": [
+    {
+      "title": "a.spec.js",
+      "file": "a.spec.js",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "passes",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 30000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 3,
+                  "errors": [],
+                  "stdout": [
+                    {
+                      "text": "in-test stdout\n"
+                    }
+                  ],
+                  "stderr": [
+                    {
+                      "text": "in-test stderr\n"
+                    }
+                  ],
+                  "retry": 0,
+                  "startTime": "2026-12-19T15:28:23.307Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "2addc3c3aecfedb30c84-f18921df322a87e23d05",
+          "file": "a.spec.js",
+          "line": 2,
+          "column": 1
+        },
+        {
+          "title": "fails",
+          "ok": false,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 30000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "failed",
+                  "duration": 1,
+                  "error": {
+                    "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m2\u001b[39m\nReceived: \u001b[31m1\u001b[39m",
+                    "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m2\u001b[39m\nReceived: \u001b[31m1\u001b[39m\n    at /scan-target/tests/a.spec.js:3:33",
+                    "location": {
+                      "file": "/scan-target/tests/a.spec.js",
+                      "column": 33,
+                      "line": 3
+                    },
+                    "snippet": "  1 | const { test, expect } = require('@playwright/test');\n  2 | test('passes', () => { console.log('in-test stdout'); console.error('in-test stderr'); expect(1).toBe(1); });\n> 3 | test('fails', () => { expect(1).toBe(2); });\n    |                                 ^\n  4 |"
+                  },
+                  "errors": [
+                    {
+                      "location": {
+                        "file": "/scan-target/tests/a.spec.js",
+                        "column": 33,
+                        "line": 3
+                      },
+                      "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m2\u001b[39m\nReceived: \u001b[31m1\u001b[39m\n\n  1 | const { test, expect } = require('@playwright/test');\n  2 | test('passes', () => { console.log('in-test stdout'); console.error('in-test stderr'); expect(1).toBe(1); });\n> 3 | test('fails', () => { expect(1).toBe(2); });\n    |                                 ^\n  4 |\n    at /scan-target/tests/a.spec.js:3:33"
+                    }
+                  ],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-19T15:28:23.329Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "error-context",
+                      "contentType": "text/markdown",
+                      "path": "/scan-target/test-results/a-fails/error-context.md"
+                    }
+                  ],
+                  "errorLocation": {
+                    "file": "/scan-target/tests/a.spec.js",
+                    "column": 33,
+                    "line": 3
+                  }
+                }
+              ],
+              "status": "unexpected"
+            }
+          ],
+          "id": "2addc3c3aecfedb30c84-4cb8ee4cd5b4c64f52fd",
+          "file": "a.spec.js",
+          "line": 3,
+          "column": 1
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "stats": {
+    "startTime": "2026-12-19T15:28:23.019Z",
+    "duration": 327.021,
+    "expected": 1,
+    "skipped": 0,
+    "unexpected": 1,
+    "flaky": 0
+  }
+}
