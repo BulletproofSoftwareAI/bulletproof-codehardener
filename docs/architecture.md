@@ -211,7 +211,7 @@ Four-stage static analysis using Claude (llm-threatmodel and llm-vuln-scan in th
 
 ### Scan Profiles
 
-`PROFILE_SCANNERS` (`backend/src/services/scanners/pipeline.ts`) defines 19 profiles. `POST /api/v1/scans` accepts `auto`, `quick`, `standard`, `comprehensive`, `security`, `api`, `performance`, `frontend`, `supply-chain`, `ai-security`, `full` and `deep`; the other profiles below (`ai-code-quality`, `database`, `chaos`, `pr`, `pre-commit`, `compliance`, `usability`, `unit-test`) are defined but rejected by that endpoint.
+`PROFILE_SCANNERS` (`backend/src/services/scanners/pipeline.ts`) defines 19 profiles. `POST /api/v1/scans` accepts every one of them, plus `auto`; its list is built from `PROFILE_SCANNERS` (`REQUESTABLE_PROFILES`), so the two cannot drift. Before 0.2.4 the endpoint rejected `ai-code-quality`, `database`, `chaos`, `pr`, `pre-commit`, `compliance`, `usability` and `unit-test` with 422, although MCP and the dashboard's scan form offered them.
 
 | Profile | Scanners | Use Case |
 |---------|----------|----------|
