@@ -4,3 +4,25 @@ Copyright 2026 bulletproofsoftware-ai
 This product includes software developed by bulletproofsoftware-ai.
 
 Licensed under the Apache License, Version 2.0. See the LICENSE file for the full text.
+
+----------------------------------------------------------------------
+Third-party scan rules in the scanner images
+
+The scanner images carry, in /opt/codehardener-rules/rules, unmodified rule files of:
+
+  GitLab sast-rules v2.10.2
+  https://gitlab.com/gitlab-org/security-products/sast-rules
+  commit 83144bd2ec7d3200cda96347fa923f81c8ad8413
+
+  - 247 files: MIT, Copyright (c) GitLab Inc.
+  - 26 files: Apache License 2.0, from gosec (https://github.com/securego/gosec)
+  - 152 files: GNU Lesser General Public License v3.0, from njsscan
+    (https://github.com/ajinabraham/njsscan) and mobsfscan
+    (https://github.com/MobSF/mobsfscan)
+
+Each rule file names its licence and its source in its header. The licence texts and the
+licence of every file (files.tsv) are in /opt/codehardener-rules/LICENSES. The image build
+counts the files per licence again (backend/scanner-rules/check-licences.sh) and fails on
+another number or on a file without one of these licences. Rules of that
+release under other terms (Commons Clause, GitLab Enterprise Edition, GPL-2.0) are not
+included; backend/scanner-rules/select-rules.sh makes the selection.

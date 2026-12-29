@@ -9,6 +9,8 @@ import { execArgvTolerant } from './argv-exec.js';
 import { analysisIncomplete } from './analysis-incomplete.js';
 import { leftOutCounted, leftOutList, withDefaultExclusion } from './left-out.js';
 import { scrubDiagnostic } from './scrub-diagnostic.js';
+import { BAKED } from './tool-env.js';
+import { checkBakedRules, loadedRules, ruleDir } from './sast-rules.js';
 
 const logger = createLogger('scanner-opengrep');
 
@@ -22,8 +24,8 @@ interface SemgrepResult {
       message: string;
       severity: string;
       metadata?: {
-        cwe?: string[];
-        owasp?: string[];
+        cwe?: string | string[];
+        owasp?: string | string[];
         fix?: string;
         references?: string[];
       };
@@ -85,10 +87,10 @@ export function countNosemComments(scanned: readonly string[]): { count: number;
 
 /**
  * The files a JavaScript/TypeScript rule's finding can be in: JS/TS source and the templates that embed
- * JavaScript, which are what the registry's own path-scoped javascript.* rules name.
+ * JavaScript, which are what semgrep's registry's own path-scoped javascript.* rules name.
  *
  * 0.2.2 closure triage (CLOSURE.md, product defect 6): `javascript.lang.security.detect-insecure-websocket`
- * was reported in Markdown. Read from the rule packs this adapter runs (semgrep.dev /c/p/default, which
+ * was reported in Markdown. Read from the rule packs this adapter ran then (semgrep.dev /c/p/default, which
  * `--config=auto` resolves to, and p/security-audit, p/owasp-top-ten, p/cwe-top-25, p/r2c-security-audit,
  * p/secrets; fetched 2026-11-29): of the javascript.* and typescript.* rules, that one is
  * `languages: [regex]` with no `paths`, so semgrep runs it on every file; the other nine regex/generic ones
@@ -111,7 +113,7 @@ export function outsideRuleLanguage(checkId: string, filePath: string): boolean 
 
 const OUTSIDE_RULE_LANGUAGE = {
   rule: 'opengrep.language-scope',
-  why: 'a JavaScript/TypeScript rule matched a file that is not JavaScript, TypeScript or a template embedding it (the rule is a regex the registry does not scope to file types)',
+  why: 'a JavaScript/TypeScript rule matched a file that is not JavaScript, TypeScript or a template embedding it (the rule is a regex that is not scoped to file types)',
   source: 'the adapter (opengrep.ts, JS_TS_RULE_FILE_EXTENSIONS)',
 };
 
@@ -125,6 +127,17 @@ const OUTSIDE_RULE_LANGUAGE = {
  */
 export function isPythonCompatibilityNote(checkId: string): boolean {
   return checkId.startsWith('python.lang.compatibility.');
+}
+
+/** semgrep names a rule read from a directory by its path; without the image's own part it is stable. */
+const BAKED_RULE_PREFIX = `${ruleDir(BAKED.sastRules).slice(1).replace(/\//g, '.')}.`;
+export function ruleIdOf(checkId: string): string {
+  return checkId.startsWith(BAKED_RULE_PREFIX) ? checkId.slice(BAKED_RULE_PREFIX.length) : checkId;
+}
+
+/** Rule sets write `cwe` and `owasp` as one string or as a list of them. */
+function firstOf(value: string | string[] | undefined): string | null {
+  return (Array.isArray(value) ? value[0] : value) || null;
 }
 
 function mapSeverity(semgrepSeverity: string): Severity {
@@ -142,15 +155,9 @@ export async function runOpengrep(_jobData: ScanJobData): Promise<ScannerResult>
   const outsideLanguage: string[] = [];
 
   try {
-    // Run Opengrep (Semgrep-compatible) with security rules
-    const configs = [
-      '--config=auto',
-      '--config=p/security-audit',
-      '--config=p/owasp-top-ten',
-      '--config=p/cwe-top-25',
-      '--config=p/r2c-security-audit',
-      '--config=p/secrets',
-    ];
+    // Run Opengrep (Semgrep-compatible) with the rules baked into the image: a scan needs no network.
+    const baked = checkBakedRules(BAKED.sastRules);
+    const configs = [`--config=${ruleDir(BAKED.sastRules)}`];
     const customConfig = existsSync('/configs/semgrep-rules.yml') ? ['--config=/configs/semgrep-rules.yml'] : [];
     // Root-anchored `./reports` — NOT a bare `reports`, which semgrep matches by
     // basename and which would silently drop backend/src/services/reports/ and
@@ -158,41 +165,45 @@ export async function runOpengrep(_jobData: ScanJobData): Promise<ScannerResult>
     const excludes = semgrepExcludeArgs();
     // Every run gets a fresh home (tool-env.ts), so semgrep never has a cached
     // version-check result and would ask semgrep.dev on every scan (measured: a
-    // 117 s wait when that host is unreachable). The registry rule packs above
-    // are still fetched; only the version check is off.
-    // `-v` (not `--quiet`): the report then lists the paths semgrep skipped and why (`paths.skipped`).
+    // 117 s wait when that host is unreachable). Metrics are off as well.
+    // `-v` (not `--quiet`): the report then lists the paths semgrep skipped and why (`paths.skipped`), and
+    // stderr the rules it loaded; by default it leaves out a list of more than 100 entries.
     const { stdout, stderr } = await execArgvTolerant('opengrep', 'semgrep',
-      ['scan', ...configs, ...customConfig, ...excludes, '--json', '-v', '--max-target-bytes=5000000', '--timeout', '300', '--max-memory', '4096', '/scan-target'],
+      ['scan', ...configs, ...customConfig, ...excludes, '--metrics=off', '--json', '-v', '--max-log-list-entries=10000', '--max-target-bytes=5000000', '--timeout', '300', '--max-memory', '4096', '/scan-target'],
       { maxBuffer: 50 * 1024 * 1024, timeout: SCANNER_EXEC_TIMEOUT_MS, env: { SEMGREP_ENABLE_VERSION_CHECK: '0' } },
     );
-    // No report: semgrep stopped before scanning. Measured 2026-11-15, semgrep 1.183.0 without network
-    // (the registry rule packs cannot be fetched): exit 2 and nothing on stdout, which this adapter
-    // read as a clean scan of every source file.
+    // No report: semgrep stopped before scanning. Measured 2026-11-15, semgrep 1.183.0 with rule packs it
+    // could not fetch: exit 2 and nothing on stdout, which this adapter read as a clean scan of every
+    // source file.
     if (!stdout.trim()) {
       const said = stderr.split('\n').map((l) => l.trim()).filter(Boolean).slice(-2).join(' | ').slice(0, 300);
       throw new Error(`semgrep wrote no report, so the source was NOT scanned${said ? `: ${said}` : ''}`);
+    }
+    const loaded = loadedRules(stderr, BAKED_RULE_PREFIX);
+    if (!loaded) throw new Error('semgrep did not list the rules it loaded, so it is not known whether the source was scanned with all of them');
+    if (loaded.baked < baked.rules) {
+      throw new Error(`semgrep loaded ${loaded.baked} of the ${baked.rules} rules in the image, so the source was NOT scanned with all of them`);
     }
 
     if (stdout.trim()) {
       const result: SemgrepResult = JSON.parse(stdout);
 
       for (const finding of result.results) {
-        const cweIds = finding.extra.metadata?.cwe || [];
-        const owaspCategories = finding.extra.metadata?.owasp || [];
+        const ruleId = ruleIdOf(finding.check_id);
         const toolSeverity = mapSeverity(finding.extra.severity);
-        const compatibilityNote = isPythonCompatibilityNote(finding.check_id);
+        const compatibilityNote = isPythonCompatibilityNote(ruleId);
 
         const normalized: NormalizedFinding = {
-          ruleId: finding.check_id,
+          ruleId,
           severity: compatibilityNote ? 'info' : toolSeverity,
-          title: finding.check_id.split('.').pop() || finding.check_id,
+          title: ruleId.split('.').pop() || ruleId,
           description: finding.extra.message,
           filePath: finding.path,
           lineNumber: finding.start.line,
           columnNumber: finding.start.col,
           codeSnippet: finding.extra.lines,
-          cweId: cweIds[0] || null,
-          owaspCategory: owaspCategories[0] || null,
+          cweId: firstOf(finding.extra.metadata?.cwe),
+          owaspCategory: firstOf(finding.extra.metadata?.owasp),
           fixAvailable: !!finding.extra.metadata?.fix,
           fixDescription: finding.extra.metadata?.fix || null,
           metadata: {
@@ -202,7 +213,7 @@ export async function runOpengrep(_jobData: ScanJobData): Promise<ScannerResult>
             ...(compatibilityNote ? { originalSeverity: toolSeverity, severityReason: 'a Python version-compatibility note, not a security finding' } : {}),
           },
         };
-        if (outsideRuleLanguage(finding.check_id, finding.path)) {
+        if (outsideRuleLanguage(ruleId, finding.path)) {
           findings.push(withDefaultExclusion(normalized, OUTSIDE_RULE_LANGUAGE));
           outsideLanguage.push(String(finding.path).replace('/scan-target/', ''));
         } else {
@@ -254,7 +265,6 @@ export async function runOpengrep(_jobData: ScanJobData): Promise<ScannerResult>
     const incomplete = analysisIncomplete('semgrep', errorLevel.length, 'error(s)',
       errorLevel[0] ? `${errorLevel[0].path ? `${String(errorLevel[0].path).replace('/scan-target/', '')}: ` : ''}${String(errorLevel[0].message ?? '').split('\n')[0]}` : null);
     const filesWithFindings = new Set(parsedResult?.results?.map(r => r.path) || []);
-    const uniqueRules = new Set(parsedResult?.results?.map(r => r.check_id) || []);
 
     // Count total source files that semgrep would have scanned (not just files with findings)
     let totalFilesScanned = filesWithFindings.size;
@@ -282,13 +292,13 @@ export async function runOpengrep(_jobData: ScanJobData): Promise<ScannerResult>
       evidence: {
         // The files semgrep reported it read; the file-count estimate only when it did not say.
         filesAnalyzed: (scannedPaths ? scannedPaths.length : totalFilesScanned) || undefined,
-        rulesEvaluated: uniqueRules.size || undefined,
+        // The rules semgrep says it loaded, custom ones included, never a count from the findings.
+        rulesEvaluated: loaded.total,
         checksPerformed: [
-          'OWASP Top 10 patterns', 'Security audit rules', 'Secrets detection',
-          'Injection patterns', 'XSS patterns', 'Insecure crypto usage',
+          'OWASP Top 10 patterns', 'Injection patterns', 'XSS patterns', 'Insecure crypto usage',
         ],
-        scanScope: 'Multi-language SAST with auto, security-audit, owasp-top-ten, cwe-top-25, r2c-security-audit, and secrets rulesets',
-        configuration: existsSync('/configs/semgrep-rules.yml') ? 'Custom semgrep-rules.yml + default rulesets' : 'Default rulesets (auto, security-audit, owasp-top-ten, cwe-top-25, r2c-security-audit, secrets)',
+        scanScope: 'Multi-language SAST (C#, Go, Java, JavaScript/TypeScript, Kotlin, Objective-C, Python, Scala, Swift) with the rules baked into the image',
+        configuration: `${existsSync('/configs/semgrep-rules.yml') ? 'Custom semgrep-rules.yml + ' : ''}GitLab sast-rules ${baked.version}, ${baked.rules} rules shipped in the image, not updated at scan time`,
         leftOut: leftOutList(...leftOut),
       },
     };

@@ -265,10 +265,12 @@ export function dockerCliVars(): Record<string, string> {
   return vars;
 }
 
-/** Read-only data baked into the scanner image, linked into a run's home by the tools that use it. */
+/** Read-only data baked into the scanner image, linked into a run's home or named by the tools that use it. */
 export const BAKED = {
   /** trivy's vulnerability DB (`trivy image --download-db-only` at build time). */
   trivyDb: '/opt/codehardener-db/trivy/db',
   /** grype's vulnerability DB (scanner-extended only). */
   grypeDb: '/opt/codehardener-db/grype',
+  /** semgrep's rules: a pinned GitLab sast-rules release (Dockerfile.scanner, scanner-rules/). */
+  sastRules: '/opt/codehardener-rules',
 } as const;

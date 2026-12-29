@@ -24,6 +24,10 @@ vi.mock('./extended-image.js', async (importOriginal) => ({
 import { runTrivy } from './trivy.js';
 import { runGrype } from './grype.js';
 import { runOpengrep } from './opengrep.js';
+vi.mock('./sast-rules.js', async (original) => ({
+  ...(await original<typeof import('./sast-rules.js')>()),
+  checkBakedRules: () => ({ files: 1, rules: 1, version: 'v0' }), // the set itself: opengrep.baked-rules.test.ts
+}));
 import { runESLintSecurity } from './eslint-security.js';
 import { cleanupScanContainers, checkContainerRuntime } from './container-isolation.js';
 import { BAKED, DOCKER_CLI_ENV, dockerCliVars } from './tool-env.js';
@@ -83,7 +87,7 @@ beforeAll(() => {
   };
   tool('trivy', `echo '{"Results":[]}'\n`);
   tool('grype', `echo '{"matches":[]}'\n`);
-  tool('semgrep', `echo '{"results":[],"errors":[],"paths":{"scanned":[]}}'\n`);
+  tool('semgrep', `echo '{"results":[],"errors":[],"paths":{"scanned":[]}}'\nprintf 'Rules:\\n- opt.codehardener-rules.rules.a\\n' >&2\n`);
   // eslint-security: the JS-file gate finds one file; `node` running the adapter's ESLint
   // runner records the runner it was given (any other node call is the real node).
   tool('find', `echo /scan-target/a.js\n`);

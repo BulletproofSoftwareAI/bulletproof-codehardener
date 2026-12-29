@@ -30,6 +30,10 @@ vi.mock('child_process', async () => (await import('./__fixtures__/spawn-from-ex
     cb(null, '', '');
   },
 }));
+vi.mock('./sast-rules.js', async (original) => ({
+  ...(await original<typeof import('./sast-rules.js')>()),
+  checkBakedRules: () => ({ files: 1, rules: 1, version: 'v0' }), // the set itself: opengrep.baked-rules.test.ts
+}));
 
 import { runOpengrep, countNosemComments } from './opengrep.js';
 import type { ScanJobData } from '../queue/scan.queue.js';
@@ -59,13 +63,34 @@ describe('opengrep', () => {
   beforeEach(() => {
     state.runs.length = 0;
     state.stdout = JSON.stringify(REPORT);
-    state.stderr = '';
+    state.stderr = 'running 1 rules from 1 config\nRules:\n- opt.codehardener-rules.rules.a\n';
   });
 
   it('asks semgrep for the skipped paths (-v, not --quiet)', async () => {
     await runOpengrep(job);
     expect(state.runs[0]).toContain('-v');
     expect(state.runs[0]).not.toContain('--quiet');
+  });
+
+  it('uses only rules that are on disk: nothing is fetched at scan time', async () => {
+    await runOpengrep(job);
+    const configs = state.runs[0].filter((a) => a.startsWith('--config'));
+    expect(configs).toContain('--config=/opt/codehardener-rules/rules');
+    expect(configs.filter((c) => !c.startsWith('--config=/'))).toEqual([]);
+    expect(state.runs[0]).toContain('--metrics=off');
+  });
+
+  it('a baked rule is named without the image path, and a CWE written as one string is kept whole', async () => {
+    const id = 'python.exec.python_exec_rule-subprocess-popen-shell-true';
+    const hit = result('/scan-target/src/a.py');
+    state.stdout = JSON.stringify({ ...REPORT, results: [
+      { ...hit, check_id: `opt.codehardener-rules.rules.${id}`, extra: { ...hit.extra, metadata: { cwe: 'CWE-78', owasp: ['A1:2017-Injection', 'A03:2021-Injection'] } } },
+      { ...hit, extra: { ...hit.extra, metadata: { cwe: ['CWE-95: Eval Injection'] } } },
+    ] });
+    expect((await runOpengrep(job)).findings.map((f) => [f.ruleId, f.cweId, f.owaspCategory])).toEqual([
+      [id, 'CWE-78', 'A1:2017-Injection'],
+      ['py-eval', 'CWE-95: Eval Injection', null],
+    ]);
   });
 
   it('every skip reason semgrep gave is counted under its rule, with the paths', async () => {
