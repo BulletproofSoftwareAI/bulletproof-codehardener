@@ -68,6 +68,36 @@ describe('opengrep', () => {
     expect(state.runs[0]).not.toContain('--quiet');
   });
 
+  it('uses only rules that are on disk: nothing is fetched at scan time', async () => {
+    await runOpengrep(job);
+    const configs = state.runs[0].filter((a) => a.startsWith('--config'));
+    expect(configs).toContain('--config=/opt/codehardener-rules');
+    expect(configs.filter((c) => !c.startsWith('--config=/'))).toEqual([]);
+    expect(state.runs[0]).toContain('--metrics=off');
+  });
+
+  it('a missing rules directory is a gap, never a clean scan', async () => {
+    // semgrep 1.189.0's own report for it (exit 7).
+    state.stdout = JSON.stringify({
+      results: [], paths: { scanned: [] },
+      errors: [{ level: 'error', type: 'SemgrepError', message: 'WARNING: unable to find a config; path `/opt/codehardener-rules` does not exist' }],
+    });
+    expect(await runOpengrep(job)).toMatchObject({ skipped: true, skipReason: 'analysis_incomplete' });
+  });
+
+  it('a baked rule is named without the image path, and a CWE written as one string is kept whole', async () => {
+    const id = 'python.exec.python_exec_rule-subprocess-popen-shell-true';
+    const hit = result('/scan-target/src/a.py');
+    state.stdout = JSON.stringify({ ...REPORT, results: [
+      { ...hit, check_id: `opt.codehardener-rules.${id}`, extra: { ...hit.extra, metadata: { cwe: 'CWE-78', owasp: ['A1:2017-Injection', 'A03:2021-Injection'] } } },
+      { ...hit, extra: { ...hit.extra, metadata: { cwe: ['CWE-95: Eval Injection'] } } },
+    ] });
+    expect((await runOpengrep(job)).findings.map((f) => [f.ruleId, f.cweId, f.owaspCategory])).toEqual([
+      [id, 'CWE-78', 'A1:2017-Injection'],
+      ['py-eval', 'CWE-95: Eval Injection', null],
+    ]);
+  });
+
   it('every skip reason semgrep gave is counted under its rule, with the paths', async () => {
     const list = (await runOpengrep(job)).evidence?.leftOut ?? [];
     expect(list.find((e) => e.rule === 'opengrep.semgrepignore')).toMatchObject({ count: 3, unit: 'paths', examples: ['.venv/a.py', 'node_modules/m', 'tests/a.py'] });

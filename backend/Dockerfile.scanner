@@ -96,6 +96,32 @@ RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache
     for t in $(grep -v '^#' /build/tools.txt | cut -d'|' -f1); do sh /build/build.sh "$t" || exit 1; done \
     && ls -la /out
 
+# ==========================================
+# SCAN RULES (pinned, fetched at build time only)
+# ==========================================
+#
+# Rules for semgrep (the opengrep scanner): a pinned GitLab sast-rules release, checked against its
+# SHA-256. The adapter used to fetch semgrep.dev's registry packs at scan time, so a scanner without
+# internet never finished its SAST scan. This release mixes licences: select-rules.sh copies only the
+# MIT, Apache-2.0 and LGPL-3.0 rules, with their licence texts and a per-file list in LICENSES/ (see
+# NOTICE in the repository). Bump the ARGs and the number of rules together. v2.10.2 is the newest
+# release past the 14-day cooldown (pinned 2026-12-28).
+FROM node:22.23.5-alpine3.23@sha256:6868d4695b947ee120bffaa463fecd68cde370d7bfec92955e7c8ac576b4f475 AS sastrules
+ARG SAST_RULES_VERSION=2.10.2
+ARG SAST_RULES_COMMIT=83144bd2ec7d3200cda96347fa923f81c8ad8413
+ARG SAST_RULES_SHA256=c18525ac1ec560c31ecd09c3b7e4cf47467ed7825c6234f64ac3ec187b536ad9
+COPY scanner-rules /build
+RUN set -e; \
+    wget -q -O /tmp/sast-rules.tar.gz \
+      "https://gitlab.com/gitlab-org/security-products/sast-rules/-/archive/${SAST_RULES_COMMIT}/sast-rules-${SAST_RULES_COMMIT}.tar.gz"; \
+    echo "${SAST_RULES_SHA256}  /tmp/sast-rules.tar.gz" | sha256sum -c -; \
+    mkdir /tmp/sast-rules; \
+    tar -xzf /tmp/sast-rules.tar.gz -C /tmp/sast-rules --strip-components=1; \
+    sh /build/select-rules.sh /tmp/sast-rules /out; \
+    echo "v${SAST_RULES_VERSION} (commit ${SAST_RULES_COMMIT})" > /out/VERSION; \
+    chmod -R a+rX,go-w /out; \
+    test "$(wc -l < /out/LICENSES/files.tsv)" -eq 425
+
 # Scanner runtime -- the layers BOTH images share. Not a release target itself:
 # the `scanner` (default) and `scanner-extended` stages at the end of this file
 # are built FROM it.
@@ -894,6 +920,12 @@ RUN set -e; \
     n=$(find /opt/nuclei-templates -name '*.yaml' | wc -l); \
     echo "nuclei-templates v${NUCLEI_TEMPLATES_VERSION}: $n templates"; \
     test "$n" -gt 0
+
+# semgrep's rules (the `sastrules` stage), root-owned. The self-test runs without a network, as a scan
+# may; its files go to a tmpfs, not into the image.
+COPY --from=sastrules /out /opt/codehardener-rules
+RUN --network=none --mount=type=tmpfs,target=/tmp --mount=type=bind,source=scanner-rules,target=/build \
+    sh /build/self-test.sh /opt/codehardener-rules
 
 # ffuf wordlist for directory fuzzing
 RUN mkdir -p /app/tools/wordlists && \

@@ -805,6 +805,12 @@ compiled code, its `node_modules`, ZAP and PMD) and the `lychee` and `typos` bin
 `--skip-db-update`, and its evidence names the date of the database it used. grype keeps
 its own age check, so **grype fails loudly once its database is more than 5 days old
 (`max-allowed-built-age: 120h`): rebuild the scanner-extended image at least that often.**
+opengrep's rules are baked in the same way, into `/opt/codehardener-rules`: 425 rule files
+of GitLab's sast-rules v2.10.2 (C#, Go, Java, JavaScript/TypeScript, Kotlin, Objective-C,
+Python, Scala, Swift), pinned by commit and SHA-256 and licensed MIT, Apache-2.0 or LGPL-3.0
+(see [NOTICE](NOTICE)). They are fewer than semgrep's registry packs, which earlier versions
+downloaded on every scan, and they change only when the image is rebuilt with a newer pin;
+add your own in `/configs/semgrep-rules.yml`.
 Caches no longer carry over between runs, so npm, pip, Go and Maven downloads are repeated
 by every scan that needs them, where the network allows. semgrep's version check is off,
 both in the opengrep scanner and in the image's HEALTHCHECK: with an empty home it would
@@ -926,8 +932,9 @@ What this does not cover:
     (the Maven repository the `pom.xml` named, repo.maven.apache.org, mirror.gcr.io,
     check.trivy.dev) it no longer contacts: it runs with `--offline-scan
     --skip-check-update --skip-version-check --disable-telemetry`.
-  - opengrep contacts semgrep.dev and metrics.semgrep.dev (its rule registry: the adapter
-    asks for `--config=auto` and registry rulesets).
+  - opengrep contacted semgrep.dev and metrics.semgrep.dev up to 0.2.3 (its rule registry).
+    Since then it uses only the rules baked into the image, with metrics off, and it
+    completes on a network without internet.
   - kubeconform contacts raw.githubusercontent.com (the schemas it validates against; offline
     it reports `tool_unavailable_offline`).
   - syft contacts toolbox-data.anchore.io.
