@@ -127,7 +127,8 @@ describe('opengrep: the baked rule set', () => {
 
   it('semgrep reads only the folder whose every file is checked, and lists more rules than its default of 100', async () => {
     await runOpengrep(job);
-    expect(state.args.filter((a) => a.startsWith('--config='))).toEqual([`--config=${state.rules}/rules`]);
+    const own = '--config=/configs/semgrep-rules.yml'; // added when the machine that runs the tests has this file
+    expect(state.args.filter((a) => a.startsWith('--config=') && a !== own)).toEqual([`--config=${state.rules}/rules`]);
     expect(state.args).toContain('--max-log-list-entries=10000');
   });
 
@@ -138,6 +139,10 @@ describe('opengrep: the baked rule set', () => {
     expect(evidence?.configuration).toContain('4 rules shipped');
   });
 
+  it('rulesEvaluated includes custom rules of severity EXPERIMENT, which semgrep lists apart', async () => {
+    state.stderr = `${says(...BAKED_IDS)}Experimental Rules:\n- configs.trial\n`;
+    expect((await runOpengrep(job)).evidence?.rulesEvaluated).toBe(5);
+  });
 });
 
 describe('check-licences.sh', () => {

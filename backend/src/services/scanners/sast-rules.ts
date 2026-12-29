@@ -55,10 +55,11 @@ export function checkBakedRules(dir: string): BakedRules {
 
 /**
  * How many rules semgrep loaded, and how many of them are baked ones: from the list it writes to stderr with
- * `-v` before it scans, where a rule's id starts with the path of its file. Null when there is no such list.
+ * `-v` before it scans, where a rule's id starts with the path of its file. Rules of severity EXPERIMENT
+ * stand under a heading of their own. Null when there is no such list.
  * The JSON report names no loaded rules, and only an info-level error names one that it left out.
  */
 export function loadedRules(stderr: string, bakedPrefix: string): { total: number; baked: number } | null {
-  const list = /^Rules:\n((?:- .*\n)+)/m.exec(stderr)?.[1].trimEnd().split('\n');
-  return list ? { total: list.length, baked: list.filter((l) => l.startsWith(`- ${bakedPrefix}`)).length } : null;
+  const list = [...stderr.matchAll(/^(?:Experimental )?Rules:\n((?:- .*\n)+)/gm)].flatMap((m) => m[1].trimEnd().split('\n'));
+  return list.length ? { total: list.length, baked: list.filter((l) => l.startsWith(`- ${bakedPrefix}`)).length } : null;
 }

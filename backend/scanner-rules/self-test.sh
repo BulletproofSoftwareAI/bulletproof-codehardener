@@ -15,7 +15,7 @@ printf 'def add(a, b):\n    return a + b\n' > "$d/clean/app.py"
 
 for t in flawed clean; do
   semgrep scan --config="$set/rules" --metrics=off --json -v --max-log-list-entries=10000 "$d/$t" > "$d/$t.json" 2> "$d/$t.log" || { cat "$d/$t.json"; exit 1; }
-  test "$(grep -cF -e "- $prefix" "$d/$t.log")" = "$(sed -n 's/^rules //p' "$set/MANIFEST")" \
+  test "$(sed -n '/^Rules:$/,/^[^-]/p' "$d/$t.log" | grep -cF -e "- $prefix")" = "$(sed -n 's/^rules //p' "$set/MANIFEST")" \
     || { echo "FATAL: semgrep did not load the rules that MANIFEST states"; cat "$d/$t.log"; exit 1; }
 done
 jq -e '.errors == [] and any(.results[]; .check_id | endswith("subprocess-popen-shell-true"))' "$d/flawed.json" > /dev/null \
