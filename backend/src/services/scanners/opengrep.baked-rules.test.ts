@@ -180,7 +180,7 @@ describe('Dockerfile.scanner: semgrep and its rules', () => {
     expect(dockerfile).not.toMatch(/pip3 install[^\n]* semgrep\b/);
     const pin = readFileSync(path.join(BACKEND, 'scanner-requirements/semgrep.in'), 'utf8').match(/^semgrep==\d+\.\d+\.\d+(?= |$)/m)?.[0];
     expect(pin).toBeTruthy();
-    expect(readFileSync(path.join(BACKEND, 'scanner-requirements/semgrep.txt'), 'utf8')).toMatch(new RegExp(`^${pin!.replace(/\./g, '\\.')} \\\\$`, 'm'));
+    expect(readFileSync(path.join(BACKEND, 'scanner-requirements/semgrep.txt'), 'utf8').split('\n')).toContain(`${pin} \\`);
   });
 
   it('writes the manifest, and checks the licence counts that NOTICE states', () => {
