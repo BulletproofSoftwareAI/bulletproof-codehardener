@@ -10,6 +10,7 @@ import { analysisIncomplete } from './analysis-incomplete.js';
 import { leftOutCounted, leftOutList, withDefaultExclusion } from './left-out.js';
 import { scrubDiagnostic } from './scrub-diagnostic.js';
 import { BAKED } from './tool-env.js';
+import { checkBakedRules, loadedRules } from './sast-rules.js';
 
 const logger = createLogger('scanner-opengrep');
 
@@ -139,16 +140,6 @@ function firstOf(value: string | string[] | undefined): string | null {
   return (Array.isArray(value) ? value[0] : value) || null;
 }
 
-/** The baked rule set's release, or null when it cannot be read. */
-function sastRulesVersion(): string | null {
-  try {
-    const read = readRegularFileSync(`${BAKED.sastRules}/VERSION`, { maxBytes: 256 });
-    return read.ok ? read.content.trim() || null : null;
-  } catch {
-    return null;
-  }
-}
-
 function mapSeverity(semgrepSeverity: string): Severity {
   const map: Record<string, Severity> = {
     ERROR: 'high',
@@ -165,6 +156,7 @@ export async function runOpengrep(_jobData: ScanJobData): Promise<ScannerResult>
 
   try {
     // Run Opengrep (Semgrep-compatible) with the rules baked into the image: a scan needs no network.
+    const baked = checkBakedRules(BAKED.sastRules);
     const configs = [`--config=${BAKED.sastRules}`];
     const customConfig = existsSync('/configs/semgrep-rules.yml') ? ['--config=/configs/semgrep-rules.yml'] : [];
     // Root-anchored `./reports` — NOT a bare `reports`, which semgrep matches by
@@ -181,10 +173,14 @@ export async function runOpengrep(_jobData: ScanJobData): Promise<ScannerResult>
     );
     // No report: semgrep stopped before scanning. Measured 2026-11-15, semgrep 1.183.0 with rule packs it
     // could not fetch: exit 2 and nothing on stdout, which this adapter read as a clean scan of every
-    // source file. A missing rules directory gives a report with an error, which is handled below.
+    // source file.
     if (!stdout.trim()) {
       const said = stderr.split('\n').map((l) => l.trim()).filter(Boolean).slice(-2).join(' | ').slice(0, 300);
       throw new Error(`semgrep wrote no report, so the source was NOT scanned${said ? `: ${said}` : ''}`);
+    }
+    const loaded = loadedRules(stderr);
+    if (loaded !== null && loaded < baked.rules) {
+      throw new Error(`semgrep loaded ${loaded} rules, and the image ships ${baked.rules}, so the source was NOT scanned with all of them`);
     }
 
     if (stdout.trim()) {
@@ -267,7 +263,6 @@ export async function runOpengrep(_jobData: ScanJobData): Promise<ScannerResult>
     const incomplete = analysisIncomplete('semgrep', errorLevel.length, 'error(s)',
       errorLevel[0] ? `${errorLevel[0].path ? `${String(errorLevel[0].path).replace('/scan-target/', '')}: ` : ''}${String(errorLevel[0].message ?? '').split('\n')[0]}` : null);
     const filesWithFindings = new Set(parsedResult?.results?.map(r => r.path) || []);
-    const uniqueRules = new Set(parsedResult?.results?.map(r => r.check_id) || []);
 
     // Count total source files that semgrep would have scanned (not just files with findings)
     let totalFilesScanned = filesWithFindings.size;
@@ -295,12 +290,13 @@ export async function runOpengrep(_jobData: ScanJobData): Promise<ScannerResult>
       evidence: {
         // The files semgrep reported it read; the file-count estimate only when it did not say.
         filesAnalyzed: (scannedPaths ? scannedPaths.length : totalFilesScanned) || undefined,
-        rulesEvaluated: uniqueRules.size || undefined,
+        // The rules semgrep says it loaded, never a count from the findings.
+        rulesEvaluated: loaded ?? undefined,
         checksPerformed: [
           'OWASP Top 10 patterns', 'Injection patterns', 'XSS patterns', 'Insecure crypto usage',
         ],
         scanScope: 'Multi-language SAST (C#, Go, Java, JavaScript/TypeScript, Kotlin, Objective-C, Python, Scala, Swift) with the rules baked into the image',
-        configuration: `${existsSync('/configs/semgrep-rules.yml') ? 'Custom semgrep-rules.yml + ' : ''}GitLab sast-rules ${sastRulesVersion() ?? '(version unknown)'}, baked into the image, not updated at scan time`,
+        configuration: `${existsSync('/configs/semgrep-rules.yml') ? 'Custom semgrep-rules.yml + ' : ''}GitLab sast-rules ${baked.version}, ${baked.rules} rules shipped in the image, not updated at scan time`,
         leftOut: leftOutList(...leftOut),
       },
     };

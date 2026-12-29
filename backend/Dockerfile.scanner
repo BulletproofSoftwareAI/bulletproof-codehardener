@@ -119,6 +119,7 @@ RUN set -e; \
     tar -xzf /tmp/sast-rules.tar.gz -C /tmp/sast-rules --strip-components=1; \
     sh /build/select-rules.sh /tmp/sast-rules /out; \
     echo "v${SAST_RULES_VERSION} (commit ${SAST_RULES_COMMIT})" > /out/VERSION; \
+    sh /build/write-manifest.sh /out; \
     chmod -R a+rX,go-w /out; \
     test "$(wc -l < /out/LICENSES/files.tsv)" -eq 425
 
@@ -192,7 +193,10 @@ RUN npm install -g npm@11.21.2 && npm --version && npm cache clean --force
 # release was uploaded at least 14 days before the lock, and images built from both
 # locks on both arches ran scancode and mutmut (`chiso-py-proof-*`). Each `.in` notes
 # the caps it needed for the 14-day rule.
-# Not every pip install below is locked this way: checkov, semgrep, locust,
+# semgrep (semgrep.txt) is locked this way since 2026-12-28. The tools share the system
+# site-packages, so a later install below, locked or not, can still replace a package
+# that semgrep uses (mutmut.txt moves click to 8.5.0); semgrep itself stays as pinned.
+# Not every pip install below is locked this way: checkov, locust,
 # schemathesis, giskard and in-toto have closures that do not resolve on musl inside
 # the compile budget (in-toto was tried and timed out; the rest were not attempted).
 # Those lines are deliberately left unpinned rather than pinned to a half-resolved
@@ -294,7 +298,7 @@ ENV NODE_PATH="/opt/scanner-tools/node_modules"
 # ==========================================
 
 # 1. Semgrep (OpenGrep compatible) - Multi-language SAST
-RUN pip3 install --no-cache-dir semgrep --break-system-packages
+RUN pip3 install --no-cache-dir --require-hashes -r /app/scanner-requirements/semgrep.txt --break-system-packages
 
 # 2. Bandit - Python SAST
 RUN pip3 install --no-cache-dir --require-hashes -r /app/scanner-requirements/bandit.txt --break-system-packages
@@ -921,11 +925,15 @@ RUN set -e; \
     echo "nuclei-templates v${NUCLEI_TEMPLATES_VERSION}: $n templates"; \
     test "$n" -gt 0
 
-# semgrep's rules (the `sastrules` stage), root-owned. The self-test runs without a network, as a scan
-# may; its files go to a tmpfs, not into the image.
+# semgrep's rules (the `sastrules` stage), root-owned. MANIFEST in them is what the adapter checks before
+# every scan. The build counts the files per licence (MIT, Apache-2.0, LGPL-3.0: the numbers in NOTICE)
+# and checks the engine's version. The self-test runs without a network, as a scan may; its files go to
+# a tmpfs, not into the image.
 COPY --from=sastrules /out /opt/codehardener-rules
 RUN --network=none --mount=type=tmpfs,target=/tmp --mount=type=bind,source=scanner-rules,target=/build \
-    sh /build/self-test.sh /opt/codehardener-rules
+    sh /build/check-licences.sh /opt/codehardener-rules 247 26 152 \
+    && grep -q "^semgrep==$(HOME=/tmp SEMGREP_ENABLE_VERSION_CHECK=0 semgrep --version) " /app/scanner-requirements/semgrep.in \
+    && sh /build/self-test.sh /opt/codehardener-rules
 
 # ffuf wordlist for directory fuzzing
 RUN mkdir -p /app/tools/wordlists && \

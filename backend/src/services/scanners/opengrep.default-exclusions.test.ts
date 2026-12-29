@@ -30,6 +30,10 @@ vi.mock('child_process', async () => (await import('./__fixtures__/spawn-from-ex
     cb(null, '', '');
   },
 }));
+vi.mock('./sast-rules.js', async (original) => ({
+  ...(await original<typeof import('./sast-rules.js')>()),
+  checkBakedRules: () => ({ files: 1, rules: 1, version: 'v0' }), // the set itself: opengrep.baked-rules.test.ts
+}));
 
 import { runOpengrep, countNosemComments } from './opengrep.js';
 import type { ScanJobData } from '../queue/scan.queue.js';
@@ -74,15 +78,6 @@ describe('opengrep', () => {
     expect(configs).toContain('--config=/opt/codehardener-rules');
     expect(configs.filter((c) => !c.startsWith('--config=/'))).toEqual([]);
     expect(state.runs[0]).toContain('--metrics=off');
-  });
-
-  it('a missing rules directory is a gap, never a clean scan', async () => {
-    // semgrep 1.189.0's own report for it (exit 7).
-    state.stdout = JSON.stringify({
-      results: [], paths: { scanned: [] },
-      errors: [{ level: 'error', type: 'SemgrepError', message: 'WARNING: unable to find a config; path `/opt/codehardener-rules` does not exist' }],
-    });
-    expect(await runOpengrep(job)).toMatchObject({ skipped: true, skipReason: 'analysis_incomplete' });
   });
 
   it('a baked rule is named without the image path, and a CWE written as one string is kept whole', async () => {

@@ -21,6 +21,8 @@ The scanner images carry, in /opt/codehardener-rules, unmodified rule files of:
     (https://github.com/MobSF/mobsfscan)
 
 Each rule file names its licence and its source in its header. The licence texts and the
-licence of every file (files.tsv) are in /opt/codehardener-rules/LICENSES. Rules of that
+licence of every file (files.tsv) are in /opt/codehardener-rules/LICENSES. The image build
+counts the files per licence again (backend/scanner-rules/check-licences.sh) and fails on
+another number or on a file without one of these licences. Rules of that
 release under other terms (Commons Clause, GitLab Enterprise Edition, GPL-2.0) are not
 included; backend/scanner-rules/select-rules.sh makes the selection.

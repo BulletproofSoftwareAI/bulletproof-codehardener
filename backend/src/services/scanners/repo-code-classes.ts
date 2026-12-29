@@ -362,6 +362,7 @@ export const SCANNER_FILE_CLASSES: Readonly<Record<string, ScannerFileClass>> = 
   'report-files.ts': helper('private report directories'),
   'run-tool.ts': helper('tool runner'),
   'sanitize-model-text.ts': helper('model text sanitising'),
+  'sast-rules.ts': helper('checks the baked semgrep rule set against its manifest (reads and hashes files; starts nothing)'),
   'scan-exclusions.ts': helper('scan exclusions'),
   'scan-target-files.ts': helper('file inventory (find)', ['find']),
   'scan-target-path.ts': helper('path confinement'),

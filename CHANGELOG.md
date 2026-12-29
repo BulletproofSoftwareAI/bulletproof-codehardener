@@ -13,9 +13,17 @@ every other manifest matches it (enforced by `backend/src/version-consistency.te
   Apache-2.0 or LGPL-3.0, recorded in `NOTICE`), fetched at build time and checked against its
   SHA-256. The build fails if a planted flaw is not found without a network. A scan contacts
   neither semgrep.dev nor its metrics host.
+- **A missing, empty, partial or altered baked rule set fails the scan.** semgrep skips an empty
+  rules directory when a custom rule file loads, which would read as a clean scan. The image now
+  carries a manifest (files, rules, SHA-256 over the set) that is checked before every scan, and a
+  scan also fails when semgrep loads fewer rules than the image ships.
+- opengrep's `rulesEvaluated` is the number of rules semgrep loaded, also for a clean scan. It was
+  the number of different rules among the findings.
 - A CWE that a semgrep rule writes as one string is kept whole.
 
 ### Changed
+- semgrep is pinned to 1.189.0 with its dependencies locked by hash; the image build took the newest
+  release before. The build also counts the baked rules per licence and fails on an unknown one.
 - opengrep no longer uses semgrep's registry packs on any installation. The baked set has fewer
   rules and other rule ids, so findings and suppressions made for registry rules do not carry
   over. `/configs/semgrep-rules.yml` is still read.

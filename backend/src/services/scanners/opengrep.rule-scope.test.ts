@@ -16,6 +16,10 @@ vi.mock('child_process', async () => (await import('./__fixtures__/spawn-from-ex
     cb(null, file === 'semgrep' ? state.stdout : '', '');
   },
 }));
+vi.mock('./sast-rules.js', async (original) => ({
+  ...(await original<typeof import('./sast-rules.js')>()),
+  checkBakedRules: () => ({ files: 1, rules: 1, version: 'v0' }), // the set itself: opengrep.baked-rules.test.ts
+}));
 
 import { runOpengrep, outsideRuleLanguage, isPythonCompatibilityNote } from './opengrep.js';
 import { defaultExclusionOf } from './left-out.js';

@@ -810,7 +810,11 @@ of GitLab's sast-rules v2.10.2 (C#, Go, Java, JavaScript/TypeScript, Kotlin, Obj
 Python, Scala, Swift), pinned by commit and SHA-256 and licensed MIT, Apache-2.0 or LGPL-3.0
 (see [NOTICE](NOTICE)). They are fewer than semgrep's registry packs, which earlier versions
 downloaded on every scan, and they change only when the image is rebuilt with a newer pin;
-add your own in `/configs/semgrep-rules.yml`.
+add your own in `/configs/semgrep-rules.yml`. Before each scan the adapter compares the baked
+set with the manifest written at build time (number of files and rules, SHA-256): a missing,
+empty, partial or altered set fails the scan. semgrep itself is pinned to one version, and its
+dependencies by hash (`backend/scanner-requirements/semgrep.txt`); other Python tools in the
+image share the same site-packages, and some of them are still installed unpinned.
 Caches no longer carry over between runs, so npm, pip, Go and Maven downloads are repeated
 by every scan that needs them, where the network allows. semgrep's version check is off,
 both in the opengrep scanner and in the image's HEALTHCHECK: with an empty home it would
