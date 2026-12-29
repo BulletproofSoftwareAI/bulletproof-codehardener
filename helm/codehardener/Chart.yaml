@@ -2,8 +2,8 @@ apiVersion: v2
 name: codehardener
 description: Code Hardener — Security assurance platform for AI-first developers
 type: application
-version: 0.2.3
-appVersion: "0.2.3"
+version: 0.3.0
+appVersion: "0.3.0"
 keywords:
   - security
   - sast

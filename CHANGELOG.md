@@ -4,7 +4,11 @@ All notable changes to Code Hardener are recorded here. Versions follow
 [semver](https://semver.org/). `backend/package.json` is the single version source;
 every other manifest matches it (enforced by `backend/src/version-consistency.test.ts`).
 
-## Unreleased
+## 0.3.0 — 2026-12-29: opengrep works without internet, four fixes
+
+opengrep now uses rules built into the scanner image in place of semgrep's online registry.
+**Before you upgrade:** the built-in set has fewer rules, with other rule ids, so findings
+and suppressions made for registry rules do not carry over.
 
 ### Fixed
 - **opengrep finishes without internet.** It downloaded semgrep's registry rule packs on every
@@ -21,6 +25,14 @@ every other manifest matches it (enforced by `backend/src/version-consistency.te
 - opengrep's `rulesEvaluated` is the number of rules semgrep loaded, also for a clean scan. It was
   the number of different rules among the findings.
 - A CWE that a semgrep rule writes as one string is kept whole.
+- **Playwright: a report that cannot be read is an error, never a clean pass** (#13). A missing, empty
+  or unreadable report was returned as a run with no findings.
+- **`POST /api/v1/scans` accepts every pipeline profile** (#12). `ai-code-quality`, `database`, `chaos`,
+  `pr`, `pre-commit`, `compliance`, `usability` and `unit-test` were refused with 422.
+- **Helm: the backend and scanner pods share one attestation signing key** (#11), so attestations the
+  scanner signs verify on the API. The chart makes the key in its own Secret, or uses yours
+  (`attestation.signingKey.existingSecret`).
+- The AI vulnerability scan says how many focus areas it left out past `LLM_SCAN_MAX_FOCUS_AREAS` (#14).
 
 ### Changed
 - semgrep is pinned to 1.189.0 with its dependencies locked by hash; the image build took the newest
@@ -28,6 +40,8 @@ every other manifest matches it (enforced by `backend/src/version-consistency.te
 - opengrep no longer uses semgrep's registry packs on any installation. The baked set has fewer
   rules and other rule ids, so findings and suppressions made for registry rules do not carry
   over. `/configs/semgrep-rules.yml` is still read.
+- **Version 0.3.0** in every manifest, the Helm chart and the SDKs; `docker-compose.yml`
+  and `docker-compose.scanner-extended.yml` pull `:0.3.0` by default.
 
 ## 0.2.3 — 2026-12-14: security fixes, published images that carry them, three scanner fixes
 
