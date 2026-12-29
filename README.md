@@ -805,14 +805,15 @@ compiled code, its `node_modules`, ZAP and PMD) and the `lychee` and `typos` bin
 `--skip-db-update`, and its evidence names the date of the database it used. grype keeps
 its own age check, so **grype fails loudly once its database is more than 5 days old
 (`max-allowed-built-age: 120h`): rebuild the scanner-extended image at least that often.**
-opengrep's rules are baked in the same way, into `/opt/codehardener-rules`: 425 rule files
+opengrep's rules are baked in the same way, into `/opt/codehardener-rules/rules`: 425 rule files
 of GitLab's sast-rules v2.10.2 (C#, Go, Java, JavaScript/TypeScript, Kotlin, Objective-C,
 Python, Scala, Swift), pinned by commit and SHA-256 and licensed MIT, Apache-2.0 or LGPL-3.0
 (see [NOTICE](NOTICE)). They are fewer than semgrep's registry packs, which earlier versions
 downloaded on every scan, and they change only when the image is rebuilt with a newer pin;
-add your own in `/configs/semgrep-rules.yml`. Before each scan the adapter compares the baked
-set with the manifest written at build time (number of files and rules, SHA-256): a missing,
-empty, partial or altered set fails the scan. semgrep itself is pinned to one version, and its
+add your own in `/configs/semgrep-rules.yml`. Before each scan the adapter compares every file
+in that folder with the manifest written at build time (number of files and rules, SHA-256): a
+missing, empty, partial or altered set fails the scan. So does a scan for which semgrep does not
+list every baked rule as loaded; custom rules are not counted as baked ones. semgrep itself is pinned to one version, and its
 dependencies by hash (`backend/scanner-requirements/semgrep.txt`); other Python tools in the
 image share the same site-packages, and some of them are still installed unpinned.
 Caches no longer carry over between runs, so npm, pip, Go and Maven downloads are repeated

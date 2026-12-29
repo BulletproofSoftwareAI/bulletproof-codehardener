@@ -925,7 +925,7 @@ RUN set -e; \
     echo "nuclei-templates v${NUCLEI_TEMPLATES_VERSION}: $n templates"; \
     test "$n" -gt 0
 
-# semgrep's rules (the `sastrules` stage), root-owned. MANIFEST in them is what the adapter checks before
+# semgrep's rules (the `sastrules` stage), root-owned. MANIFEST beside them is what the adapter checks before
 # every scan. The build counts the files per licence (MIT, Apache-2.0, LGPL-3.0: the numbers in NOTICE)
 # and checks the engine's version. The self-test runs without a network, as a scan may; its files go to
 # a tmpfs, not into the image.

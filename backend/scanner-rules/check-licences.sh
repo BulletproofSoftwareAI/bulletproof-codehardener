@@ -2,12 +2,12 @@
 # Count the shipped rule files per licence, from each file's own header, and fail on a header that is
 # missing or unknown, on a restricted licence named in a file, or on another count than the one given.
 #
-#   check-licences.sh <rules directory> <MIT files> <Apache-2.0 files> <LGPL-3.0 files>
+#   check-licences.sh <rule set> <MIT files> <Apache-2.0 files> <LGPL-3.0 files>
 #
 # NOTICE states the same three numbers. This reads the files again; it does not use select-rules.sh's list.
 set -eu
-cd "$1"
-found=$(find . -type f ! -path './LICENSES/*' ! -path ./VERSION ! -path ./MANIFEST | LC_ALL=C sort | while IFS= read -r f; do
+cd "$1/rules"
+found=$(find . -type f | LC_ALL=C sort | while IFS= read -r f; do
   header=$(sed -n 's/^# License: *//p' "$f" | sed 's/^License: *//' | sort -u)
   if grep -qiE 'commons clause|enterprise edition' "$f"; then header="restricted: $header"; fi
   case "$header" in

@@ -3,6 +3,9 @@
 #
 #   select-rules.sh <unpacked release> <new destination>
 #
+# The rules go to rules/ in the destination, which is the folder semgrep reads, and nothing else does: the
+# licence texts and the list of files go to LICENSES/ beside it.
+#
 # The release mixes licences, and every rule file names its own in a `# License:` header. Only the
 # files whose header is on the list below are copied, unchanged:
 #   MIT (GitLab Inc.), Apache-2.0 (gosec), LGPL-3.0 (njsscan and mobsfscan).
@@ -14,7 +17,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 src=$1
 dest=$2
 mkdir "$dest"
-mkdir "$dest/LICENSES"
+mkdir "$dest/LICENSES" "$dest/rules"
 
 cd "$src"
 find csharp go java javascript python scala rules/gitlab rules/lgpl -type f -name '*.yml' | sort |
@@ -29,8 +32,8 @@ while IFS= read -r f; do
   if grep -qiE 'commons clause|enterprise edition' "$f"; then continue; fi
   # semgrep 1.189.0 cannot parse this rule's pattern, and one rule error marks every scan incomplete.
   if [ "$f" = csharp/crypto/rule-CertificateValidationDisabled.yml ]; then continue; fi
-  mkdir -p "$dest/$(dirname "$f")"
-  cp "$f" "$dest/$f"
+  mkdir -p "$dest/rules/$(dirname "$f")"
+  cp "$f" "$dest/rules/$f"
   printf '%s\t%s\n' "$header" "$f"
 done > "$dest/LICENSES/files.tsv"
 

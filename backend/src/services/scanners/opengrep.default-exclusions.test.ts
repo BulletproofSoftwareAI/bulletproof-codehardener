@@ -63,7 +63,7 @@ describe('opengrep', () => {
   beforeEach(() => {
     state.runs.length = 0;
     state.stdout = JSON.stringify(REPORT);
-    state.stderr = '';
+    state.stderr = 'running 1 rules from 1 config\nRules:\n- opt.codehardener-rules.rules.a\n';
   });
 
   it('asks semgrep for the skipped paths (-v, not --quiet)', async () => {
@@ -75,7 +75,7 @@ describe('opengrep', () => {
   it('uses only rules that are on disk: nothing is fetched at scan time', async () => {
     await runOpengrep(job);
     const configs = state.runs[0].filter((a) => a.startsWith('--config'));
-    expect(configs).toContain('--config=/opt/codehardener-rules');
+    expect(configs).toContain('--config=/opt/codehardener-rules/rules');
     expect(configs.filter((c) => !c.startsWith('--config=/'))).toEqual([]);
     expect(state.runs[0]).toContain('--metrics=off');
   });
@@ -84,7 +84,7 @@ describe('opengrep', () => {
     const id = 'python.exec.python_exec_rule-subprocess-popen-shell-true';
     const hit = result('/scan-target/src/a.py');
     state.stdout = JSON.stringify({ ...REPORT, results: [
-      { ...hit, check_id: `opt.codehardener-rules.${id}`, extra: { ...hit.extra, metadata: { cwe: 'CWE-78', owasp: ['A1:2017-Injection', 'A03:2021-Injection'] } } },
+      { ...hit, check_id: `opt.codehardener-rules.rules.${id}`, extra: { ...hit.extra, metadata: { cwe: 'CWE-78', owasp: ['A1:2017-Injection', 'A03:2021-Injection'] } } },
       { ...hit, extra: { ...hit.extra, metadata: { cwe: ['CWE-95: Eval Injection'] } } },
     ] });
     expect((await runOpengrep(job)).findings.map((f) => [f.ruleId, f.cweId, f.owaspCategory])).toEqual([

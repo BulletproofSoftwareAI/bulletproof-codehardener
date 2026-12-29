@@ -5,13 +5,16 @@
  * semgrep-rules.yml beside it, it exits 0 without an error, which reads as a clean scan. So the image
  * build records the set in MANIFEST (scanner-rules/write-manifest.sh), and a set that no longer matches
  * it fails the scan.
+ *
+ * semgrep reads `rules/` in the set, and every file below it is checked, whatever its name. MANIFEST,
+ * VERSION and the licence texts lie beside that folder, where semgrep does not read.
  */
 import { createHash } from 'crypto';
 import { readFileSync, readdirSync } from 'fs';
 import path from 'path';
 
-/** What the image ships that is not a rule file. */
-const NOT_RULES: ReadonlySet<string> = new Set(['LICENSES', 'VERSION', 'MANIFEST']);
+/** The folder semgrep reads. */
+export const ruleDir = (set: string): string => path.join(set, 'rules');
 
 export interface BakedRules {
   files: number;
@@ -22,7 +25,6 @@ export interface BakedRules {
 
 function ruleFiles(dir: string, below = ''): string[] {
   return readdirSync(path.join(dir, below), { withFileTypes: true }).flatMap((e) => {
-    if (!below && NOT_RULES.has(e.name)) return [];
     const file = below ? `${below}/${e.name}` : e.name;
     if (e.isDirectory()) return ruleFiles(dir, file);
     if (!e.isFile()) throw new Error(`${file} is not a regular file`);
@@ -33,12 +35,12 @@ function ruleFiles(dir: string, below = ''): string[] {
 function check(dir: string): BakedRules {
   const manifest = /^files ([1-9]\d*)\nrules ([1-9]\d*)\nsha256 ([0-9a-f]{64})\n$/.exec(readFileSync(path.join(dir, 'MANIFEST'), 'utf-8'));
   if (!manifest) throw new Error('its MANIFEST does not state its files, rules and SHA-256');
-  const files = ruleFiles(dir).sort();
+  const files = ruleFiles(ruleDir(dir)).sort();
   if (files.length !== Number(manifest[1])) throw new Error(`it has ${files.length} files, and its MANIFEST states ${manifest[1]}`);
-  // The same lines `sha256sum` prints, as write-manifest.sh hashes them.
-  const all = createHash('sha256');
-  for (const f of files) all.update(`${createHash('sha256').update(readFileSync(path.join(dir, f))).digest('hex')}  ${f}\n`);
-  if (all.digest('hex') !== manifest[3]) throw new Error('its files have changed since the image was built (the SHA-256 differs from its MANIFEST)');
+  // The number of rules, then the lines `sha256sum` prints, as write-manifest.sh hashes them.
+  const all = createHash('sha256').update(`rules ${manifest[2]}\n`);
+  for (const f of files) all.update(`${createHash('sha256').update(readFileSync(path.join(ruleDir(dir), f))).digest('hex')}  ${f}\n`);
+  if (all.digest('hex') !== manifest[3]) throw new Error('its files or their number of rules have changed since the image was built (the SHA-256 differs from its MANIFEST)');
   return { files: files.length, rules: Number(manifest[2]), version: readFileSync(path.join(dir, 'VERSION'), 'utf-8').trim() };
 }
 
@@ -51,8 +53,12 @@ export function checkBakedRules(dir: string): BakedRules {
   }
 }
 
-/** How many rules semgrep says it loaded (`-v`, on stderr), custom ones included, or null when it does not say. */
-export function loadedRules(stderr: string): number | null {
-  const m = /^running (\d+) rules? from \d+ configs?\b/m.exec(stderr);
-  return m ? Number(m[1]) : null;
+/**
+ * How many rules semgrep loaded, and how many of them are baked ones: from the list it writes to stderr with
+ * `-v` before it scans, where a rule's id starts with the path of its file. Null when there is no such list.
+ * The JSON report names no loaded rules, and only an info-level error names one that it left out.
+ */
+export function loadedRules(stderr: string, bakedPrefix: string): { total: number; baked: number } | null {
+  const list = /^Rules:\n((?:- .*\n)+)/m.exec(stderr)?.[1].trimEnd().split('\n');
+  return list ? { total: list.length, baked: list.filter((l) => l.startsWith(`- ${bakedPrefix}`)).length } : null;
 }

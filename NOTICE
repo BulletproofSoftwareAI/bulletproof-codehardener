@@ -8,7 +8,7 @@ Licensed under the Apache License, Version 2.0. See the LICENSE file for the ful
 ----------------------------------------------------------------------
 Third-party scan rules in the scanner images
 
-The scanner images carry, in /opt/codehardener-rules, unmodified rule files of:
+The scanner images carry, in /opt/codehardener-rules/rules, unmodified rule files of:
 
   GitLab sast-rules v2.10.2
   https://gitlab.com/gitlab-org/security-products/sast-rules

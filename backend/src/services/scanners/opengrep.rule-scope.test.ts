@@ -13,7 +13,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 const state = vi.hoisted(() => ({ stdout: '' as string }));
 vi.mock('child_process', async () => (await import('./__fixtures__/spawn-from-execfile.js')).withSpawn({
   execFile: (file: string, _args: string[], _opts: unknown, cb: (e: Error | null, stdout?: string, stderr?: string) => void) => {
-    cb(null, file === 'semgrep' ? state.stdout : '', '');
+    cb(null, file === 'semgrep' ? state.stdout : '', 'running 1 rules from 1 config\nRules:\n- opt.codehardener-rules.rules.a\n');
   },
 }));
 vi.mock('./sast-rules.js', async (original) => ({

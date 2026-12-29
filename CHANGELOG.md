@@ -15,8 +15,9 @@ every other manifest matches it (enforced by `backend/src/version-consistency.te
   neither semgrep.dev nor its metrics host.
 - **A missing, empty, partial or altered baked rule set fails the scan.** semgrep skips an empty
   rules directory when a custom rule file loads, which would read as a clean scan. The image now
-  carries a manifest (files, rules, SHA-256 over the set) that is checked before every scan, and a
-  scan also fails when semgrep loads fewer rules than the image ships.
+  carries a manifest (files, rules, SHA-256 over both) that is checked before every scan, and a
+  scan also fails when semgrep does not list every baked rule as loaded, whatever custom rules
+  loaded beside them.
 - opengrep's `rulesEvaluated` is the number of rules semgrep loaded, also for a clean scan. It was
   the number of different rules among the findings.
 - A CWE that a semgrep rule writes as one string is kept whole.

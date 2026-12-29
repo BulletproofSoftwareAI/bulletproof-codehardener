@@ -10,7 +10,7 @@ import { analysisIncomplete } from './analysis-incomplete.js';
 import { leftOutCounted, leftOutList, withDefaultExclusion } from './left-out.js';
 import { scrubDiagnostic } from './scrub-diagnostic.js';
 import { BAKED } from './tool-env.js';
-import { checkBakedRules, loadedRules } from './sast-rules.js';
+import { checkBakedRules, loadedRules, ruleDir } from './sast-rules.js';
 
 const logger = createLogger('scanner-opengrep');
 
@@ -130,7 +130,7 @@ export function isPythonCompatibilityNote(checkId: string): boolean {
 }
 
 /** semgrep names a rule read from a directory by its path; without the image's own part it is stable. */
-const BAKED_RULE_PREFIX = `${BAKED.sastRules.slice(1).replace(/\//g, '.')}.`;
+const BAKED_RULE_PREFIX = `${ruleDir(BAKED.sastRules).slice(1).replace(/\//g, '.')}.`;
 export function ruleIdOf(checkId: string): string {
   return checkId.startsWith(BAKED_RULE_PREFIX) ? checkId.slice(BAKED_RULE_PREFIX.length) : checkId;
 }
@@ -157,7 +157,7 @@ export async function runOpengrep(_jobData: ScanJobData): Promise<ScannerResult>
   try {
     // Run Opengrep (Semgrep-compatible) with the rules baked into the image: a scan needs no network.
     const baked = checkBakedRules(BAKED.sastRules);
-    const configs = [`--config=${BAKED.sastRules}`];
+    const configs = [`--config=${ruleDir(BAKED.sastRules)}`];
     const customConfig = existsSync('/configs/semgrep-rules.yml') ? ['--config=/configs/semgrep-rules.yml'] : [];
     // Root-anchored `./reports` — NOT a bare `reports`, which semgrep matches by
     // basename and which would silently drop backend/src/services/reports/ and
@@ -166,9 +166,10 @@ export async function runOpengrep(_jobData: ScanJobData): Promise<ScannerResult>
     // Every run gets a fresh home (tool-env.ts), so semgrep never has a cached
     // version-check result and would ask semgrep.dev on every scan (measured: a
     // 117 s wait when that host is unreachable). Metrics are off as well.
-    // `-v` (not `--quiet`): the report then lists the paths semgrep skipped and why (`paths.skipped`).
+    // `-v` (not `--quiet`): the report then lists the paths semgrep skipped and why (`paths.skipped`), and
+    // stderr the rules it loaded; by default it leaves out a list of more than 100 entries.
     const { stdout, stderr } = await execArgvTolerant('opengrep', 'semgrep',
-      ['scan', ...configs, ...customConfig, ...excludes, '--metrics=off', '--json', '-v', '--max-target-bytes=5000000', '--timeout', '300', '--max-memory', '4096', '/scan-target'],
+      ['scan', ...configs, ...customConfig, ...excludes, '--metrics=off', '--json', '-v', '--max-log-list-entries=10000', '--max-target-bytes=5000000', '--timeout', '300', '--max-memory', '4096', '/scan-target'],
       { maxBuffer: 50 * 1024 * 1024, timeout: SCANNER_EXEC_TIMEOUT_MS, env: { SEMGREP_ENABLE_VERSION_CHECK: '0' } },
     );
     // No report: semgrep stopped before scanning. Measured 2026-11-15, semgrep 1.183.0 with rule packs it
@@ -178,9 +179,10 @@ export async function runOpengrep(_jobData: ScanJobData): Promise<ScannerResult>
       const said = stderr.split('\n').map((l) => l.trim()).filter(Boolean).slice(-2).join(' | ').slice(0, 300);
       throw new Error(`semgrep wrote no report, so the source was NOT scanned${said ? `: ${said}` : ''}`);
     }
-    const loaded = loadedRules(stderr);
-    if (loaded !== null && loaded < baked.rules) {
-      throw new Error(`semgrep loaded ${loaded} rules, and the image ships ${baked.rules}, so the source was NOT scanned with all of them`);
+    const loaded = loadedRules(stderr, BAKED_RULE_PREFIX);
+    if (!loaded) throw new Error('semgrep did not list the rules it loaded, so it is not known whether the source was scanned with all of them');
+    if (loaded.baked < baked.rules) {
+      throw new Error(`semgrep loaded ${loaded.baked} of the ${baked.rules} rules in the image, so the source was NOT scanned with all of them`);
     }
 
     if (stdout.trim()) {
@@ -290,8 +292,8 @@ export async function runOpengrep(_jobData: ScanJobData): Promise<ScannerResult>
       evidence: {
         // The files semgrep reported it read; the file-count estimate only when it did not say.
         filesAnalyzed: (scannedPaths ? scannedPaths.length : totalFilesScanned) || undefined,
-        // The rules semgrep says it loaded, never a count from the findings.
-        rulesEvaluated: loaded ?? undefined,
+        // The rules semgrep says it loaded, custom ones included, never a count from the findings.
+        rulesEvaluated: loaded.total,
         checksPerformed: [
           'OWASP Top 10 patterns', 'Injection patterns', 'XSS patterns', 'Insecure crypto usage',
         ],

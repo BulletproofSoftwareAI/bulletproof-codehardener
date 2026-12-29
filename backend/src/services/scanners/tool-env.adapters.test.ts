@@ -87,7 +87,7 @@ beforeAll(() => {
   };
   tool('trivy', `echo '{"Results":[]}'\n`);
   tool('grype', `echo '{"matches":[]}'\n`);
-  tool('semgrep', `echo '{"results":[],"errors":[],"paths":{"scanned":[]}}'\n`);
+  tool('semgrep', `echo '{"results":[],"errors":[],"paths":{"scanned":[]}}'\nprintf 'Rules:\\n- opt.codehardener-rules.rules.a\\n' >&2\n`);
   // eslint-security: the JS-file gate finds one file; `node` running the adapter's ESLint
   // runner records the runner it was given (any other node call is the real node).
   tool('find', `echo /scan-target/a.js\n`);
