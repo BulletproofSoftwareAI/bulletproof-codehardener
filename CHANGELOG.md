@@ -4,6 +4,12 @@ All notable changes to Code Hardener are recorded here. Versions follow
 [semver](https://semver.org/). `backend/package.json` is the single version source;
 every other manifest matches it (enforced by `backend/src/version-consistency.test.ts`).
 
+## Unreleased
+
+### Changed
+
+- **New overview picture, briefing and slide deck.** They describe 0.3.0 (before: 0.2.2). The video is still the one for 0.2.2.
+
 ## 0.3.0 — 2026-12-29: opengrep works without internet, four fixes
 
 opengrep now uses rules built into the scanner image in place of semgrep's online registry.
