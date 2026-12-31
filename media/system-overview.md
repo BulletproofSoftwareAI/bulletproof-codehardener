@@ -28,11 +28,11 @@ A platform that scans code repositories for security and quality problems. It ru
 
 The API accepts more, such as `auto`, `performance`, `frontend`, `supply-chain` and `ai-security`.
 
-The tools include Opengrep, Bandit, Gosec and PMD for code; Trivy for dependencies; Gitleaks for secrets; Nuclei and OWASP ZAP for running apps; RESTler, Pact and Schemathesis for APIs; Syft and Cosign for the supply chain. Some tools, such as Grype and Checkov, are only in the optional `scanner-extended` image.
+The tools include Opengrep, Bandit, Gosec and PMD for code; Trivy for dependencies; Gitleaks for secrets; Nuclei and OWASP ZAP for running apps; Pact and Schemathesis for APIs; Syft and Cosign for the supply chain. Some tools, such as Grype and Checkov, are only in the optional `scanner-extended` image.
 
 ## It says what it did not check
 
-- Every result lists what was left out by default: which rule, why, and how many files or results.
+- Results list what the default rules left out: which rule, why, and how many files or results. Known gaps are in the README.
 - A tool that is not installed counts as a gap in the score. It is never shown as a clean result.
 - A finding that a default rule sets aside is kept as dismissed, with the reason.
 - The signed attestation carries the list of what was left out.
