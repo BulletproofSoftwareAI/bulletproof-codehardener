@@ -6,7 +6,7 @@ Security assurance platform for AI-first developers. Integrates open-source secu
 
 > **On the numbers:** 69 analyzers, the set the `full` profile runs and every scan reports a row for (`PROFILE_SCANNERS.full` in `backend/src/services/scanners/pipeline.ts`; `SCANNER_MAP` has 71 entries including the aliases `semgrep` and `eslint`). Most wrap one open-source tool; a few are built in (for example `package-validator`, `threatmodel`, `llm-threatmodel`, `llm-vuln-scan`). Some need the opt-in scanner-extended image (below). The MCP server exposes 21 tools.
 
-> 📚 Full documentation in [`docs/`](docs/) · 🎬 System overview: [briefing](media/system-overview.md) · [deck](media/bulletproof-codehardener-deck.pdf) (describes 0.2.2) · [video](media/system-overview.mp4).
+> 📚 Full documentation in [`docs/`](docs/) · 🎬 System overview: [briefing](media/system-overview.md) · [deck](media/bulletproof-codehardener-deck.pdf) · [video](media/system-overview.mp4) (still describes 0.2.2).
 
 ## Quick Start
 
