@@ -671,3 +671,18 @@ describe('REQ-SB-SEC-046 / I-02 — the triage vote reason is redacted before pe
     expect(dismissedReason()).toBe('[Auto] LLM triage: The query uses a parameterized statement.');
   });
 });
+
+describe('NFR-SB-O001: the models that answered the votes', () => {
+  const vote = (resolvedModel?: string) => ({ finalText: 'VERDICT: true_positive\nREASON: r', iterations: 1, stopReason: 'end_turn', inputTokens: 1, outputTokens: 1, filesRead: [], ...(resolvedModel ? { resolvedModel } : {}) });
+
+  it('are all named in the stage evidence, sorted', async () => {
+    setupDb([baseFinding()]);
+    runBoundedAgent.mockResolvedValueOnce(vote('served-b')).mockResolvedValueOnce(vote('served-a')).mockResolvedValueOnce(vote('served-b'));
+    expect((await runTriageStage('scan-1')).coverage.evidence?.modelUsed).toBe('served-a, served-b');
+  });
+
+  it('none is named when the transport named none', async () => {
+    setupDb([baseFinding()]);
+    expect((await runTriageStage('scan-1')).coverage.evidence).toBeUndefined();
+  });
+});

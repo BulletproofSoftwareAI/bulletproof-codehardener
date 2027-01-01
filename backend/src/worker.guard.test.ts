@@ -31,7 +31,7 @@ describe('worker.ts refuses the test runner\'s variables', () => {
     const src = readFileSync(WORKER, 'utf8');
     const guard = src.indexOf("process.env.VITEST === 'true' && process.env.NODE_ENV === 'test'");
     expect(guard).toBeGreaterThan(0);
-    for (const later of ['createScanWorker(', 'checkDbConnection(']) {
+    for (const later of ['createScanWorker(', 'waitForDb(checkDbConnection)']) {
       const at = src.indexOf(later);
       expect(at, later).toBeGreaterThan(guard);
     }

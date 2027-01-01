@@ -1,4 +1,5 @@
-import { existsSync, readFileSync } from 'fs';
+import { randomBytes } from 'crypto';
+import { existsSync, readFileSync, writeFileSync } from 'fs';
 // ffuf: Fast web fuzzer for directory/parameter discovery via DAST target URL
 import { createLogger } from '../../utils/logger.js';
 import type { ScanJobData } from '../queue/scan.queue.js';
@@ -68,6 +69,59 @@ export function ffufRunEvidence(stderr: string): FfufRunEvidence | null {
   return { sent: Number(last[1]), total: Number(last[2]), errors: Number(last[3]) };
 }
 
+/** The random part of each made-up path requested before the wordlist, in bytes (so their lengths differ). */
+const CONTROL_PATH_BYTES = [4, 6, 8, 12, 16];
+/** How many of them must get one and the same status before the server counts as answering any path with it. */
+const MIN_CONTROL_ANSWERS = 2;
+
+/** How a server answers a path that does not exist: this status, and the measure its answers share. */
+export interface CatchAllAnswer { status: number; by: 'length' | 'words' | 'lines'; value: number }
+
+/**
+ * The catch-all answers among the responses to made-up paths, one per status. The measure is the
+ * first of length, words and lines that is the same in all of them (a page that repeats the path
+ * differs in length, not in words). `unmatched` holds the statuses whose answers share none.
+ */
+export function catchAllAnswers(
+  controls: readonly Pick<FfufResult, 'status' | 'length' | 'words' | 'lines'>[],
+): { answers: CatchAllAnswer[]; unmatched: number[] } {
+  const answers: CatchAllAnswer[] = [];
+  const unmatched: number[] = [];
+  for (const status of new Set(controls.map((c) => c.status))) {
+    const same = controls.filter((c) => c.status === status);
+    if (same.length < MIN_CONTROL_ANSWERS) continue;
+    const by = (['length', 'words', 'lines'] as const).find((m) => same.every((c) => c[m] === same[0][m]));
+    if (by) answers.push({ status, by, value: same[0][by] });
+    else unmatched.push(status);
+  }
+  return { answers, unmatched };
+}
+
+/**
+ * Requests the made-up paths. Their answers, or null when not every one was answered: then nothing
+ * is known about how the server answers a path that does not exist. ffuf leaves 404s out of its report.
+ */
+async function requestControlPaths(baseUrl: string, reportDir: string): Promise<FfufResult[] | null> {
+  const words = CONTROL_PATH_BYTES.map((n) => randomBytes(n).toString('hex'));
+  const list = `${reportDir}/control-words.txt`;
+  const out = `${reportDir}/control.json`;
+  try {
+    writeFileSync(list, `${words.join('\n')}\n`);
+    const run = await execArgvTolerant('ffuf',
+      'ffuf',
+      ['-u', `${baseUrl}/FUZZ`, '-w', list, '-o', out, '-of', 'json', '-fc', '404', '-t', '10', '-timeout', '10'],
+      { maxBuffer: 50 * 1024 * 1024, timeout: 60000 },
+    );
+    const evidence = ffufRunEvidence(run.stderr);
+    if (!evidence || evidence.errors > 0 || evidence.sent < evidence.total || !existsSync(out)) return null;
+    const output: FfufOutput = JSON.parse(readFileSync(out, 'utf-8'));
+    return (output.results || []).filter(isRealFfufResult).filter((r) => words.includes(r.input.FUZZ));
+  } catch (error) {
+    logger.warn({ error }, 'ffuf could not request the made-up paths');
+    return null;
+  }
+}
+
 /** The most ffuf results read from one run. */
 export const FFUF_MAX_RESULTS = 200;
 
@@ -134,14 +188,20 @@ async function runFfufIn(jobData: ScanJobData, reportDir: string): Promise<Scann
       ? '/app/tools/wordlists/common.txt'
       : '/usr/share/wordlists/dirb/common.txt';
 
-    // `-ac` (auto-calibration): ffuf first requests a few random paths and
-    // filters responses that look like them, so a catch-all server answering
-    // 200 for every path is not reported as 4,752 hidden endpoints, while a real
-    // page of a different size still is (checked against a catch-all server in
-    // the scanner image: 4752 results without -ac, only /admin with it).
+    // A catch-all server answers every path, so each of the 4,752 words would be
+    // reported as a hidden endpoint. Made-up paths are requested first, and a
+    // result with their status AND size (or words, or lines) is left out below.
+    // ffuf's own `-ac` is not used: its size filter ignores the status and its
+    // probes start with names such as `admin` and `.htaccess`, so on a server
+    // that protects those prefixes every real 401 path was filtered out.
+    const controls = await requestControlPaths(baseUrl, reportDir);
+    const catchAll = controls ? catchAllAnswers(controls) : null;
+    const isCatchAll = (result: FfufResult): boolean =>
+      !!catchAll?.answers.some((c) => result.status === c.status && result[c.by] === c.value);
+
     const run = await execArgvTolerant('ffuf',
       'ffuf',
-      ['-u', `${baseUrl}/FUZZ`, '-w', wordlist, '-o', `${reportDir}/out.json`, '-of', 'json', '-fc', '404', '-t', '10', '-timeout', '10', '-ac'],
+      ['-u', `${baseUrl}/FUZZ`, '-w', wordlist, '-o', `${reportDir}/out.json`, '-of', 'json', '-fc', '404', '-t', '10', '-timeout', '10'],
       { maxBuffer: 50 * 1024 * 1024, timeout: 120000 },
     );
 
@@ -181,8 +241,10 @@ async function runFfufIn(jobData: ScanJobData, reportDir: string): Promise<Scann
       };
     }
 
-    let calibrated = false;
-    /** Results ffuf reported (real ones), and how many were read (the first FFUF_MAX_RESULTS). */
+    let rawOutput = 'No output generated';
+    /** Results answered as any made-up path is: counted, not findings. */
+    const catchAllPaths: string[] = [];
+    /** Results ffuf reported (real ones, without the catch-all answers), and how many were read (the first FFUF_MAX_RESULTS). */
     let reported = 0;
     let read = 0;
     const protectedPaths: string[] = [];
@@ -192,9 +254,12 @@ async function runFfufIn(jobData: ScanJobData, reportDir: string): Promise<Scann
 
       if (raw.trim()) {
         const output: FfufOutput = JSON.parse(raw);
-        calibrated = (output.config as { matchers?: { IsCalibrated?: unknown } } | undefined)?.matchers?.IsCalibrated === true;
-
-        const results = (output.results || []).filter(isRealFfufResult);
+        const results: FfufResult[] = [];
+        for (const result of (output.results || []).filter(isRealFfufResult)) {
+          if (isCatchAll(result)) catchAllPaths.push(`/${result.input.FUZZ}`);
+          else results.push(result);
+        }
+        rawOutput = catchAllPaths.length ? JSON.stringify({ ...output, results }) : raw;
         reported = results.length;
         const kept = results.slice(0, FFUF_MAX_RESULTS);
         read = kept.length;
@@ -259,9 +324,9 @@ async function runFfufIn(jobData: ScanJobData, reportDir: string): Promise<Scann
       logger.info('ffuf: auth config available; ffuf runs unauthenticated directory discovery (no session support)');
     }
 
-    logger.info({ findingsCount: findings.length, ...evidence, calibrated }, 'ffuf scan completed');
+    logger.info({ findingsCount: findings.length, ...evidence, catchAll: catchAllPaths.length }, 'ffuf scan completed');
 
-    const configuration = `ffuf with common wordlist, 10 threads, 10s timeout, 404 filter, auto-calibration (-ac${calibrated ? '' : ', which did NOT calibrate'}); ${evidence.sent}/${evidence.total} requests sent, ${evidence.errors} failed`;
+    const configuration = `ffuf with common wordlist, 10 threads, 10s timeout, 404 filter, ${CONTROL_PATH_BYTES.length} made-up paths requested first to recognise catch-all answers${catchAll ? '' : ' (NOT all answered)'}; ${evidence.sent}/${evidence.total} requests sent, ${evidence.errors} failed`;
     const checksPerformed = [
       'Directory and file brute-forcing',
       'Hidden endpoint discovery',
@@ -269,14 +334,16 @@ async function runFfufIn(jobData: ScanJobData, reportDir: string): Promise<Scann
       'Response analysis and categorization',
     ];
     // Some requests failed (the target went away or timed out mid-scan), or
-    // not every word was sent, or ffuf could not calibrate (so a catch-all
-    // server's responses were not filtered): the paths it did test are kept,
+    // not every word was sent, or how the server answers a made-up path is not
+    // known (so a catch-all server's responses were not left out): the paths it did test are kept,
     // the run is not reported as complete.
     const incomplete = evidence.errors > 0 || evidence.sent < evidence.total
       ? `ffuf sent ${evidence.sent} of ${evidence.total} request(s) and ${evidence.errors} failed, so those paths were NOT tested.`
-      : !calibrated
-        ? 'ffuf did not auto-calibrate against the target, so catch-all responses were not filtered and the results cannot be read as a complete, filtered run.'
-        : null;
+      : !catchAll
+        ? 'ffuf got no answer to every made-up path it requested first, so catch-all responses were not left out and the results cannot be read as a complete, filtered run.'
+        : catchAll.unmatched.length > 0
+          ? `The server answers made-up paths with HTTP ${catchAll.unmatched.join(', ')} and a different page each time, so catch-all responses could not be told from real paths and were not left out.`
+          : null;
     if (incomplete) {
       return {
         scanner: 'ffuf',
@@ -292,6 +359,12 @@ async function runFfufIn(jobData: ScanJobData, reportDir: string): Promise<Scann
     }
 
     const leftOut = leftOutList(
+      catchAllPaths.length ? leftOutCounted({
+        rule: 'ffuf.catch-all',
+        what: `paths the server answered as it answers a path that does not exist (${(catchAll?.answers ?? []).map((c) => `HTTP ${c.status}, ${c.value} ${c.by === 'length' ? 'bytes' : c.by}`).join('; ')})`,
+        why: 'a server that gives every path this answer does not show by it that the path exists',
+        source: 'the adapter: catchAllAnswers in backend/src/services/scanners/ffuf.ts',
+      }, catchAllPaths.length, 'results', catchAllPaths) : null,
       leftOutByCap({
         rule: 'ffuf.result-cap',
         what: `ffuf results past the first ${FFUF_MAX_RESULTS}: ffuf reported ${reported} path(s), the first ${read} were read; the rest are in its report (rawOutput) but are not findings`,
@@ -309,9 +382,7 @@ async function runFfufIn(jobData: ScanJobData, reportDir: string): Promise<Scann
       success: true,
       findings,
       duration: Date.now() - startTime,
-      rawOutput: existsSync(`${reportDir}/out.json`)
-        ? readFileSync(`${reportDir}/out.json`, 'utf-8')
-        : 'No output generated',
+      rawOutput,
       evidence: {
         checksPerformed,
         scanScope: `Hidden endpoint discovery against ${targetUrl}: ${evidence.sent} paths requested`,

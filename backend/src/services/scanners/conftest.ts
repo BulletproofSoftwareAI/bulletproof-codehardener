@@ -196,6 +196,19 @@ export async function runConftest(_jobData: ScanJobData): Promise<ScannerResult>
 
     logger.info({ findingsCount: findings.length, filesTested, untested: untested.length, rules }, 'Conftest policy testing completed');
 
+    // No file matched any pattern: conftest tested nothing, so this is a skip, never a clean pass.
+    if (filesTested === 0 && untested.length === 0) {
+      return {
+        scanner: 'conftest',
+        success: true,
+        skipped: true,
+        skipReason: 'no_config_files',
+        skipHint: `No file matched the patterns conftest searches for (${configPatterns.join(', ')}), so conftest checked nothing.`,
+        findings: [],
+        duration: Date.now() - startTime,
+        rawOutput: 'No configuration files found for Conftest to test',
+      };
+    }
     if (untested.length > 0 && filesTested === 0) {
       return {
         scanner: 'conftest',

@@ -30,6 +30,7 @@ import { resolveLlmTransport } from './llm-transport.js';
 // `vi.mock('./claude-bridge-client.js')` with a partial export map keep resolving.
 import type { BridgeAuditContext } from './claude-bridge-client.js';
 import { createLogger } from '../../utils/logger.js';
+import { observedModel } from '../../utils/observed-model.js';
 import { redactSecrets } from './redact-secrets.js';
 // REQ-SB-SEC-027 AC-2. A leaf module (imports only `config/env.js`), so this is a
 // value import with no cycle risk — see that file's header for why the latch does
@@ -286,14 +287,11 @@ export interface AgentResult {
    * NFR-SB-O001 — the model this invocation ACTUALLY RAN ON, as the transport
    * reported it back. Never `opts.model`, which is only what was requested.
    *
-   * POPULATED ON THE BRIDGE TRANSPORT ONLY, today, and saying which is the point.
-   * The host CLI names the serving model on its stream-json init frame; the bridge
-   * relays it under the SEC-028 §4(d.2) model-only exception (operator ruling
-   * 2026-08-17), and `runViaBridge` puts it here. The DIRECT-API path below leaves
-   * it `undefined` — `api.anthropic.com` does echo a `model` on each response, but
-   * this loop's eight return sites do not thread one yet, so its stages keep
-   * recording `not_recorded`. That is a smaller, separate gap and it is disclosed
-   * rather than papered over with the configured id.
+   * On the bridge transport the host CLI names the serving model on its stream-json
+   * init frame, the bridge relays it under the SEC-028 §4(d.2) model-only exception
+   * (operator ruling 2026-08-17), and `runViaBridge` puts it here. On the direct-API
+   * transport it is the `model` of each response; should one loop be served by more
+   * than one, all of them are named (`observedModel`).
    *
    * `undefined` means NOT OBSERVED. A consumer writes it into
    * `ScanEvidence.modelUsed` when present and omits the field when absent, which
@@ -723,6 +721,8 @@ interface AnthropicContentBlock {
 interface AnthropicResponse {
   content: AnthropicContentBlock[];
   stop_reason: string;
+  /** The model that served the response. */
+  model?: string;
   usage?: { input_tokens?: number; output_tokens?: number };
 }
 
@@ -1006,6 +1006,10 @@ export async function runBoundedAgent(opts: RunAgentOptions): Promise<AgentResul
    */
   const readLog = () => [...ctx.filesRead].sort();
 
+  /** NFR-SB-O001: every model the API named on a response, on every return below; absent when it named none. */
+  const models = new Set<string>();
+  const ranOn = () => (models.size > 0 ? { resolvedModel: observedModel(models) } : {});
+
   const messages: MessageParam[] = [{ role: 'user', content: opts.userPrompt }];
 
   let iterations = 0;
@@ -1019,10 +1023,10 @@ export async function runBoundedAgent(opts: RunAgentOptions): Promise<AgentResul
       // won). Prevents an orphaned agent from issuing further API calls and
       // draining the shared scan-scoped budget.
       if (opts.signal?.aborted) {
-        return { finalText, iterations, stopReason: 'error', inputTokens, outputTokens, error: 'aborted', filesRead: readLog() };
+        return { finalText, iterations, stopReason: 'error', inputTokens, outputTokens, error: 'aborted', filesRead: readLog(), ...ranOn() };
       }
       if (opts.budget?.exhausted) {
-        return { finalText, iterations, stopReason: 'budget_exhausted', inputTokens, outputTokens, filesRead: readLog() };
+        return { finalText, iterations, stopReason: 'budget_exhausted', inputTokens, outputTokens, filesRead: readLog(), ...ranOn() };
       }
       iterations++;
 
@@ -1038,6 +1042,9 @@ export async function runBoundedAgent(opts: RunAgentOptions): Promise<AgentResul
         timeoutMs,
         opts.signal,
       );
+
+      const served = typeof response.model === 'string' ? response.model.trim() : '';
+      if (served) models.add(served);
 
       const callIn = response.usage?.input_tokens ?? 0;
       const callOut = response.usage?.output_tokens ?? 0;
@@ -1057,11 +1064,11 @@ export async function runBoundedAgent(opts: RunAgentOptions): Promise<AgentResul
       );
 
       if (response.stop_reason === 'max_tokens') {
-        return { finalText, iterations, stopReason: 'max_tokens', inputTokens, outputTokens, filesRead: readLog() };
+        return { finalText, iterations, stopReason: 'max_tokens', inputTokens, outputTokens, filesRead: readLog(), ...ranOn() };
       }
 
       if (response.stop_reason !== 'tool_use') {
-        return { finalText, iterations, stopReason: 'end_turn', inputTokens, outputTokens, filesRead: readLog() };
+        return { finalText, iterations, stopReason: 'end_turn', inputTokens, outputTokens, filesRead: readLog(), ...ranOn() };
       }
 
       // Echo the assistant turn, then answer each tool_use with a tool_result.
@@ -1081,11 +1088,11 @@ export async function runBoundedAgent(opts: RunAgentOptions): Promise<AgentResul
       messages.push({ role: 'user', content: toolResults });
 
       if (opts.budget?.exhausted) {
-        return { finalText, iterations, stopReason: 'budget_exhausted', inputTokens, outputTokens, filesRead: readLog() };
+        return { finalText, iterations, stopReason: 'budget_exhausted', inputTokens, outputTokens, filesRead: readLog(), ...ranOn() };
       }
     }
 
-    return { finalText, iterations, stopReason: 'max_iterations', inputTokens, outputTokens, filesRead: readLog() };
+    return { finalText, iterations, stopReason: 'max_iterations', inputTokens, outputTokens, filesRead: readLog(), ...ranOn() };
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Unknown error';
     // REQ-SB-SEC-028 (log limb): `message` is a transport fault — the bridge relays
@@ -1093,7 +1100,7 @@ export async function runBoundedAgent(opts: RunAgentOptions): Promise<AgentResul
     // api.anthropic.com's body. Redacted HERE only; the `error` returned below is
     // the caller's datum and every consumer already redacts it before persisting.
     logger.warn({ error: redactSecrets(message), iterations }, 'agent loop failed');
-    return { finalText, iterations, stopReason: 'error', inputTokens, outputTokens, error: message, filesRead: readLog() };
+    return { finalText, iterations, stopReason: 'error', inputTokens, outputTokens, error: message, filesRead: readLog(), ...ranOn() };
   }
 }
 

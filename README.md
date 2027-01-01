@@ -134,8 +134,8 @@ can be present without your having put it in `.env`). A stage that finds a crede
 but no choice skips and says which setting to set.
 
 **Docker Compose only in 0.3.0.** The AI stages are wired in `docker-compose.yml`.
-Helm / Kubernetes installs have no AI stages in this release, and neither does
-`docker-compose.prod.yml`.
+Helm / Kubernetes installs (the chart is experimental, see "Known issues in this release")
+have no AI stages in this release, and neither does `docker-compose.prod.yml`.
 
 Full guide, including what leaves your machine, how to check it works, and what has
 and has not been verified: [`docs/AI-TRANSPORTS.md`](docs/AI-TRANSPORTS.md). What is
@@ -979,9 +979,10 @@ schemathesis failure with no check code) never becomes a finding. A report file'
 existence is not taken as proof that the tool ran: the adapter reads the tool's own
 evidence (dalfox's `Finish Scan!` line, schemathesis's tested-operation count, the pairs
 BackstopJS actually compared, jscpd's source count, ffuf's request and error counts,
-sqlmap's connection messages). ffuf runs with auto-calibration, so a server that answers
-200 for every path is not reported as thousands of hidden endpoints. spectral runs with
-the built-in OpenAPI ruleset (`spectral:oas`, recommended), which the scanner supplies;
+sqlmap's connection messages). ffuf first asks the server for a few made-up paths. Results with
+the status and size of that answer are counted as left out, so a server that answers every path
+is not reported as thousands of hidden endpoints, and a 401 or 403 page is still reported.
+spectral runs with the built-in OpenAPI ruleset (`spectral:oas`, recommended), which the scanner supplies;
 repository rulesets are not loaded. The scanners write no config into the scanned tree:
 vale's default config and spectral's ruleset come from a private temporary directory,
 and a committed `.vale.ini` symlink is never followed. license_finder's package-manager
@@ -1130,16 +1131,8 @@ Opt in only after reading the extended image's section of
 
 ## Known issues in this release
 
-The five issues the final verification of 0.2.0 found (the findings and scan-status CHECK
-constraints, the stale error on a retried scan, gitleaks reporting nothing in the worker,
-the `golang.org/x/net` floor, and the Helm scanner settings) are fixed in 0.2.1, and so
-are two more found while verifying those fixes end to end: trivy failed on every docker
-compose scan (`scanner-configs/trivy.yaml` pointed it away from the database baked into the
-image), and retrying a scan that had failed before its checkout always failed. See
-CHANGELOG, "0.2.1". What remains:
-
-- **Helm chart: run on one small cluster only.** The chart was installed on a single-node
-  k3s v1.36.5 cluster on 2026-11-13, its first run on any cluster. That run found four
+- **The Helm chart is experimental: it was run on one small cluster only.** The chart was
+  installed on a single-node k3s v1.36.5 cluster on 2026-11-13, its first run on any cluster. That run found four
   defects that stopped a default install (no application secrets, no DNS for the scanner,
   PostgreSQL and Redis images that no longer exist, no database schema); all four are fixed
   in 0.2.1 (see CHANGELOG). With the fixes, a default install into an empty namespace
@@ -1152,14 +1145,13 @@ CHANGELOG, "0.2.1". What remains:
   the schema, the stored scans and the generated secrets unchanged. **Not tested:** the
   `gvisor` runtime class (the test set `scanner.runtimeClassName: ""`), the Ingress (no
   ingress controller was installed, so the dashboard was not opened in a browser), n8n
-  (disabled), KEDA, an external PostgreSQL or Redis, and more than one node.
+  (disabled), an external PostgreSQL or Redis, and more than one node. The number of scanner
+  pods is `scanner.replicaCount`; the chart does not scale them by load.
   - The bundled PostgreSQL and Redis are one instance each, without replication or
     backups. Use `externalDatabase.*` / `externalRedis.*` for anything that must survive
     the loss of a node.
   - The schema Job only initialises an empty database. Upgrading a database created by an
     earlier release still means applying `postgres/migrations/` yourself.
-  - The scanner pod restarts once or twice on a fresh install, until PostgreSQL accepts
-    connections (the worker exits when it cannot reach the database).
   - The dashboard's server-side `/api` proxy reaches the backend through a Service named
     `backend` (`dashboard.backendAlias`), because the proxy target is fixed when the
     dashboard image is built. Measured on k3s: the proxy answered 500 without it and 200
@@ -1173,25 +1165,6 @@ CHANGELOG, "0.2.1". What remains:
   project's own suppression rules, the duplicate count and the per-scanner rows, but no
   plain-language translation, enrichment, framework notes, cross-scanner deduplication,
   AI triage or attestation.
-- **`n8n-templates/pr-open-scan.json` posts `scanner: 'all'`**, which is not a scanner
-  name, so the execute route answers 400 (found by reading the template; not run).
-- **ffuf's auto-calibration can hide real protected paths.** ffuf is run with `-ac`,
-  whose calibration probes include names such as `admin` and `.htaccess` with a random
-  suffix. Measured: on a server that answers those probes with 401, every real 401 path
-  is filtered out (43 became 0), and the scan result does not count them.
-- **The Socket CLI waits on a prompt when it has an API key** and is killed after 120 s;
-  the scanner is reported as failed with "Command failed", not as timed out.
-- **conftest reports a clean run when no file matches its patterns** and it never ran.
-- **llm-vuln-scan does not count the focus areas past `LLM_SCAN_MAX_FOCUS_AREAS`** in
-  what it left out.
-- **Helm: attestations signed by the scan worker do not verify on the API.** The chart does
-  not give the scanner and backend pods one signing-key directory, so each creates its own
-  key, and the API reports a worker-signed attestation as "Signed by a key this server does
-  not hold". Docker Compose installs share the key (`signing_keys` volume).
-- **KEDA autoscaling is off by default** (`scanner.keda.enabled: false`). Every scan job is
-  added with a BullMQ priority, BullMQ keeps prioritized jobs in the sorted set
-  `bull:scans:prioritized`, and KEDA's `redis` trigger reads list lengths only, so the
-  trigger cannot see waiting scans. The Deployment runs `scanner.replicaCount` pods instead.
 
 ## Development
 

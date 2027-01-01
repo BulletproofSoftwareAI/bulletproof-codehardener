@@ -408,3 +408,19 @@ Builds; the exploit path (reading DB_PASSWORD=${SECRET} from the repo) is closed
     expect(patch!.validationNotes).toBe('Tests pass.');
   });
 });
+
+describe('NFR-SB-O001: the models that wrote the patches', () => {
+  const answer = (resolvedModel: string) => ({ finalText: DIFF, iterations: 1, stopReason: 'end_turn', inputTokens: 1, outputTokens: 1, filesRead: [], resolvedModel });
+
+  it('are all named in the stage evidence, sorted', async () => {
+    setupDb([finding(), finding({ id: 'f2' })]);
+    runBoundedAgent.mockResolvedValueOnce(answer('served-b')).mockResolvedValueOnce(answer('served-a'));
+    expect((await generateCandidatePatches('scan-1')).coverage.evidence?.modelUsed).toBe('served-a, served-b');
+  });
+
+  it('none is named when the transport named none', async () => {
+    setupDb([finding()]);
+    agentTexts.push(DIFF);
+    expect((await generateCandidatePatches('scan-1')).coverage.evidence).toBeUndefined();
+  });
+});

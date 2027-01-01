@@ -26,6 +26,7 @@ import { db } from '../../db/client.js';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { createLogger } from '../../utils/logger.js';
+import { modelUsedEvidence } from '../../utils/observed-model.js';
 import { env, llmVerifyEnabled } from '../../config/env.js';
 import { llmNoTransportHint, llmTransportSkip } from './llm-transport.js';
 import {
@@ -772,7 +773,7 @@ async function reconFocusAreas(
    * unchanged. The production path always supplies it.
    */
   auditContext?: RunAgentOptions['auditContext'],
-): Promise<{ areas: string[]; filesRead: string[] }> {
+): Promise<{ areas: string[]; filesRead: string[]; resolvedModel?: string }> {
   const agent = await runBoundedAgent({
     systemPrompt: RECON_SYSTEM_PROMPT,
     userPrompt: 'Inspect the target root and propose focus areas for a static vulnerability review.',
@@ -785,13 +786,13 @@ async function reconFocusAreas(
   });
   // REQ-SB-060: the recon agent's reads count even when it errored — it really did
   // surface that file content to the model.
-  if (agent.stopReason === 'error') return { areas: [], filesRead: agent.filesRead };
+  if (agent.stopReason === 'error') return { areas: [], filesRead: agent.filesRead, resolvedModel: agent.resolvedModel };
   const areas = agent.finalText
     .split('\n')
     .map((l) => l.trim())
     .filter((l) => l.length > 0 && !/^[-*#]/.test(l))
     .map((l) => cap(l, MAX_TITLE_CHARS));
-  return { areas, filesRead: agent.filesRead };
+  return { areas, filesRead: agent.filesRead, resolvedModel: agent.resolvedModel };
 }
 
 // ─── Review brief (harness vuln-scan/SKILL.md, ported faithfully) ─────────────
@@ -1458,6 +1459,8 @@ async function runConfidencePass(
   filesRead?: Set<string>,
   /** REQ-SB-SEC-037. Optional on the same terms as `reconFocusAreas`'s. */
   auditContext?: RunAgentOptions['auditContext'],
+  /** NFR-SB-O001: shared accumulator of the models that answered; the confidence agents' count too. */
+  models?: Set<string>,
 ): Promise<ScoredFinding[]> {
   const jobs: RunAgentOptions[] = findings.map((f) => ({
     systemPrompt: CONFIDENCE_SYSTEM_PROMPT,
@@ -1474,6 +1477,7 @@ async function runConfidencePass(
   return findings.map((f, i) => {
     const r = results[i];
     if (r && filesRead) for (const file of r.filesRead) filesRead.add(file);
+    if (r?.resolvedModel) models?.add(r.resolvedModel);
     if (!r || r.stopReason === 'error') return { ...f };
     const scoreMatch = r.finalText.match(/CONFIDENCE:\s*(\d+(?:\.\d+)?)/i);
     const reasonMatch = r.finalText.match(/REASON:\s*(.+)/i);
@@ -1863,6 +1867,8 @@ export async function runLlmVulnScan(_jobData: ScanJobData): Promise<ScannerResu
      * `ScanEvidence.filesReadLog`.
      */
     const filesRead = new Set<string>();
+    /** NFR-SB-O001: the models that answered (recon, review, confidence), as the transport reported them. */
+    const models = new Set<string>();
 
     /**
      * INC-D defect 4. `loadThreatModelContent` reads the STORED project row, which
@@ -1940,6 +1946,7 @@ export async function runLlmVulnScan(_jobData: ScanJobData): Promise<ScannerResu
       const recon = await reconFocusAreas(budget, _jobData.llmAbortSignal, auditContext);
       focusAreas = recon.areas;
       for (const f of recon.filesRead) filesRead.add(f);
+      if (recon.resolvedModel) models.add(recon.resolvedModel);
     }
 
     /**
@@ -2021,6 +2028,7 @@ export async function runLlmVulnScan(_jobData: ScanJobData): Promise<ScannerResu
         findings: [],
         duration: Date.now() - startTime,
         evidence: {
+          ...modelUsedEvidence(models),
           scanScope:
             `0 focus area(s) determined; recon read ${filesRead.size} file(s); no code reviewed`,
         },
@@ -2046,6 +2054,7 @@ export async function runLlmVulnScan(_jobData: ScanJobData): Promise<ScannerResu
         findings: [],
         duration: Date.now() - startTime,
         evidence: {
+          ...modelUsedEvidence(models),
           scanScope:
             `${focusAreasDetermined} focus area(s) determined; 0 reviewed `
             + `(LLM_SCAN_MAX_FOCUS_AREAS=${maxAreas}); no code reviewed`,
@@ -2092,6 +2101,7 @@ export async function runLlmVulnScan(_jobData: ScanJobData): Promise<ScannerResu
       // files and then errored genuinely read 40 files, and discarding that would
       // understate real coverage.
       if (r) for (const f of r.filesRead) filesRead.add(f);
+      if (r?.resolvedModel) models.add(r.resolvedModel);
       if (!r || r.stopReason === 'error') {
         failedAreas.push(focusAreas[i]);
         failedAreaErrors.push(capRedacted(r?.error ?? 'focus-area agent returned no result', 200));
@@ -2139,6 +2149,7 @@ export async function runLlmVulnScan(_jobData: ScanJobData): Promise<ScannerResu
         findings: [],
         duration: Date.now() - startTime,
         evidence: {
+          ...modelUsedEvidence(models),
           // No `filesAnalyzed`: agents may have read files before dying, but nothing
           // was reviewed, so this must not enter the coverage denominator. Same rule
           // as the zero-focus-areas return above.
@@ -2250,6 +2261,7 @@ export async function runLlmVulnScan(_jobData: ScanJobData): Promise<ScannerResu
         findings: [],
         duration: Date.now() - startTime,
         evidence: {
+          ...modelUsedEvidence(models),
           // No `filesAnalyzed` (T51's rule: a stage that reviewed nothing must never
           // enter the coverage denominator) and no `filesReadLog` — matching both
           // sibling skip returns above, which carry `scanScope` alone. `pipeline.ts`
@@ -2267,7 +2279,7 @@ export async function runLlmVulnScan(_jobData: ScanJobData): Promise<ScannerResu
     // Confidence pass: skip if disabled or budget exhausted.
     let scored: ScoredFinding[];
     if (env.LLM_SCAN_CONFIDENCE_PASS && !budget.exhausted && raw.length > 0) {
-      scored = await runConfidencePass(raw, budget, _jobData.llmAbortSignal, filesRead, auditContext);
+      scored = await runConfidencePass(raw, budget, _jobData.llmAbortSignal, filesRead, auditContext, models);
     } else {
       scored = raw.map((f) => ({ ...f }));
     }
@@ -2713,6 +2725,7 @@ export async function runLlmVulnScan(_jobData: ScanJobData): Promise<ScannerResu
             + `(absolute or traversing): ${loss.unsafePaths}.`
           : ''),
       evidence: {
+        ...modelUsedEvidence(models),
         // REQ-SB-060: MEASURED coverage — the count of distinct files whose content
         // the model actually read via read_file/grep. Never inferred, never
         // inventory.totalFiles (BRD Appendix Z.1).

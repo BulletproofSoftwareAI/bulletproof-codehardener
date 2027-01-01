@@ -1,6 +1,7 @@
 import { env } from './config/env.js';
 import { logger } from './utils/logger.js';
 import { checkDbConnection, closeDbConnection } from './db/client.js';
+import { waitForDb } from './db/wait-for-db.js';
 import { createScanWorker } from './services/queue/scan.queue.js';
 import { execArgv } from './services/scanners/argv-exec.js';
 
@@ -49,8 +50,8 @@ async function start() {
   try {
     logger.info({ env: env.NODE_ENV }, 'Starting scan worker');
 
-    // Check database connection
-    const dbConnected = await checkDbConnection();
+    // Wait for the database: on a new install it accepts connections later than this starts
+    const dbConnected = await waitForDb(checkDbConnection);
     if (!dbConnected) {
       logger.fatal('Database connection required for worker');
       process.exit(1);

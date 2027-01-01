@@ -3010,3 +3010,38 @@ describe('runLlmVulnScan — what the review set aside is in evidence.leftOut', 
     expect(entry(r, 'llm-vuln-scan.category-allowlist')?.count).toBe(0);
   });
 });
+
+describe('NFR-SB-O001: the models that answered', () => {
+  /** Every response names the model it was served by, derived from the one asked for. */
+  const scan = async (reads: string[], named = true) => {
+    stubScanTargetTree({ 'src/db.py': 'x' });
+    dbExecute
+      .mockResolvedValueOnce({ rows: [{ llm_analysis_enabled: true }] })
+      .mockResolvedValueOnce({ rows: [{ content: TM_TWO_AREAS }] });
+    dispatchAgents({ reviewReads: { AREA_ONE: reads, AREA_TWO: reads }, reviewText: FINDING_BLOCK });
+    const answer = mockFetch.getMockImplementation() as (url: string, init: { body: string }) => Promise<{ json: () => Promise<object> }>;
+    mockFetch.mockImplementation(async (url: string, init: { body: string }) => {
+      const response = await answer(url, init);
+      const model = `served-${JSON.parse(init.body).model}`;
+      return { ...response, json: async () => ({ ...(await response.json()), ...(named ? { model } : {}) }) };
+    });
+    return runLlmVulnScan({ ...jobData(), llmThreatModelOutcome: { fresh: true } });
+  };
+  const served = (model: string) => `served-${model}`;
+
+  it('the review and the confidence pass are both named', async () => {
+    const r = await scan(['src/db.py']);
+    expect(r.findings).toHaveLength(1);
+    expect(r.evidence?.modelUsed).toBe([mockEnv.LLM_SCAN_MODEL, mockEnv.LLM_THREATMODEL_MODEL].map(served).sort().join(', '));
+  });
+
+  it('is named too when the stage ends as a skip', async () => {
+    const r = await scan([]);
+    expect(r.skipReason).toBe('llm_no_files_read');
+    expect(r.evidence?.modelUsed).toBe(served(mockEnv.LLM_SCAN_MODEL));
+  });
+
+  it('none is named when the transport named none', async () => {
+    expect((await scan(['src/db.py'], false)).evidence).not.toHaveProperty('modelUsed');
+  });
+});

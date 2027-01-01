@@ -6,8 +6,30 @@ every other manifest matches it (enforced by `backend/src/version-consistency.te
 
 ## Unreleased
 
+### Fixed
+
+- **ffuf no longer hides protected pages.** Its auto-calibration removed every 401 page on a server that
+  protects all paths starting with `admin` or `.ht`, and did not count them. ffuf now first asks for a few
+  made-up paths; only results with the same status and size as those answers are left out, and they are
+  counted. If the made-up paths cannot be judged, the scan is reported as incomplete.
+- **conftest: no matching file is a skip.** It was reported as a clean run.
+- **Socket: no more wait on a prompt.** The scan runs without questions, and a run stopped at its time
+  limit says so. It was reported as "Command failed".
+- **The scan worker waits up to two minutes for the database** in place of exiting at once, so a new
+  install does not restart it.
+- **The n8n pull-request template works.** It asked for a scanner named `all`, which is refused, and its
+  filter never matched. It now runs the scanners of the `pr` profile, one call each.
+- **Every AI stage records the model that answered,** also with an API key. The vulnerability scan,
+  triage and patch stages recorded none.
+
+### Removed
+
+- **Helm: automatic scaling with KEDA (`scanner.keda`).** It could not see waiting scans. The number of
+  scanner pods is `scanner.replicaCount`. Remove the setting from your values.
+
 ### Changed
 
+- **The Helm chart is labelled experimental.** It has been run on one small cluster only.
 - **New overview picture, briefing and slide deck.** They describe 0.3.0 (before: 0.2.2). The video is still the one for 0.2.2.
 
 ## 0.3.0 — 2026-12-29: opengrep works without internet, four fixes

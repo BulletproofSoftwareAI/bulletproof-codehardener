@@ -342,8 +342,7 @@ describe('NFR-SB-O001 — per-invocation structured log', () => {
     });
 
     it('logs not_recorded — never a guess — when the stage could not observe a model', async () => {
-      // The shipped case for four of the five LLM stages: they route through
-      // `runBoundedAgent`, whose `AgentResult` carries no model, so they report none.
+      // A transport that names no model (an older bridge, a failed call) leaves the field absent.
       const record = await recordFor(ok({ evidence: { scanScope: 'whole target' } }));
       expect(record.model).toBe('not_recorded');
     });

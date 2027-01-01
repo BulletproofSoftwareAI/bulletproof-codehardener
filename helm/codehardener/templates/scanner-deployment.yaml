@@ -6,9 +6,7 @@ metadata:
     {{- include "codehardener.labels" . | nindent 4 }}
     app.kubernetes.io/component: scanner
 spec:
-  {{- if not .Values.scanner.keda.enabled }}
   replicas: {{ .Values.scanner.replicaCount }}
-  {{- end }}
   selector:
     matchLabels:
       app.kubernetes.io/name: scanner
