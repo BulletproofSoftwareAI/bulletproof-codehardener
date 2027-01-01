@@ -74,24 +74,29 @@ const CONTROL_PATH_BYTES = [4, 6, 8, 12, 16];
 /** How many of them must get one and the same status before the server counts as answering any path with it. */
 const MIN_CONTROL_ANSWERS = 2;
 
-/** How a server answers a path that does not exist: this status, and the measure its answers share. */
-export interface CatchAllAnswer { status: number; by: 'length' | 'words' | 'lines'; value: number }
+/**
+ * The statuses the made-up paths' run reports: ffuf's default list, plus 429 and every 5xx. Without
+ * it ffuf does not report a 429, 502 or 503, and a server refusing requests looks like one with no pages.
+ */
+const CONTROL_STATUSES = '200-299,301,302,307,401,403,405,429,500-599';
+
+/** How a server answers a path that does not exist. */
+export interface CatchAllAnswer { status: number; length: number }
 
 /**
- * The catch-all answers among the responses to made-up paths, one per status. The measure is the
- * first of length, words and lines that is the same in all of them (a page that repeats the path
- * differs in length, not in words). `unmatched` holds the statuses whose answers share none.
+ * The catch-all answers among the responses to made-up paths: one status, one length. `unmatched`
+ * holds the statuses whose answers differ in length. Equal words or lines are not enough: most JSON
+ * answers have one word, so a real page would be left out with them.
  */
 export function catchAllAnswers(
-  controls: readonly Pick<FfufResult, 'status' | 'length' | 'words' | 'lines'>[],
+  controls: readonly Pick<FfufResult, 'status' | 'length'>[],
 ): { answers: CatchAllAnswer[]; unmatched: number[] } {
   const answers: CatchAllAnswer[] = [];
   const unmatched: number[] = [];
   for (const status of new Set(controls.map((c) => c.status))) {
     const same = controls.filter((c) => c.status === status);
     if (same.length < MIN_CONTROL_ANSWERS) continue;
-    const by = (['length', 'words', 'lines'] as const).find((m) => same.every((c) => c[m] === same[0][m]));
-    if (by) answers.push({ status, by, value: same[0][by] });
+    if (same.every((c) => c.length === same[0].length)) answers.push({ status, length: same[0].length });
     else unmatched.push(status);
   }
   return { answers, unmatched };
@@ -109,7 +114,7 @@ async function requestControlPaths(baseUrl: string, reportDir: string): Promise<
     writeFileSync(list, `${words.join('\n')}\n`);
     const run = await execArgvTolerant('ffuf',
       'ffuf',
-      ['-u', `${baseUrl}/FUZZ`, '-w', list, '-o', out, '-of', 'json', '-fc', '404', '-t', '10', '-timeout', '10'],
+      ['-u', `${baseUrl}/FUZZ`, '-w', list, '-o', out, '-of', 'json', '-mc', CONTROL_STATUSES, '-fc', '404', '-t', '10', '-timeout', '10'],
       { maxBuffer: 50 * 1024 * 1024, timeout: 60000 },
     );
     const evidence = ffufRunEvidence(run.stderr);
@@ -190,14 +195,17 @@ async function runFfufIn(jobData: ScanJobData, reportDir: string): Promise<Scann
 
     // A catch-all server answers every path, so each of the 4,752 words would be
     // reported as a hidden endpoint. Made-up paths are requested first, and a
-    // result with their status AND size (or words, or lines) is left out below.
+    // result with their status AND size is left out below (and counted).
     // ffuf's own `-ac` is not used: its size filter ignores the status and its
     // probes start with names such as `admin` and `.htaccess`, so on a server
     // that protects those prefixes every real 401 path was filtered out.
     const controls = await requestControlPaths(baseUrl, reportDir);
     const catchAll = controls ? catchAllAnswers(controls) : null;
+    // 429 or 5xx: the server refuses or fails, so its answers say nothing about its paths. Only these
+    // first requests show it: a 429, 502 or 503 later in the run is not in ffuf's report.
+    const refused = [...new Set((controls ?? []).map((c) => c.status).filter((s) => s === 429 || s >= 500))];
     const isCatchAll = (result: FfufResult): boolean =>
-      !!catchAll?.answers.some((c) => result.status === c.status && result[c.by] === c.value);
+      !!catchAll?.answers.some((c) => result.status === c.status && result.length === c.length);
 
     const run = await execArgvTolerant('ffuf',
       'ffuf',
@@ -259,7 +267,7 @@ async function runFfufIn(jobData: ScanJobData, reportDir: string): Promise<Scann
           if (isCatchAll(result)) catchAllPaths.push(`/${result.input.FUZZ}`);
           else results.push(result);
         }
-        rawOutput = catchAllPaths.length ? JSON.stringify({ ...output, results }) : raw;
+        rawOutput = raw;
         reported = results.length;
         const kept = results.slice(0, FFUF_MAX_RESULTS);
         read = kept.length;
@@ -334,34 +342,21 @@ async function runFfufIn(jobData: ScanJobData, reportDir: string): Promise<Scann
       'Response analysis and categorization',
     ];
     // Some requests failed (the target went away or timed out mid-scan), or
-    // not every word was sent, or how the server answers a made-up path is not
-    // known (so a catch-all server's responses were not left out): the paths it did test are kept,
-    // the run is not reported as complete.
+    // not every word was sent, or the made-up paths were refused or could not be
+    // judged: the paths it did test are kept, the run is not reported as complete.
     const incomplete = evidence.errors > 0 || evidence.sent < evidence.total
       ? `ffuf sent ${evidence.sent} of ${evidence.total} request(s) and ${evidence.errors} failed, so those paths were NOT tested.`
       : !catchAll
         ? 'ffuf got no answer to every made-up path it requested first, so catch-all responses were not left out and the results cannot be read as a complete, filtered run.'
+        : refused.length > 0
+          ? `The server answered made-up paths with HTTP ${refused.join(', ')}: it refuses requests or fails, so the results do not show which paths exist.`
         : catchAll.unmatched.length > 0
           ? `The server answers made-up paths with HTTP ${catchAll.unmatched.join(', ')} and a different page each time, so catch-all responses could not be told from real paths and were not left out.`
           : null;
-    if (incomplete) {
-      return {
-        scanner: 'ffuf',
-        success: true,
-        skipped: true,
-        skipReason: 'analysis_incomplete',
-        skipHint: incomplete,
-        findings,
-        duration: Date.now() - startTime,
-        rawOutput: `ffuf progress: ${evidence.sent}/${evidence.total} requests, ${evidence.errors} errors`,
-        evidence: { checksPerformed, scanScope: `Hidden endpoint discovery against ${targetUrl}`, configuration },
-      };
-    }
-
     const leftOut = leftOutList(
       catchAllPaths.length ? leftOutCounted({
         rule: 'ffuf.catch-all',
-        what: `paths the server answered as it answers a path that does not exist (${(catchAll?.answers ?? []).map((c) => `HTTP ${c.status}, ${c.value} ${c.by === 'length' ? 'bytes' : c.by}`).join('; ')})`,
+        what: `paths the server answered as it answers a path that does not exist (${(catchAll?.answers ?? []).map((c) => `HTTP ${c.status}, ${c.length} bytes`).join('; ')})`,
         why: 'a server that gives every path this answer does not show by it that the path exists',
         source: 'the adapter: catchAllAnswers in backend/src/services/scanners/ffuf.ts',
       }, catchAllPaths.length, 'results', catchAllPaths) : null,
@@ -376,6 +371,20 @@ async function runFfufIn(jobData: ScanJobData, reportDir: string): Promise<Scann
         what: 'paths that answered HTTP 401 or 403, among the results read: reported in this scan\'s dismissed findings, marked with this rule',
       }, protectedPaths.length, 'findings', protectedPaths),
     );
+
+    if (incomplete) {
+      return {
+        scanner: 'ffuf',
+        success: true,
+        skipped: true,
+        skipReason: 'analysis_incomplete',
+        skipHint: incomplete,
+        findings,
+        duration: Date.now() - startTime,
+        rawOutput,
+        evidence: { checksPerformed, scanScope: `Hidden endpoint discovery against ${targetUrl}`, configuration, ...(leftOut ? { leftOut } : {}) },
+      };
+    }
 
     return {
       scanner: 'ffuf',

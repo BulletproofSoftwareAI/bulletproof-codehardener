@@ -980,8 +980,11 @@ existence is not taken as proof that the tool ran: the adapter reads the tool's 
 evidence (dalfox's `Finish Scan!` line, schemathesis's tested-operation count, the pairs
 BackstopJS actually compared, jscpd's source count, ffuf's request and error counts,
 sqlmap's connection messages). ffuf first asks the server for a few made-up paths. Results with
-the status and size of that answer are counted as left out, so a server that answers every path
-is not reported as thousands of hidden endpoints, and a 401 or 403 page is still reported.
+both the status and the size of that answer are counted as left out (the scan result lists up
+to 20 of them), so a server that gives every path one answer is not reported as thousands of hidden
+endpoints, and a 401 or 403 page is still reported. If those answers differ in size, or are HTTP 429 or 5xx, the run is reported
+as incomplete. Not noticed: a server that starts to answer 429, 502 or 503 later in the run, because
+ffuf's report does not show those answers.
 spectral runs with the built-in OpenAPI ruleset (`spectral:oas`, recommended), which the scanner supplies;
 repository rulesets are not loaded. The scanners write no config into the scanned tree:
 vale's default config and spectral's ruleset come from a private temporary directory,
@@ -1165,6 +1168,9 @@ Opt in only after reading the extended image's section of
   project's own suppression rules, the duplicate count and the per-scanner rows, but no
   plain-language translation, enrichment, framework notes, cross-scanner deduplication,
   AI triage or attestation.
+- **`n8n-templates/pr-open-scan.json` is an example and does not scan pull requests.** It does not
+  check out or scan the pull request's code and stores no findings: it calls the backend, which has no
+  scanner programs and no copy of the code.
 
 ## Development
 

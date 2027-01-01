@@ -18,7 +18,9 @@ const state = vi.hoisted(() => ({
   calls: [] as string[][],
 }));
 
-const WORDS = ['.htaccess', '.htpasswd', 'admin', 'admin.php', 'administrator', 'backup', 'index', ...Array.from({ length: 4745 }, (_, i) => `word${i}`)];
+/** ffuf 2.3.0's own list, from the reports in __fixtures__/ffuf. */
+const DEFAULT_MC = '200-299,301,302,307,401,403,405,500';
+const WORDS = ['.htaccess', '.htpasswd', 'admin', 'admin.php', 'administrator', 'backup', 'health', 'index', ...Array.from({ length: 4745 }, (_, i) => `word${i}`)];
 
 vi.mock('child_process', async () => {
   const fs = await import('node:fs');
@@ -29,7 +31,9 @@ vi.mock('child_process', async () => {
       const control = after('-w').endsWith('control-words.txt');
       const words = control ? fs.readFileSync(after('-w'), 'utf8').trim().split('\n') : WORDS;
       const errors = control ? state.controlErrors : 0;
-      let hits = words.map((word, i) => ({ word, i, a: state.server(word) })).filter((h) => h.a.status !== 404);
+      const ranges = (args.includes('-mc') ? after('-mc') : DEFAULT_MC).split(',').map((r) => r.split('-').map(Number));
+      const reports = (status: number) => ranges.some(([from, to = from]) => status >= from && status <= to);
+      let hits = words.map((word, i) => ({ word, i, a: state.server(word) })).filter((h) => h.a.status !== 404 && reports(h.a.status));
       if (args.includes('-ac')) {
         const probes = ['adminQkZrTnWp', '.htaccessQkZrTnWp', 'QkZrTnWpLsVb', 'XcVbNmAs'].map((p) => state.server(p)).filter((a) => a.status !== 404);
         if (probes.length && probes.every((p) => p.length === probes[0].length)) hits = hits.filter((h) => h.a.length !== probes[0].length);
@@ -79,7 +83,6 @@ describe('ffuf: protected paths', () => {
 describe('ffuf: a server that answers every path', () => {
   it.each([
     ['one page for all', () => ({ status: 200, length: 33 })],
-    ['a page that repeats the path', (p: string) => ({ status: 200, length: 33 + p.length, words: 4 })],
     ['401 for all', () => ({ status: 401, length: 12 })],
   ] as Array<[string, (p: string) => Answer]>)('%s: only the real page is a finding, the rest is counted', async (_name, answer) => {
     serve((p) => (p === 'admin' ? { status: 200, length: 104, words: 6 } : answer(p)));
@@ -87,7 +90,24 @@ describe('ffuf: a server that answers every path', () => {
     expect(paths(r)).toEqual(['/admin 200']);
     expect(r.skipped).toBeFalsy();
     expect(catchAllEntry(r)).toMatchObject({ count: WORDS.length - 1, unit: 'results' });
-    expect(JSON.parse(r.rawOutput as string).results).toHaveLength(1);
+    // the paths left out stay in the raw report, every one
+    expect(JSON.parse(r.rawOutput as string).results).toHaveLength(WORDS.length);
+  });
+
+  it('a JSON answer that repeats the path: a real one-word page such as /health is not left out, and the run is not complete', async () => {
+    serve((p) => (p === 'health' ? { status: 200, length: 61 } : { status: 200, length: 24 + p.length }));
+    const r = await runFfuf(job);
+    expect(paths(r)).toContain('/health 200');
+    expect(r.skipReason).toBe('analysis_incomplete');
+    expect(r.skipHint).toContain('answers made-up paths with HTTP 200');
+    expect(catchAllEntry(r)).toBeUndefined();
+  });
+
+  it.each([429, 500, 503])('HTTP %i for every path: the run is not reported as complete, and says the status', async (status) => {
+    serve(() => ({ status, length: 20 }));
+    const r = await runFfuf(job);
+    expect(r.skipReason).toBe('analysis_incomplete');
+    expect(r.skipHint).toContain(`answered made-up paths with HTTP ${status}`);
   });
 
   it('a different page each time: the run is not reported as complete', async () => {
@@ -107,9 +127,9 @@ describe('ffuf: a server that answers every path', () => {
 });
 
 describe('catchAllAnswers', () => {
-  const c = (status: number, length: number) => ({ status, length, words: 1, lines: 1 });
+  const c = (status: number, length: number) => ({ status, length });
   it('one odd answer is not a catch-all; two alike are', () => {
     expect(catchAllAnswers([c(500, 20)])).toEqual({ answers: [], unmatched: [] });
-    expect(catchAllAnswers([c(500, 20), c(200, 5), c(200, 5)])).toEqual({ answers: [{ status: 200, by: 'length', value: 5 }], unmatched: [] });
+    expect(catchAllAnswers([c(500, 20), c(200, 5), c(200, 5)])).toEqual({ answers: [{ status: 200, length: 5 }], unmatched: [] });
   });
 });

@@ -40,6 +40,10 @@ describe('n8n pull-request template', () => {
     expect(passes).toEqual(['opened', 'reopened', 'synchronize']);
   });
 
+  it('says on its canvas that it does not scan the pull request', () => {
+    expect(nodeOf('stickyNote').parameters.content).toContain("does **not** check out or scan the pull request's code, and it stores no findings");
+  });
+
   it('every connection names a node that exists', () => {
     const names = new Set(template.nodes.map((n) => n.name));
     const used = Object.entries(template.connections).flatMap(([from, c]) => [from, ...c.main.flat().map((t) => t.node)]);

@@ -1,6 +1,18 @@
 {
-  "name": "Pull Request Open → Code Hardener PR Scan",
+  "name": "Example: Pull Request Open → Code Hardener scanner calls (does not scan the PR)",
   "nodes": [
+    {
+      "parameters": {
+        "content": "## Example only\nThis workflow does **not** check out or scan the pull request's code, and it stores no findings. It shows the event filter and one call per scanner.\n\nThe backend it calls has no scanner programs and no copy of the code, and the webhook answers with the first scanner's result only. To scan a branch, start a scan in Code Hardener.",
+        "height": 260,
+        "width": 620
+      },
+      "id": "note-example-only",
+      "name": "Example only",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [240, -100]
+    },
     {
       "parameters": {
         "httpMethod": "POST",
