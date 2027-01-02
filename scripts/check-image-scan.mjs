@@ -2,13 +2,15 @@
 /**
  * The release rule for one scanned image: a HIGH or CRITICAL finding stops the release. The one
  * exception is a package of the operating system for which the distribution has no fix: it is
- * printed and counted, and does not stop it.
+ * printed and counted, and does not stop it. An operating system past its end of life stops the
+ * release as well: it gets no fixes any more.
  *
  *   node scripts/check-image-scan.mjs <image> <amd64|arm64> <trivy report, JSON>
  *
  * An exception is an entry in .github/image-scan-acceptances.json. It names one image, one
- * advisory and one package, gives the reason, and ends after at most 90 days. A wrong or
- * expired entry stops the release as well.
+ * advisory and one package, gives the reason, says who confirmed it and when, and ends after at
+ * most 90 days. A wrong or expired entry stops the release as well. This is a record: the script
+ * cannot check who wrote it.
  *
  * Exit code: 0 passes, 1 findings stop the release, 2 the report or the exceptions are not usable.
  * Used by .github/workflows/release-images.yml; tests: backend/src/release-images-workflow.test.ts.
@@ -37,21 +39,27 @@ export function acceptanceProblems(file, today) {
     if (!/^(CVE-\d{4}-\d{4,}|GHSA(-[0-9a-z]{4}){3})$/.test(entry?.id ?? '')) problems.push(`${name}: id must be one CVE or GHSA number`);
     if (typeof entry?.package !== 'string' || !/^[^\s*]+$/.test(entry.package)) problems.push(`${name}: package must be one exact name`);
     if (typeof entry?.reason !== 'string' || entry.reason.trim().length < 20) problems.push(`${name}: reason is missing or too short`);
+    if (typeof entry?.confirmed_by !== 'string' || !entry.confirmed_by.trim()) problems.push(`${name}: confirmed_by is missing`);
+    const confirmed = day(entry?.confirmed_on);
+    if (confirmed === null) problems.push(`${name}: confirmed_on must be a date, YYYY-MM-DD`);
+    else if (confirmed > now) problems.push(`${name}: confirmed_on lies in the future`);
     const accepted = day(entry?.accepted);
     const expires = day(entry?.expires);
     if (accepted === null || expires === null) problems.push(`${name}: accepted and expires must be dates, YYYY-MM-DD`);
     else {
       if (accepted > now) problems.push(`${name}: accepted lies in the future`);
       if (expires <= accepted || expires - accepted > MAX_DAYS * DAY) problems.push(`${name}: expires must be 1 to ${MAX_DAYS} days after accepted`);
+      if (confirmed !== null && confirmed > expires) problems.push(`${name}: confirmed_on lies after expires`);
       if (expires < now) problems.push(`${name}: expired on ${entry.expires}`);
     }
     return problems;
   });
 }
 
-/** Why this is not a complete trivy report of the image for this platform; null when it is. */
+/** Why this is not a complete trivy report of a supported image for this platform; null when it is. */
 export function reportProblem(report, arch) {
   if (!report?.Metadata?.OS?.Family) return 'the report names no operating system: this is not a finished image scan';
+  if (report.Metadata.OS.EOSL) return `the operating system (${report.Metadata.OS.Family} ${report.Metadata.OS.Name ?? ''}) is past its end of life`;
   const found = report.Metadata.ImageConfig?.architecture;
   if (found !== arch) return `the report is for ${found ?? 'an unknown platform'}, not ${arch}`;
   if (!Array.isArray(report.Results) || !report.Results.some((r) => r.Class === 'os-pkgs')) return 'the report has no package results';

@@ -17,7 +17,7 @@ name: Release Images
 # NOT published:
 #   - llm-runner: built locally under its compose profile (docs/AI-TRANSPORTS.md).
 #
-# Order, and why nothing is published by half:
+# Order, and why no image is published unscanned or unsigned:
 #   prepare  checks the tag.
 #   secrets  scans the history of the released commit with gitleaks.
 #   build    per image and platform, on a runner of that architecture: builds into a local folder,
@@ -27,15 +27,18 @@ name: Release Images
 #   gate     needs every build, and checks again that each image has a passing scan and an SBOM
 #            for both platforms. One finding in one image stops the release of all of them.
 #   publish  joins the two platforms of each image, signs the joined digest with cosign
-#            (keyless), attests both SBOMs, verifies them, and sets :<version> and :latest last.
+#            (keyless), attests to each platform digest its SBOM, verifies them, and then sets
+#            :<version> of every image and, only when all of those are set, :latest.
 #   assets   attaches the SBOMs, digests and checksums to the GitHub release.
 # After a stopped release, digests without a tag can stay in the registry. No tag names them.
+# A registry error while the tags are set can leave some of them set and others not. Each image
+# that has its tag is scanned and signed; running the release again completes it.
 #
 # The rule: a HIGH or CRITICAL finding stops the release, in application packages also when no
 # fix exists. Only operating-system packages without a fix are printed and do not stop it. The
 # organization's shared tool-release workflow is less strict: it lets every finding without a fix pass.
 # An exception is an entry in .github/image-scan-acceptances.json, for one advisory in one
-# package of one image, with a reason and an end date.
+# package of one image, with a reason, an end date, and who confirmed it and when.
 #
 # Why this does not call the shared workflow: that one builds and scans on one amd64 runner,
 # builds arm64 under QEMU, scans amd64 only, and pushes each image under its version tag before
@@ -264,6 +267,7 @@ jobs:
           name: record-${{ matrix.image }}-${{ matrix.arch }}
           path: ${{ runner.temp }}/record/*
           if-no-files-found: error
+          overwrite: true # a second attempt of this run
           retention-days: 14
 
       - name: Apply the release rule
@@ -392,6 +396,7 @@ jobs:
 
       # Each call is tried again on the same digest when Sigstore fails for a moment, as in the
       # shared tool-release workflow. Nothing is rebuilt or pushed again.
+      # The signature is on the joined digest, each SBOM on the digest of its platform.
       - name: Sign each digest, attest its SBOMs, and verify both
         env:
           RETRY_DELAYS: "30 60 120"
@@ -412,13 +417,17 @@ jobs:
                   --certificate-oidc-issuer https://token.actions.githubusercontent.com)
           for image in $IMAGES; do
             ref=$(cat "$RUNNER_TEMP/dist/codehardener-$image.image-digest.txt")
+            name="${ref%@*}"
+            index="$RUNNER_TEMP/index-$image/blobs/sha256/${ref#*@sha256:}"
             with_retry "cosign sign $image" cosign sign --yes "$ref"
             for arch in amd64 arm64; do
+              digest=$(jq -r --arg arch "$arch" '.manifests[] | select(.platform.os == "linux" and .platform.architecture == $arch) | .digest' "$index")
+              [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::$image $arch has no digest in the joined index"; exit 1; }
               with_retry "cosign attest $image $arch" cosign attest --yes --type spdxjson \
-                --predicate "$RUNNER_TEMP/records/codehardener-$image-$VERSION.linux-$arch.spdx.json" "$ref"
+                --predicate "$RUNNER_TEMP/records/codehardener-$image-$VERSION.linux-$arch.spdx.json" "$name@$digest"
+              with_retry "cosign verify-attestation $image $arch" quiet cosign verify-attestation "$name@$digest" --type spdxjson "${signer[@]}"
             done
             with_retry "cosign verify $image" quiet cosign verify "$ref" "${signer[@]}"
-            with_retry "cosign verify-attestation $image" quiet cosign verify-attestation "$ref" --type spdxjson "${signer[@]}"
             echo "signed and verified $ref"
           done
 
@@ -438,20 +447,33 @@ jobs:
           name: release-assets
           path: ${{ runner.temp }}/dist/*
           if-no-files-found: error
+          overwrite: true # a second attempt of this run
           retention-days: 14
 
+      # The version of every image first; `latest` moves only when all of them are set.
       - name: Set the release tags
         run: |
           set -euo pipefail
-          for image in $IMAGES; do
-            name="$REGISTRY/codehardener-$image"
-            ref=$(cat "$RUNNER_TEMP/dist/codehardener-$image.image-digest.txt")
-            docker buildx imagetools create -t "$name:$VERSION" -t "$name:latest" "$ref"
-            for tag in "$VERSION" latest; do
-              got=$(docker buildx imagetools inspect "$name:$tag" --format '{{.Manifest.Digest}}')
-              [ "$name@$got" = "$ref" ] || { echo "::error::$name:$tag is $got, not the signed digest"; exit 1; }
+          set_tag() {
+            local ref="$1" tag="$2" name="${1%@*}" got try
+            for try in 1 2 3; do
+              if docker buildx imagetools create -t "$name:$tag" "$ref" \
+                && got=$(docker buildx imagetools inspect "$name:$tag" --format '{{.Manifest.Digest}}') \
+                && [ "$name@$got" = "$ref" ]; then return 0; fi
+              echo "::warning::$name:$tag is not set to the signed digest (try $try of 3)"
+              sleep 20
             done
-            echo "| \`$name:$VERSION\` | \`${ref#*@}\` |" >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::$name:$tag could not be set; run the release again to complete it"
+            return 1
+          }
+          for tag in "$VERSION" latest; do
+            for image in $IMAGES; do
+              set_tag "$(cat "$RUNNER_TEMP/dist/codehardener-$image.image-digest.txt")" "$tag"
+            done
+          done
+          for image in $IMAGES; do
+            ref=$(cat "$RUNNER_TEMP/dist/codehardener-$image.image-digest.txt")
+            echo "| \`${ref%@*}:$VERSION\` | \`${ref#*@}\` |" >> "$GITHUB_STEP_SUMMARY"
           done
 
   assets:

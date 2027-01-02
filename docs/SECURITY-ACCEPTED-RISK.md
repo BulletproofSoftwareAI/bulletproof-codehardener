@@ -72,7 +72,7 @@ results of 2026-11 below are older and do not hold for this DB.
 
 **From 0.5.0 on the release workflow applies the rule below** (`scripts/check-image-scan.mjs`, trivy 0.76.2), to all
 four published images on both platforms, before it publishes any of them. An exception for an application package is
-a dated entry with a reason in `.github/image-scan-acceptances.json`; there is none today. Images up to 0.4.0 were
+a dated entry with a reason and who confirmed it in `.github/image-scan-acceptances.json`; there is none today. Images up to 0.4.0 were
 published without a scan in the workflow and without a signature.
 
 Rule applied: HIGH/CRITICAL findings in **base operating-system packages for which the

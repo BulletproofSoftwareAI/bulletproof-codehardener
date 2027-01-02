@@ -79,9 +79,13 @@ cosign verify "ghcr.io/bulletproofsoftwareai/$IMAGE:$VERSION" \
 curl -fsSL "https://github.com/BulletproofSoftwareAI/bulletproof-codehardener/releases/download/v$VERSION/$IMAGE.image-digest.txt"
 docker buildx imagetools inspect "ghcr.io/bulletproofsoftwareai/$IMAGE:$VERSION" --format '{{.Manifest.Digest}}'
 
-# 3. The list of packages in the image (SBOM, SPDX), signed the same way. One for each platform.
-cosign verify-attestation "ghcr.io/bulletproofsoftwareai/$IMAGE:$VERSION" --type spdxjson \
-  --certificate-identity "$SIGNER" --certificate-oidc-issuer "$ISSUER" > /dev/null
+# 3. The list of packages in the image (SBOM, SPDX), signed the same way. Each platform has its own (needs jq).
+for ARCH in amd64 arm64; do
+  DIGEST=$(docker buildx imagetools inspect --raw "ghcr.io/bulletproofsoftwareai/$IMAGE:$VERSION" |
+    jq -r --arg arch "$ARCH" '.manifests[] | select(.platform.os == "linux" and .platform.architecture == $arch) | .digest')
+  cosign verify-attestation "ghcr.io/bulletproofsoftwareai/$IMAGE@$DIGEST" --type spdxjson \
+    --certificate-identity "$SIGNER" --certificate-oidc-issuer "$ISSUER" > /dev/null
+done
 ```
 
 The release page has, for each image, the digest (`<image>.image-digest.txt`), the SBOM of each platform
@@ -96,7 +100,15 @@ everything and publishes nothing:
 A HIGH or CRITICAL finding in one image on one platform stops the release of all images, in application packages also
 when no fix exists. Only operating-system packages without a fix are reported and do not stop it. Update or remove
 the package. If that is not possible, an exception is an entry in `.github/image-scan-acceptances.json`: one
-advisory in one package of one image, with the reason and an end date at most 90 days later.
+advisory in one package of one image, with the reason, an end date at most 90 days later, and who confirmed it and
+when (`confirmed_by`, `confirmed_on`). This is a record: the program cannot check who wrote it, and whoever can merge
+to `main` can add an entry. An operating system past its end of life stops the release too.
+
+The version tag of every image is set first, and `latest` moves only when all are set. A registry error can leave some
+tags set and others not. Each tagged image is scanned and signed; run the release again to complete it.
+
+**Never start this workflow from the tags v0.2.2 to v0.4.0,** and do not run their old runs again. These tags still
+carry the old workflow: it would publish unscanned, unsigned images and move `latest` back to them.
 
 A package that is new on GitHub Container Registry is private after its
 first publish, and then nobody else can pull it. Once, after the first release with
