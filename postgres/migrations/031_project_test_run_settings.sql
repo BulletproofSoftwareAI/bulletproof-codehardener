@@ -13,7 +13,7 @@
 -- The same bounds are checked by the API (projects.controller.ts) and where the values
 -- are used (backend/src/services/scanners/test-run-settings.ts).
 --
--- Replayable: scripts/init-all.sh applies every migration on every start. The columns
+-- Replayable: the columns
 -- are added only when missing and each constraint only when it does not exist, so a
 -- re-run changes nothing.
 

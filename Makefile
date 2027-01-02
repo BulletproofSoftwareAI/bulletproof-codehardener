@@ -174,7 +174,7 @@ db-shell:
 	docker exec -it codehardener-postgres psql -U codehardener
 
 db-migrate:
-	docker exec -it codehardener-postgres psql -U codehardener -f /docker-entrypoint-initdb.d/init.sql
+	docker compose run --rm migrate
 
 # ============================================
 # SECURITY SCANNING

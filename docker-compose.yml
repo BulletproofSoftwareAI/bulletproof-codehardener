@@ -140,6 +140,8 @@ services:
       - signing_keys:/data/keys
       - ${LOCAL_CODE_DIR:-~/Code}:/repos
     depends_on:
+      migrate:
+        condition: service_completed_successfully
       postgres:
         condition: service_healthy
       redis:
@@ -264,6 +266,8 @@ services:
       # Mount host code directory so file:// URLs resolve inside the container
       - ${LOCAL_CODE_DIR:-~/Code}:/host-code:ro
     depends_on:
+      migrate:
+        condition: service_completed_successfully
       postgres:
         condition: service_healthy
       redis:
@@ -554,26 +558,44 @@ services:
       - codehardener
 
   # ============================================================
-  # Init - One-shot setup (migrations, workflow import)
+  # Migrate - brings the database to this release's schema, at every start.
+  # Records each change and runs only new ones (scripts/migrate.sh). backend,
+  # scanner and init start only after it succeeded: `docker compose logs migrate`.
   # ============================================================
-  init:
+  migrate:
     image: postgres:16-alpine
-    entrypoint: ["/bin/sh", "/app/scripts/init-all.sh"]
+    entrypoint: ["/bin/sh", "/app/scripts/migrate.sh"]
     environment:
       DB_HOST: postgres
       DB_USER: codehardener
       DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
       DB_NAME: codehardener
+    volumes:
+      - ./postgres:/app/postgres:ro
+      - ./scripts:/app/scripts:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+    networks:
+      - codehardener
+
+  # ============================================================
+  # Init - One-shot setup (workflow import, DefectDojo)
+  # ============================================================
+  init:
+    image: postgres:16-alpine
+    entrypoint: ["/bin/sh", "/app/scripts/init-all.sh"]
+    environment:
       N8N_URL: http://n8n:5678
       N8N_USER: ${N8N_USER:-admin}
       N8N_PASSWORD: ${N8N_PASSWORD:?Set N8N_PASSWORD in .env}
     volumes:
-      - ./postgres/migrations:/app/migrations:ro
       - ./scripts:/app/scripts:ro
       - ./n8n-workflows:/app/n8n-workflows:ro
     depends_on:
-      postgres:
-        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     restart: "no"
     networks:
       - codehardener

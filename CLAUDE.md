@@ -143,9 +143,12 @@ docker compose restart backend    # Restart after rebuild
 
 ### Database
 ```bash
-# Apply a migration
-docker compose exec -T postgres psql -U codehardener -d codehardener < postgres/migrations/NNN_name.sql
+docker compose run --rm migrate   # Apply new migrations (also runs at every `docker compose up`)
 ```
+A new migration is a file in `postgres/migrations/` (one transaction, no `CONCURRENTLY`), the
+same change in `postgres/init.sql` plus its file name in the list at the end of that file, and
+copies in `helm/codehardener/files/` (`backend/src/helm-schema-copy.test.ts` names the commands).
+Never edit a released migration's statements: a recorded file does not run again.
 
 ### Testing
 ```bash
@@ -155,8 +158,8 @@ cd backend && npx tsc --noEmit    # Type check
 ```
 
 `npm run test:db` (`backend/tests/integration/*.itest.ts`, `vitest.integration.config.ts`)
-starts a throwaway PostgreSQL via `@testcontainers/postgresql`, applies `postgres/init.sql`
-and every migration in `postgres/migrations/`, and executes the SSO SQL against the real
+starts a throwaway PostgreSQL via `@testcontainers/postgresql`, fills it with
+`scripts/migrate.sh`, as an install does, and executes the SSO SQL against the real
 schema. It exists because the unit suite mocks `db/client.js` — the mock *is* the database,
 so SQL naming a column that does not exist still passes (that is how `sso_sessions.updated_at`
 shipped missing under 641 green unit tests). It never touches a running stack: the container

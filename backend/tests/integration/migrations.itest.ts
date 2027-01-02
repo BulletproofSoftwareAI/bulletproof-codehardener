@@ -22,6 +22,9 @@
  */
 
 import { describe, it, expect, beforeAll, afterAll, inject } from 'vitest';
+import { readdirSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import type { Client } from 'pg';
 import { openRawClient } from './support/harness.js';
 
@@ -30,19 +33,7 @@ const pgLegacy = inject('pgLegacy');
 const pgSkipReason = inject('pgSkipReason');
 const migrationReport = inject('migrationReport');
 
-/**
- * Migrations 002-018 are already folded into `postgres/init.sql` (its header
- * says so, as does docs/architecture.md), and several are non-idempotent by
- * construction — 015 renames a column, 017 adds a constraint with no
- * IF NOT EXISTS — so replaying them over init.sql legitimately fails.
- * `scripts/init-all.sh` tolerates exactly this. Everything NUMBERED ABOVE 018
- * post-dates init.sql and must apply cleanly; that is the assertion below, and
- * it is what will catch the next 024.
- */
-function isSupersededByInitSql(name: string): boolean {
-  const n = Number(name.slice(0, 3));
-  return Number.isFinite(n) && n <= 18;
-}
+const MIGRATIONS_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../postgres/migrations');
 
 /** Objects the SSO code names in SQL. Absence of any one of them is a runtime failure. */
 const REQUIRED_COLUMNS: ReadonlyArray<readonly [table: string, column: string, why: string]> = [
@@ -117,30 +108,19 @@ describe.skipIf(!pgFresh)(
       await legacy?.end();
     });
 
-    it('applies every migration that post-dates init.sql, on a fresh database', () => {
-      const report = migrationReport;
-      expect(report).not.toBeNull();
-      const failures = report!.fresh
-        .filter((m) => !isSupersededByInitSql(m.name) && !m.ok)
-        .map((m) => `${m.name}: ${m.output}`);
-      expect(failures).toEqual([]);
-    });
-
-    it('applies every migration that post-dates init.sql, on a legacy 011-sso-saml database', () => {
-      const report = migrationReport;
-      const failures = report!.legacy
-        .filter((m) => !isSupersededByInitSql(m.name) && !m.ok)
-        .map((m) => `${m.name}: ${m.output}`);
-      expect(failures).toEqual([]);
-    });
-
-    it('actually ran the SSO migrations rather than finding none', () => {
-      const names = migrationReport!.fresh.map((m) => m.name);
-      expect(names).toContain('019_sso_gdpr_tables.sql');
-      expect(names).toContain('024_saml_replay_protection.sql');
-      // Applied in the same order scripts/init-all.sh applies them.
-      expect(names.indexOf('019_sso_gdpr_tables.sql')).toBeLessThan(
-        names.indexOf('024_saml_replay_protection.sql')
+    it.each([
+      ['fresh', () => fresh],
+      ['legacy', () => legacy],
+    ] as const)('every migration file is recorded on the %s database, and 019 ran before 024', async (which, pick) => {
+      const files = readdirSync(MIGRATIONS_DIR).filter((f) => f.endsWith('.sql')).sort();
+      expect(files).toContain('024_saml_replay_protection.sql');
+      const rows = await pick().query('SELECT filename FROM applied_migrations ORDER BY filename');
+      expect(rows.rows.map((r: { filename: string }) => r.filename).sort()).toEqual(files);
+      // init.sql does not contain these two, so the script ran them, in order.
+      const log = migrationReport![which];
+      expect(log.indexOf('applied 019_sso_gdpr_tables.sql')).toBeGreaterThan(-1);
+      expect(log.indexOf('applied 024_saml_replay_protection.sql')).toBeGreaterThan(
+        log.indexOf('applied 019_sso_gdpr_tables.sql')
       );
     });
 

@@ -17,7 +17,8 @@ The platform integrates 69 unique security tools (71 SCANNER_MAP entries includi
 | `dashboard` | Next.js 16 web UI (App Router) | 3000 | 3001 |
 | `n8n` | Workflow automation (scan orchestration, webhooks) | 5678 | 5678 |
 | `defectdojo` | Vulnerability management UI (optional, profile-gated) | 8080 | 8083 |
-| `init` | One-shot container: runs migrations, imports n8n workflows | - | - |
+| `migrate` | One-shot container: applies new database changes; backend and scanner wait for it | - | - |
+| `init` | One-shot container: imports n8n workflows | - | - |
 | `repo-runner` | Runs repository code steps the scanner sends it (optional, profile `repo-code`) | - | - |
 | `repo-egress` | HTTP proxy: the repo-runner's only way out, to package indexes and `REPO_CODE_EGRESS_ALLOW` (optional, profile `repo-code`) | - | - |
 | `llm-runner` | Claude Code CLI + `claude -p` bridge for the AI stages (optional, profile `llm-runner`) | - | - |
@@ -75,7 +76,8 @@ Single PostgreSQL 16 instance hosts three databases:
 | `github_webhook_events` | GitHub webhook event log |
 | `registry_credentials` | Encrypted container registry credentials |
 | `oauth_audit_log` | OAuth operation audit trail |
-| `schema_migrations` | Migration tracking |
+| `applied_migrations` | Which files of `postgres/migrations/` this database has (`scripts/migrate.sh`) |
+| `schema_migrations` | Older version list, no longer used |
 | `threat_models` | Per-project LLM threat models (migration 023) |
 | `candidate_patches` | Proposed LLM patch suggestions (migration 023) |
 | `consent_events` | LLM-analysis consent ledger: who set it, when, against which disclosure (migration 027) |
@@ -84,7 +86,7 @@ Single PostgreSQL 16 instance hosts three databases:
 | `processing_records` | GDPR Article 30 records of processing activities (migration 019) |
 | `saml_assertion_replay` | Single-use SAML assertion IDs (migration 024) |
 
-**Migrations**: `postgres/migrations/` contains migrations 002-019 and 023-031 (there is no 020-022; 007 consolidated earlier migrations). `init.sql` holds the 001-018 schema (plus the 023 and 027 tables and the 028/029 column changes); the `init` container runs every migration file on top of it, where 002-018 are expected to fail as already present and 019 onwards apply (`scripts/init-all.sh`).
+**Migrations**: `postgres/migrations/` contains migrations 002-019 and 023-031 (there is no 020-022; 007 consolidated earlier migrations). `init.sql` holds the schema of a new install and records which of them it contains. `scripts/migrate.sh` (Compose service `migrate`, Helm schema Job) runs each file that is not recorded in `applied_migrations`, once, in one transaction.
 
 **Conventions**: All string columns use TEXT (not VARCHAR) for findings/scan data. No Drizzle ORM schema -- raw SQL via tagged templates. Mixed `db.execute(sql\`...\`)` and `pool.query()` patterns.
 
@@ -295,7 +297,7 @@ Three-layer dedup prevents duplicate findings:
 
 1. **In-memory Set** in `scan.queue.ts` -- same `scanner:ruleId:title:filePath:lineNumber` within a scan
 2. **DB unique index** `idx_findings_unique_per_scan` -- constraint violation catch
-3. **Prior status carry-forward** -- batch-fetch dismissed findings from previous scans via `batchGetPriorDismissedStatuses()` (single query, not N+1)
+3. **Prior status carry-forward** -- batch-fetch dismissed findings from previous scans of the same branch via `batchGetPriorDismissedStatuses()` (single query, not N+1)
 
 ## Quality Score System
 

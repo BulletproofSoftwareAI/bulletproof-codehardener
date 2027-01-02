@@ -4,6 +4,33 @@ All notable changes to Code Hardener are recorded here. Versions follow
 [semver](https://semver.org/). `backend/package.json` is the single version source;
 every other manifest matches it (enforced by `backend/src/version-consistency.test.ts`).
 
+## Unreleased
+
+**When you upgrade:** nothing to run by hand for the database. Two things behave differently:
+
+- If a database change fails, `backend` and `scanner` do not start. `docker compose logs migrate` names the
+  file, the error and what to do. Make a backup before you upgrade.
+- Findings you dismissed on another branch are open again at the next scan, because a dismissal now counts only
+  for the branch it was made on. The quality score of that scan can be lower. Dismiss them on that branch too.
+
+### Added
+
+- **Database changes are applied and recorded by themselves,** at every start and upgrade. A new one-shot
+  Compose service `migrate` and the Helm schema Job run `scripts/migrate.sh`. It runs each file in
+  `postgres/migrations/` once, in one transaction, and records it in the new table `applied_migrations`. On an
+  existing database it first records the changes that are already there. Before, `init` ran every file at every
+  start and ignored the errors, and the Helm Job did not change an existing database. If you start services by
+  name, `migrate` starts with `backend` and `scanner`.
+- On an external database whose user is bound by row level security, `010b_row_level_security.sql` is skipped
+  with a message: that user would see no data.
+
+### Changed
+
+- **A dismissal applies to one branch.** It was carried to the next scan of every branch of the project. It is
+  now carried only to later scans of the same branch. A scan without a branch counts as the project's default
+  branch. A merge does not carry a dismissal.
+- **`make db-migrate` runs the new script.** It ran `init.sql` again.
+
 ## 0.4.0 — 2027-01-01: ffuf keeps protected pages, KEDA scaling removed from the Helm chart
 
 **Before you upgrade a Helm install:** the chart no longer has `scanner.keda`. If you turned it on, set the number of

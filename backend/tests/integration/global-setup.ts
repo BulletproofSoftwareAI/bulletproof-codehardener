@@ -18,8 +18,8 @@
  *
  * TWO DATABASES ARE BUILT, and the second is not redundant:
  *
- *   fresh   init.sql (= schema state through migration 018) + every migration in
- *           order. On this path `sso_sessions` is CREATEd by 019, which already
+ *   fresh   an empty database, as scripts/migrate.sh fills it (init.sql, then the
+ *           migrations init.sql does not contain). On this path `sso_sessions` is CREATEd by 019, which already
  *           declares `updated_at`, so 024's `ADD COLUMN updated_at` is a no-op.
  *
  *   legacy  init.sql + `postgres/011-sso-saml.sql` + every migration in order.
@@ -35,7 +35,6 @@
  * unavailable Docker a hard failure instead.
  */
 
-import { readdirSync } from 'node:fs';
 import path from 'node:path';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import type { TestProject } from 'vitest/node';
@@ -48,36 +47,28 @@ const LEGACY_DB = 'ch_itest_legacy';
 
 /** Where the repository's `postgres/` directory is mounted inside the container. */
 const SQL_DIR = '/sql';
+/** Where `scripts/` is. */
+const SCRIPTS_DIR = '/scripts';
 
-/** Outcome of one `psql -v ON_ERROR_STOP=1 -f <file>` invocation. */
-export interface SqlFileResult {
-  name: string;
+/** Outcome of one command in the container. */
+export interface CommandResult {
   ok: boolean;
-  /** psql output, trimmed. Empty on success (`-q`). */
   output: string;
 }
 
+/** What `scripts/migrate.sh` printed for each database. */
 export interface MigrationReport {
-  /** Every file in postgres/migrations, in the same order `init-all.sh` applies them. */
-  fresh: SqlFileResult[];
-  legacy: SqlFileResult[];
+  fresh: string;
+  legacy: string;
 }
 
 let container: StartedPostgreSqlContainer | undefined;
 
-/** Migration filenames in the order the shell glob in `scripts/init-all.sh` yields. */
-function migrationFiles(migrationsDir: string): string[] {
-  return readdirSync(migrationsDir)
-    .filter((f) => f.endsWith('.sql'))
-    .sort();
-}
-
 async function runSqlFile(
   c: StartedPostgreSqlContainer,
   database: string,
-  containerPath: string,
-  name: string
-): Promise<SqlFileResult> {
+  containerPath: string
+): Promise<CommandResult> {
   const result = await c.exec([
     'psql',
     '-v',
@@ -90,30 +81,21 @@ async function runSqlFile(
     '-f',
     containerPath,
   ]);
-  return { name, ok: result.exitCode === 0, output: result.output.trim() };
+  return { ok: result.exitCode === 0, output: result.output.trim() };
 }
 
-/**
- * Apply every migration in order, tolerating failures — the same contract as
- * `scripts/init-all.sh`, which deliberately does not abort: migrations 002-018
- * are already folded into init.sql and several are non-idempotent by
- * construction (015 renames a column, 017 adds a constraint with no IF NOT
- * EXISTS), so they legitimately fail when replayed over init.sql.
- *
- * Callers get the full per-file result and decide what counts as a failure.
- * `migrations.itest.ts` asserts that every migration NOT superseded by init.sql
- * applied cleanly.
- */
-async function applyMigrations(
-  c: StartedPostgreSqlContainer,
-  database: string,
-  migrationsDir: string
-): Promise<SqlFileResult[]> {
-  const results: SqlFileResult[] = [];
-  for (const name of migrationFiles(migrationsDir)) {
-    results.push(await runSqlFile(c, database, `${SQL_DIR}/migrations/${name}`, name));
+/** Bring `database` up to date with the script every install runs. Any failure stops the suite. */
+async function migrate(c: StartedPostgreSqlContainer, database: string): Promise<string> {
+  const result = await c.exec(['sh', `${SCRIPTS_DIR}/migrate.sh`], {
+    env: {
+      DATABASE_URL: `postgresql://${DB_USER}:${DB_PASSWORD}@127.0.0.1:5432/${database}`,
+      SCHEMA_DIR: SQL_DIR,
+    },
+  });
+  if (result.exitCode !== 0) {
+    throw new Error(`scripts/migrate.sh failed on ${database}:\n${result.output}`);
   }
-  return results;
+  return result.output;
 }
 
 function connectionUri(c: StartedPostgreSqlContainer, database: string): string {
@@ -133,7 +115,7 @@ export default async function setup(project: TestProject): Promise<() => Promise
   // is invoked from.
   const repoRoot = path.resolve(project.config.root, '..');
   const postgresDir = path.join(repoRoot, 'postgres');
-  const migrationsDir = path.join(postgresDir, 'migrations');
+  const scriptsDir = path.join(repoRoot, 'scripts');
 
   try {
     container = await new PostgreSqlContainer(IMAGE)
@@ -142,7 +124,10 @@ export default async function setup(project: TestProject): Promise<() => Promise
       .withDatabase(FRESH_DB)
       .withUsername(DB_USER)
       .withPassword(DB_PASSWORD)
-      .withCopyDirectoriesToContainer([{ source: postgresDir, target: SQL_DIR }])
+      .withCopyDirectoriesToContainer([
+        { source: postgresDir, target: SQL_DIR },
+        { source: scriptsDir, target: SCRIPTS_DIR },
+      ])
       .start();
   } catch (error) {
     const reason =
@@ -175,12 +160,8 @@ export default async function setup(project: TestProject): Promise<() => Promise
 
   const c = container;
 
-  // --- fresh path: init.sql (schema through 018) + every migration ----------
-  const freshInit = await runSqlFile(c, FRESH_DB, `${SQL_DIR}/init.sql`, 'init.sql');
-  if (!freshInit.ok) {
-    throw new Error(`postgres/init.sql failed to apply:\n${freshInit.output}`);
-  }
-  const fresh = await applyMigrations(c, FRESH_DB, migrationsDir);
+  // --- fresh path: migrate.sh on an empty database ---------------------------
+  const fresh = await migrate(c, FRESH_DB);
 
   // --- legacy path: init.sql + the pre-migrations SSO schema + every migration
   const createLegacy = await c.exec([
@@ -198,20 +179,19 @@ export default async function setup(project: TestProject): Promise<() => Promise
   if (createLegacy.exitCode !== 0) {
     throw new Error(`could not create ${LEGACY_DB}:\n${createLegacy.output}`);
   }
-  const legacyInit = await runSqlFile(c, LEGACY_DB, `${SQL_DIR}/init.sql`, 'init.sql');
+  const legacyInit = await runSqlFile(c, LEGACY_DB, `${SQL_DIR}/init.sql`);
   if (!legacyInit.ok) {
     throw new Error(`postgres/init.sql failed to apply to ${LEGACY_DB}:\n${legacyInit.output}`);
   }
   const legacySso = await runSqlFile(
     c,
     LEGACY_DB,
-    `${SQL_DIR}/011-sso-saml.sql`,
-    '011-sso-saml.sql'
+    `${SQL_DIR}/011-sso-saml.sql`
   );
   if (!legacySso.ok) {
     throw new Error(`postgres/011-sso-saml.sql failed to apply:\n${legacySso.output}`);
   }
-  const legacy = await applyMigrations(c, LEGACY_DB, migrationsDir);
+  const legacy = await migrate(c, LEGACY_DB);
 
   provide('pgFresh', connectionUri(c, FRESH_DB));
   provide('pgLegacy', connectionUri(c, LEGACY_DB));

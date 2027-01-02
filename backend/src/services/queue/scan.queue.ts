@@ -358,6 +358,12 @@ export function isAiTriageReason(reason: string | null | undefined): boolean {
 }
 
 /**
+ * The branch of scan `s` of project `p`. A scan without one (MCP) is a scan of the
+ * project's default branch; a push event stores the full ref (`refs/heads/main`).
+ */
+const scanBranch = sql`regexp_replace(COALESCE(NULLIF(s.branch, ''), p.default_branch, 'main'), '^refs/heads/', '')`;
+
+/**
  * Batch-fetch all previously dismissed findings for a project in a single query.
  * Returns a Map keyed by fingerprint (scanner:ruleId:filePath) -> the latest
  * decision at each line of that file (see {@link PriorDismissal}); one entry per
@@ -430,6 +436,12 @@ export function isAiTriageReason(reason: string | null | undefined): boolean {
  * insert time from `metadata.defaultExclusion`). It is re-decided every scan;
  * inheriting it would keep a finding dismissed after the rule was removed.
  *
+ * ── Only from scans of the same branch ──────────────────────────────────────
+ * A dismissal is a decision about the code of one branch. Only rows of scans of
+ * the current scan's branch are looked up, and only those can supersede one. On
+ * another branch the finding stays open until someone dismisses it there.
+ * {@link scanBranch} says which scans share a branch.
+ *
  * ── Auto-dedup dismissals are deliberately NOT carried forward ──────────────
  * Cross-scanner dedup (cross-scanner-dedup.ts) demotes the losing copy of a
  * duplicated SCA finding to `false_positive`. Without the exclusion below, that
@@ -458,7 +470,18 @@ export async function batchGetPriorDismissedStatuses(
   // text on both sides so the anti-join is a plain equality (hashable), and a
   // null rule, file or line compares equal to itself.
   const result = await db.execute(sql`
-    WITH superseded AS (
+    WITH branch_scans AS (
+      SELECT s.id, s.created_at
+      FROM scans s
+      JOIN projects p ON p.id = s.project_id
+      WHERE s.project_id = ${projectId}
+        AND s.id != ${currentScanId}
+        AND ${scanBranch} = (
+          SELECT ${scanBranch} FROM scans s JOIN projects p ON p.id = s.project_id
+          WHERE s.id = ${currentScanId}
+        )
+    ),
+    superseded AS (
       SELECT DISTINCT
         l.metadata->'carriedForward'->>'viaScanId' AS via_scan_id,
         l.scanner,
@@ -466,8 +489,8 @@ export async function batchGetPriorDismissedStatuses(
         COALESCE(l.file_path, '') AS file_path,
         COALESCE(l.metadata->'carriedForward'->>'fromLine', '') AS from_line
       FROM findings l
+      JOIN branch_scans b ON b.id = l.scan_id
       WHERE l.project_id = ${projectId}
-        AND l.scan_id != ${currentScanId}
         AND l.metadata->'carriedForward'->>'viaScanId' IS NOT NULL
     )
     SELECT DISTINCT ON (f.scanner, f.rule_id, f.file_path, f.line_number)
@@ -477,9 +500,8 @@ export async function batchGetPriorDismissedStatuses(
       f.metadata->'carriedForward' AS carried_forward,
       (f.dismissed_by IS NOT NULL) AS dismissed_by_set
     FROM findings f
-    LEFT JOIN scans s ON s.id = f.scan_id
+    JOIN branch_scans s ON s.id = f.scan_id
     WHERE f.project_id = ${projectId}
-      AND f.scan_id != ${currentScanId}
       AND f.status IN ('ignored', 'false_positive', 'fixed', 'deferred')
       AND (
         f.dismissed_reason IS NULL

@@ -16,7 +16,7 @@
 -- them today, but a database that holds such rows must still pass validation when
 -- the constraint is re-added.
 --
--- Replayable: scripts/init-all.sh applies every migration on every start. Each
+-- Replayable: each
 -- constraint is replaced only while its definition still lacks the new value, so a
 -- re-run takes no table lock and re-validates nothing.
 
