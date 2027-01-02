@@ -115,6 +115,7 @@ vi.mock('../scanners/finding-enrichment.js', () => ({
 
 // ── Imports (after mocks) ──────────────────────────────────────
 
+import { UnrecoverableError } from 'bullmq';
 import { createScanWorker } from './scan.queue.js';
 import { prepareRepoCheckout } from '../scanners/scan-target.js';
 
@@ -269,6 +270,31 @@ describe.skipIf(!hasGit)('concurrent scan jobs and the one checkout directory', 
     expect(out.branch).toBe(branch);
     expect(readdirSync(shared)).toContain('marker-alpha');
     expect(readdirSync(root)).not.toContain('ran');
+  });
+
+  it('checks out a branch named @', async () => {
+    g(path.join(root, 'alpha'), 'update-ref', 'refs/heads/@', 'HEAD');
+    const shared = mkdtempSync(path.join(root, 'scan-target-'));
+    expect((await prepareRepoCheckout({ targetDir: shared, repoUrl: repos.alpha!, branch: '@' })).branch).toBe('@');
+    expect(readdirSync(shared)).toContain('marker-alpha');
+  });
+
+  it('a scan cancelled while it runs, and then failing, stays cancelled and is not retried', async () => {
+    let status = 'queued';
+    mockDbExecute.mockImplementation(async (q: { strings: string[] }) => {
+      const t = q.strings.join('?').replace(/\s+/g, ' ');
+      const to = /SET status = '(running|failed)'/.exec(t)?.[1];
+      if (!to) return { rows: [{}], rowCount: 1 };
+      if (status === 'cancelled' && t.includes("AND status <> 'cancelled'")) return { rows: [], rowCount: 0 };
+      status = to;
+      return { rows: [], rowCount: 1 };
+    });
+    mockRunScanPipeline.mockImplementation(async () => { status = 'cancelled'; throw new Error('clone broke'); });
+    const error = await processor()(job('scan-c', 'alpha')).catch((e: unknown) => e);
+    expect(mockRunScanPipeline).toHaveBeenCalledTimes(1);
+    expect(status).toBe('cancelled');
+    expect(error).toBeInstanceOf(UnrecoverableError);
+    expect((error as Error).message).toContain('clone broke');
   });
 
   it('a scan cancelled before the worker reaches it is not run', async () => {

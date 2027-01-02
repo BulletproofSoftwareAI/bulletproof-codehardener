@@ -93,7 +93,7 @@ const base = { targetDir: TARGET, repoUrl: REPO, branch: 'main' };
 
 describe('A. input validation', () => {
   it('accepts the branch names real projects use', () => {
-    for (const b of ['main', 'develop', 'fix/scanner-blindness-20260729', 'release/v1.2.3', 'v2_x', '0abc', 'fix/#123', 'user@feature', 'c++', 'größe', 'a{b}',
+    for (const b of ['main', 'develop', 'fix/scanner-blindness-20260729', 'release/v1.2.3', 'v2_x', '0abc', 'fix/#123', 'user@feature', 'c++', 'größe', 'a{b}', '@',
       // Git takes these. No shell ever sees the name: createGitRunner passes it as one argument.
       'has;semicolon', 'has$(sub)', 'has`tick`']) {
       expect(isValidBranchName(b), b).toBe(true);
@@ -122,6 +122,7 @@ describe('A. input validation', () => {
       'has*star',
       'has[bracket',
       'has@{reflog}',
+      'HEAD',
       'a'.repeat(1025),
     ];
     for (const b of bad) expect(isValidBranchName(b), JSON.stringify(b)).toBe(false);
@@ -129,10 +130,10 @@ describe('A. input validation', () => {
 
   it('decides as git itself does', () => {
     const characters = Array.from({ length: 127 }, (_, i) => String.fromCharCode(i + 1));
-    const names = ['a..b', 'a//b', '/a', 'a/', '.a', 'a/.b', 'a.', 'a.lock', 'a.lock/b', 'a.lockb', '@a', 'a@{b', 'a{b', 'é',
+    const names = ['a..b', 'a//b', '/a', 'a/', '.a', 'a/.b', 'a.', 'a.lock', 'a.lock/b', 'a.lockb', '@', '@a', 'HEAD', 'HEAD/a', '-a', 'a@{b', 'a{b', 'é',
       ...characters.map((c) => `a${c}b`)];
     for (const name of names) {
-      const git = spawnSync('git', ['check-ref-format', `refs/heads/${name}`]).status === 0;
+      const git = spawnSync('git', ['check-ref-format', '--branch', name]).status === 0;
       expect(isValidBranchName(name), JSON.stringify(name)).toBe(git);
     }
   }, 60000);

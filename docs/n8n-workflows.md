@@ -15,7 +15,7 @@ Starts a scan, waits until it is finished and answers with its result. It does n
 2. Wait 15 seconds, GET `/internal/scans/:id`, and repeat until `finished` is true, for at most 2 hours
 3. Respond with the scan's `status`, `score`, `qualityLevel`, `coverage` and `findings` (counts per severity)
 
-`status` can be `failed`, with the reason in `error`. After 2 hours the answer has `finished: false`; the scan goes on. While the backend answers 429 (too many requests) or 5xx, the workflow keeps waiting; any other error ends it with an error. A caller or proxy with a shorter time limit gets no answer, and the scan goes on too.
+`status` can be `failed`, with the reason in `error`. After 2 hours the answer has `finished: false`; the scan goes on. While the backend answers 429 (too many requests), 500, 502, 503 or 504, the workflow keeps waiting; any other error answer ends it with an error. So does an error answer to the last read after 2 hours, instead of `finished: false`. A caller or proxy with a shorter time limit gets no answer, and the scan goes on too.
 
 **Input payload** (`projectId` or `repository`, the rest is optional):
 ```json
@@ -89,7 +89,7 @@ Creates GitHub issues from critical/high severity findings.
 
 - The templates need an n8n whose Crypto node has version 2. Checked in the published packages: n8n 2.47.7 has it, 1.123.0 does not. Other versions were not checked.
 - `POST /internal/scans` has the limits of `POST /api/v1/scans`: 10 starts a minute from one address (HTTP 429; n8n is one address for all its workflows), and the monthly scan limit of the project owner's plan (HTTP 403).
-- A branch name is taken if git takes it and it has at most 1024 characters. Code Hardener stores 100 characters of it: a longer name is shown cut, ending in `~` and 12 characters of its hash. The scan uses the whole name, but **Retry** on such a scan fails, because only the cut name is stored: start a new scan.
+- A branch name is taken if git takes it as a branch name (`git check-ref-format --branch`) and it has at most 1024 characters. Code Hardener stores 100 characters of it: a longer name is shown cut, ending in `~` and 12 characters of its hash. The scan uses the whole name, but **Retry** on such a scan fails, because only the cut name is stored: start a new scan.
 - A start that is refused is not tried again. The execution in n8n fails with the backend's reason, and GitHub shows the delivery as failed: watch for these, because that code was not scanned.
 
 ## Templates (`n8n-templates/`)

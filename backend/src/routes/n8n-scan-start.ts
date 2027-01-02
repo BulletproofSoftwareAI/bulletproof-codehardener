@@ -8,7 +8,6 @@
  * profile and completes the scan. Nothing is scanned or stored here. Mounted behind the internal
  * API key (n8n-hooks.routes.ts).
  */
-import { createHash } from 'node:crypto';
 import type { Request, Response } from 'express';
 import { z } from 'zod';
 import { sql } from 'drizzle-orm';
@@ -19,7 +18,7 @@ import { buildScanContext } from '../services/scan-context.js';
 import { scoreScanWithCoverage } from '../services/mcp/coverage-verdict.js';
 import { addScanJob, scanQueue } from '../services/queue/scan.queue.js';
 import { REQUESTABLE_PROFILES, SCANNER_MAP } from '../services/scanners/pipeline.js';
-import { isValidBranchName, isValidCommitSha } from '../services/scanners/scan-target.js';
+import { isValidBranchName, isValidCommitSha, storedBranchName } from '../services/scanners/scan-target.js';
 
 const logger = createLogger('n8n-scan-start');
 
@@ -56,17 +55,6 @@ export function repositoryKey(address: string): string | null {
   }
   path = path.replace(/^\/+|\/+$/g, '').replace(/\.git$/i, '');
   return host && path ? `${host}/${path}`.toLowerCase() : null;
-}
-
-/**
- * The branch name as `scans.branch` holds it (100 characters). A longer name is cut and ends in
- * `~` and a hash of the whole name: two long names stay two names, and because git allows no `~`
- * in a name it is never taken for another branch. The job carries the whole name.
- */
-export function storedBranchName(branch: string): string {
-  const characters = Array.from(branch);
-  if (characters.length <= 100) return branch;
-  return `${characters.slice(0, 87).join('')}~${createHash('sha256').update(branch).digest('hex').slice(0, 12)}`;
 }
 
 interface ProjectRow { id: string; user_id: string; repo_url: string | null; default_branch: string | null }
