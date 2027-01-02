@@ -58,14 +58,50 @@ The scanner images are large (about 12 GB unpacked), so the first pull takes a w
 every image from source instead, run `docker compose build` (or `docker compose up -d
 --build`); the scanner takes about 30 minutes.
 
-**For maintainers.** `.github/workflows/release-images.yml` publishes these images when a
-version tag is pushed. A package that is new on GitHub Container Registry is private after its
+### Check the signature of an image
+
+From 0.5.0 on, the release workflow scans every image before it is published, for both platforms, and signs it with
+[cosign](https://docs.sigstore.dev/cosign/system_config/installation/) without a stored key: the certificate names the
+workflow and the tag that made the image. **Images up to 0.4.0 were published without this scan and without a
+signature,** so the commands below fail for them.
+
+```bash
+VERSION=0.5.0
+IMAGE=codehardener-backend      # or codehardener-dashboard, codehardener-scanner, codehardener-scanner-extended
+SIGNER="https://github.com/BulletproofSoftwareAI/bulletproof-codehardener/.github/workflows/release-images.yml@refs/tags/v$VERSION"
+ISSUER=https://token.actions.githubusercontent.com
+
+# 1. The signature. It must end without an error.
+cosign verify "ghcr.io/bulletproofsoftwareai/$IMAGE:$VERSION" \
+  --certificate-identity "$SIGNER" --certificate-oidc-issuer "$ISSUER"
+
+# 2. The digest. Both lines must show the same sha256 value.
+curl -fsSL "https://github.com/BulletproofSoftwareAI/bulletproof-codehardener/releases/download/v$VERSION/$IMAGE.image-digest.txt"
+docker buildx imagetools inspect "ghcr.io/bulletproofsoftwareai/$IMAGE:$VERSION" --format '{{.Manifest.Digest}}'
+
+# 3. The list of packages in the image (SBOM, SPDX), signed the same way. One for each platform.
+cosign verify-attestation "ghcr.io/bulletproofsoftwareai/$IMAGE:$VERSION" --type spdxjson \
+  --certificate-identity "$SIGNER" --certificate-oidc-issuer "$ISSUER" > /dev/null
+```
+
+The release page has, for each image, the digest (`<image>.image-digest.txt`), the SBOM of each platform
+(`<image>-<version>.linux-<amd64|arm64>.spdx.json`) and their checksums (`<image>.SHA256SUMS`). To check the files you
+downloaded: `sha256sum -c <image>.SHA256SUMS`.
+
+**For maintainers.** `.github/workflows/release-images.yml` builds, scans, signs and publishes these images when a
+version tag is pushed. Before you tag, do a dry run on the branch or commit to release; it builds and scans
+everything and publishes nothing:
+`gh workflow run release-images.yml --ref <branch>` (a run started by hand is a dry run unless you add
+`-f dry_run=false`, which works on the version tag only).
+A HIGH or CRITICAL finding that has a fix, in one image on one platform, stops the release of all images. Update
+the package. If that is not possible, an exception is an entry in `.github/image-scan-acceptances.json`: one
+advisory in one package of one image, with the reason and an end date at most 90 days later.
+
+A package that is new on GitHub Container Registry is private after its
 first publish, and then nobody else can pull it. Once, after the first release with
 `codehardener-dashboard`: open the organization's Packages page, the package, Package settings,
 Change visibility, Public. Then check it without being signed in:
 `docker logout ghcr.io && docker pull ghcr.io/bulletproofsoftwareai/codehardener-dashboard:<version>`.
-Before that first publish, run the image check in
-`docs/SECURITY-ACCEPTED-RISK.md` on the dashboard image; the workflow does not scan or sign images.
 Until it is public, Compose reports the failed pull and builds the dashboard instead.
 
 ### Compose stacks

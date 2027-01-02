@@ -24,9 +24,8 @@ describe('the published dashboard image', () => {
 
   it('is built and published by the release workflow, from its own folder', () => {
     const workflow = read('.github/workflows/release-images.yml');
-    const lists = workflow.match(/^ +image: \[.*\]$/gm) ?? [];
-    expect(lists).toHaveLength(2); // build, and the multi-platform tag
-    for (const list of lists) expect(list).toMatch(/\bdashboard\b/);
+    expect(workflow).toMatch(/^ +image: \[.*\bdashboard\b.*\]$/m); // built and scanned
+    expect(workflow).toMatch(/^ +IMAGES: .*\bdashboard\b/m); // signed and tagged
     expect(workflow).toMatch(
       /- image: dashboard\n +context: \.\/dashboard\n +file: dashboard\/Dockerfile\n +target: runner\n/
     );

@@ -12,16 +12,31 @@ every other manifest matches it (enforced by `backend/src/version-consistency.te
 docker compose exec -T postgres pg_dump -U codehardener -Fc codehardener > before-0.5.0.dump
 ```
 
-With `docker-compose.prod.yml` or an external database, use that server's own backup. There is nothing to run by hand
-for the database. If `CH_VERSION` is set in `.env`, set it to `0.5.0`. `docker-compose.prod.yml` builds its images
+With the PostgreSQL of the Helm chart (`<release>` and `<namespace>` are yours; other names if you set
+`postgresql.auth`):
+
+```bash
+kubectl exec -n <namespace> <release>-codehardener-postgresql-0 -- \
+  pg_dump -U codehardener -Fc codehardener > before-0.5.0.dump
+```
+
+With `docker-compose.prod.yml` or an external database, use that server's own backup. Then upgrade: the commands for
+Docker Compose are in the README under [Versioning and upgrades](README.md#versioning-and-upgrades). There is nothing
+to run by hand for the database. If `CH_VERSION` is set in `.env`, set it to `0.5.0`. `docker-compose.prod.yml` builds its images
 and does not download them, so run `docker compose -f docker-compose.prod.yml build` before you start it. These things
 behave differently:
 
 - **The database step can stop the start.** If a database change fails, `backend` and `scanner` do not start.
   `docker compose logs migrate` names the file, the error and what to do. The database user must be allowed to create
-  and change tables: 0.4.0 started without that, 0.5.0 does not. On Helm the same failure fails the schema Job,
+  and change tables: 0.4.0 started without that, 0.5.0 does not. A user that is not a superuser but has `BYPASSRLS`
+  also needs `CREATEROLE` if `010b_row_level_security.sql` is not in the database yet, because that file creates a
+  role. For a user with neither, that file is skipped. On Helm the same failure fails the schema Job,
   and with it `helm upgrade`. On a database that has all changes of 0.4.0 the step only adds the table
   `applied_migrations`.
+- **On Helm the upgrade changes the database.** The 0.4.0 chart created it without the tables `sso_configurations`
+  and `saml_assertion_replay` and without the row level security policies (`projects_tenant_isolation` and others).
+  The schema Job now applies `010b_row_level_security.sql`, `019_sso_gdpr_tables.sql` and
+  `024_saml_replay_protection.sql`. Make the backup first.
 - **A dismissal now counts only for the branch it was made on.** At the next scan of a branch these findings are
   open again, and the quality score of that scan can be lower: findings you dismissed only on another branch,
   including the copies older releases made from there or through it, and findings you dismissed in a scan
@@ -55,7 +70,9 @@ On Helm, `helm rollback` leaves the database as it is; this was not tried on a c
 
 **If you imported an n8n scan workflow:** delete the old scan orchestrator and the old templates in n8n and import
 the new files. Create the credentials their canvas notes name, and activate them. The orchestrator's webhook now
-needs a header, and it answers when the scan is finished. Installs that do not use n8n need to do nothing.
+needs a header, and it answers when the scan is finished. For the three GitHub templates, set the content type
+`application/json` on the GitHub webhook, and the same secret there and in the n8n credential. They need an n8n whose
+Crypto node has version 2: 2.47.7 has it, 1.123.0 does not; other versions were not checked. Installs that do not use n8n need to do nothing.
 
 ### Added
 
@@ -69,6 +86,11 @@ needs a header, and it answers when the scan is finished. Installs that do not u
   with a message: that user would see no data.
 - **`POST /internal/scans` and `GET /internal/scans/:id`** start a scan and read its state with the internal API key.
 - **The dashboard image is published** as `codehardener-dashboard`, like the backend and scanner images.
+- **Published images are scanned and signed.** The release workflow scans every image on both platforms before it
+  publishes any of them, and a HIGH or CRITICAL finding that has a fix stops the release. Each image has a cosign
+  signature, and an SBOM per platform. The digests, SBOMs and checksums are on the release page. Images up to 0.4.0
+  were published without this scan and without a signature.
+  How to check an image: [Installation guide](docs/INSTALL.md#check-the-signature-of-an-image).
 - **`DASHBOARD_API_URL`** (Helm: `dashboard.apiUrl`) sets the API address that the browser uses.
 
 ### Changed
@@ -102,6 +124,9 @@ needs a header, and it answers when the scan is finished. Installs that do not u
 - **A scan cancelled while it waits is not run.** The worker ran it anyway. One that is cancelled while it runs
   and then fails stays cancelled and is not tried again.
 - **The documentation no longer calls n8n the scan orchestrator.** n8n starts scans; the scanner service runs them.
+- **Packages with known vulnerabilities are updated:** cross-spawn 7.1.2 (CVE-2026-137197, CVE-2026-137198,
+  CVE-2026-137199), and js-yaml 3.15.3 and 4.3.3 (CVE-2026-162278), in the backend and the scanner images. The
+  published backend image of 0.4.0 has cross-spawn 7.0.6 and js-yaml 3.15.2.
 
 ## 0.4.0 — 2027-01-01: ffuf keeps protected pages, KEDA scaling removed from the Helm chart
 

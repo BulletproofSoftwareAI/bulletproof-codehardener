@@ -1,0 +1,4 @@
+{
+  "about": "Exceptions to the image release rule (scripts/check-image-scan.mjs). Each entry covers one advisory in one package of one image and needs: image, id, package, reason, accepted and expires (YYYY-MM-DD, at most 90 days apart). An entry past its end date stops the release.",
+  "acceptances": []
+}

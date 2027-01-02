@@ -51,7 +51,16 @@ First measurement of the `llm-runner` image (opt-in profile, `node:22.23.5-bookw
 the same day: FAIL, 10 HIGH in the npm the node image bundles (identical on node 22.23.4).
 npm is now removed from that image after the CLI install; it passes (see its section).
 Measured 2027-01-01 before its first publish in 0.5.0: the dashboard image (linux/arm64). It passes
-(exit 0, 0 blocking, 0 accepted). The other images were not rebuilt or re-measured for 0.5.0.
+(exit 0, 0 blocking, 0 accepted).
+Measured 2027-01-01 with trivy 0.76.2 and the trivy DB of 2026-12-31T07:08Z: the published backend image of 0.4.0
+had 4 findings with a fix on each platform (cross-spawn 7.0.6: 1 CRITICAL, 2 HIGH; js-yaml 3.15.2: 1 HIGH). The
+backend image built with the updated packages has 0, on linux/amd64 and linux/arm64.
+
+**From 0.5.0 on the release workflow applies its own rule** (`scripts/check-image-scan.mjs`, trivy 0.76.2), to all
+four published images on both platforms, before it publishes any of them: a HIGH or CRITICAL finding that has a fix
+stops the release, in OS packages and in application packages. Findings without a fix are printed and do not stop
+it. That is less strict than the rule below for application packages without a fix. Images up to 0.4.0 were
+published without a scan in the workflow and without a signature.
 
 Rule applied: HIGH/CRITICAL findings in **base operating-system packages for which the
 distribution has published no fixed version** are accepted and listed here. They cannot be

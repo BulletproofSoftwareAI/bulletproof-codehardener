@@ -1,6 +1,6 @@
 name: Release Images
 
-# Builds and publishes the release images to GHCR when a version tag is pushed:
+# Builds, scans, signs and publishes the release images to GHCR when a version tag is pushed:
 #
 #   ghcr.io/bulletproofsoftwareai/codehardener-backend          backend/Dockerfile
 #   ghcr.io/bulletproofsoftwareai/codehardener-scanner          backend/Dockerfile.scanner, target scanner
@@ -17,43 +17,136 @@ name: Release Images
 # NOT published:
 #   - llm-runner: built locally under its compose profile (docs/AI-TRANSPORTS.md).
 #
-# Each platform is built on a runner of that architecture (arm64 on GitHub's arm64
-# runner, not under QEMU): the scanner image took 32 min natively on 12 arm64 CPUs
-# (README, 2026-11-16) and would far exceed a job's 6 h limit when emulated on a
-# 4-CPU runner. QEMU is still registered so a cross-platform layer, if one is ever
-# added, can run. Each platform is pushed by digest; the `manifest` job joins the
-# two into one multi-platform tag.
+# Order, and why nothing is published by half:
+#   prepare  checks the tag.
+#   secrets  scans the history of the released commit with gitleaks.
+#   build    per image and platform, on a runner of that architecture: builds into a local folder,
+#            scans that folder with trivy, makes its SBOM with syft, applies the release rule
+#            (scripts/check-image-scan.mjs), and only then pushes the same bytes, by digest and
+#            without a tag.
+#   gate     needs every build, and checks again that each image has a passing scan and an SBOM
+#            for both platforms. One finding in one image stops the release of all of them.
+#   publish  joins the two platforms of each image, signs the joined digest with cosign
+#            (keyless), attests both SBOMs, verifies them, and sets :<version> and :latest last.
+#   assets   attaches the SBOMs, digests and checksums to the GitHub release.
+# After a stopped release, digests without a tag can stay in the registry. No tag names them.
 #
-# Re-run for an existing tag: Actions → Release Images → Run workflow, tag `vX.Y.Z`.
+# The rule is that of the organization's shared tool-release workflow: a HIGH or CRITICAL
+# finding that has a fix stops the release. Findings without a fix are printed, not hidden.
+# An exception is an entry in .github/image-scan-acceptances.json, for one advisory in one
+# package of one image, with a reason and an end date.
+#
+# Why this does not call the shared workflow: that one builds and scans on one amd64 runner,
+# builds arm64 under QEMU, scans amd64 only, and pushes each image under its version tag before
+# the next image is scanned. The scanner image took 32 min natively on 12 arm64 CPUs (README,
+# 2026-11-16) and would far exceed a job's 6 h limit when emulated on a 4-CPU runner. The
+# pinned actions and the trivy, cosign, syft and gitleaks versions are the same.
+#
+# By hand: Actions, Release Images, Run workflow. That is a dry run unless you turn it off: it
+# builds, scans and makes the SBOMs of the chosen branch or tag, and pushes and signs nothing.
+# To publish by hand, choose the tag under "Use workflow from" and turn the dry run off.
 on:
   push:
     tags: ['v*']
   workflow_dispatch:
     inputs:
-      tag:
-        description: 'Release tag to build and publish, e.g. v0.2.2'
-        required: true
-        type: string
+      dry_run:
+        description: 'Build, scan and make the SBOMs only: push nothing, sign nothing'
+        required: false
+        type: boolean
+        default: true
 
 permissions:
   contents: read
-  packages: write
 
 concurrency:
-  group: release-images-${{ github.event.inputs.tag || github.ref_name }}
+  group: release-images-${{ github.ref }}
   cancel-in-progress: false
 
 env:
   REGISTRY: ghcr.io/bulletproofsoftwareai
   SOURCE_URL: https://github.com/BulletproofSoftwareAI/bulletproof-codehardener
+  # The same list as the build matrix (backend/src/release-images-workflow.test.ts checks it).
+  IMAGES: backend scanner scanner-extended dashboard
+  GITLEAKS_VERSION: 8.30.1
+  GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+  TRIVY_VERSION: v0.76.2
+  COSIGN_VERSION: v3.1.5
+  SYFT_VERSION: v1.57.2
+  # Copies an image folder to the registry without changing a byte. v1.24.1, 2026-11-10.
+  SKOPEO: quay.io/skopeo/stable:v1.24.1-immutable@sha256:81a8d4265c339539cba229459fdc4cb3580e1d2c2cb4285271c75adaa0fcb9b5
 
 jobs:
+  prepare:
+    name: Check the tag
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+      revision: ${{ steps.check.outputs.revision }}
+      dry_run: ${{ steps.check.outputs.dry_run }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check the tag, the version and the kind of run
+        id: check
+        env:
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          version=$(node -p "require('./backend/package.json').version")
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::backend/package.json version '$version' is not X.Y.Z"; exit 1; }
+          if [ "$DRY_RUN" != true ]; then
+            DRY_RUN=false
+            # The signature names the ref it was made on, so a release runs on its tag only.
+            [ "$GITHUB_REF" = "refs/tags/v$version" ] \
+              || { echo "::error::a release runs on the tag v$version of backend/package.json, not on $GITHUB_REF"; exit 1; }
+          fi
+          {
+            echo "version=$version"
+            echo "revision=$(git rev-parse HEAD)"
+            echo "dry_run=$DRY_RUN"
+          } >> "$GITHUB_OUTPUT"
+          echo "version $version, commit $(git rev-parse HEAD), dry run: $DRY_RUN"
+
+  secrets:
+    name: Secrets scan (gitleaks)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install gitleaks (pinned, checksum verified)
+        run: |
+          set -euo pipefail
+          tarball="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -fsSLo "$RUNNER_TEMP/$tarball" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/${tarball}"
+          echo "${GITLEAKS_SHA256}  $RUNNER_TEMP/$tarball" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/$tarball" -C "$RUNNER_TEMP" gitleaks
+
+      - name: Scan the history of the released commit
+        run: '"$RUNNER_TEMP/gitleaks" git --no-banner --redact --verbose --exit-code 1 --log-opts="--full-history --diff-filter=tuxdb HEAD" .'
+
   build:
-    name: Build ${{ matrix.image }} (${{ matrix.arch }})
+    name: Build and scan ${{ matrix.image }} (${{ matrix.arch }})
+    needs: [prepare, secrets]
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 150
+    timeout-minutes: 240
+    permissions:
+      contents: read
+      packages: write # push by digest, after the scan
     strategy:
-      fail-fast: false
+      fail-fast: false # show the findings of every image, not only the first
       matrix:
         image: [backend, scanner, scanner-extended, dashboard]
         arch: [amd64, arm64]
@@ -83,34 +176,9 @@ jobs:
             target: runner
             description: Code Hardener dashboard
     steps:
-      # The tag arrives from the push ref or the dispatch input. It is checked
-      # against a strict pattern before use, and only ever reaches a shell through
-      # an environment variable.
-      - name: Resolve release tag
-        id: tag
-        env:
-          TAG: ${{ github.event.inputs.tag || github.ref_name }}
-        run: |
-          if ! printf '%s' "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
-            echo "::error::tag '$TAG' is not of the form vX.Y.Z"; exit 1
-          fi
-          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
-          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
-
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: refs/tags/${{ steps.tag.outputs.tag }}
           persist-credentials: false
-
-      - name: Check tag matches backend/package.json
-        env:
-          VERSION: ${{ steps.tag.outputs.version }}
-        run: |
-          PKG=$(node -p "require('./backend/package.json').version")
-          if [ "$PKG" != "$VERSION" ]; then
-            echo "::error::tag version $VERSION != backend/package.json $PKG"; exit 1
-          fi
-          echo "revision=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
 
       # Same reclaim as scanner-image.yml (see its notes on the ENOSPC failure):
       # the scanner images are ~12 GB each. `|| true`: a path absent on a runner
@@ -127,17 +195,9 @@ jobs:
           docker image prune -af || true
           df -h /
 
-      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
-
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
-      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Build and push by digest
+      - name: Build into a local folder (nothing is pushed)
         id: build
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
@@ -145,29 +205,89 @@ jobs:
           file: ${{ matrix.file }}
           target: ${{ matrix.target }}
           platforms: linux/${{ matrix.arch }}
+          provenance: mode=max
           labels: |
             org.opencontainers.image.source=${{ env.SOURCE_URL }}
             org.opencontainers.image.title=codehardener-${{ matrix.image }}
             org.opencontainers.image.description=${{ matrix.description }}
-            org.opencontainers.image.version=${{ steps.tag.outputs.version }}
-            org.opencontainers.image.revision=${{ env.revision }}
+            org.opencontainers.image.version=${{ needs.prepare.outputs.version }}
+            org.opencontainers.image.revision=${{ needs.prepare.outputs.revision }}
             org.opencontainers.image.licenses=Apache-2.0
-          outputs: type=image,name=${{ env.REGISTRY }}/codehardener-${{ matrix.image }},push-by-digest=true,name-canonical=true,push=true
+          outputs: type=oci,dest=${{ runner.temp }}/image,tar=false
 
-      - name: Record digest
+      - name: Scan with trivy
+        id: scan
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: ${{ env.TRIVY_VERSION }}
+          input: ${{ runner.temp }}/image
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          timeout: 60m
+          format: json
+          output: ${{ runner.temp }}/scan.json
+          exit-code: "0" # "Apply the release rule" decides, and stops the job
+
+      - uses: anchore/sbom-action/download-syft@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        id: syft
+        with:
+          syft-version: ${{ env.SYFT_VERSION }}
+
+      - name: SBOM (SPDX, syft)
+        id: sbom
         env:
+          SYFT: ${{ steps.syft.outputs.cmd }}
+          IMAGE: codehardener-${{ matrix.image }}
+          ARCH: ${{ matrix.arch }}
+          VERSION: ${{ needs.prepare.outputs.version }}
           DIGEST: ${{ steps.build.outputs.digest }}
         run: |
-          echo "pushed codehardener-${{ matrix.image }} linux/${{ matrix.arch }}: $DIGEST"
-          mkdir -p /tmp/digests
-          touch "/tmp/digests/${DIGEST#sha256:}"
+          set -euo pipefail
+          [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::the build returned no digest"; exit 1; }
+          record="$RUNNER_TEMP/record"
+          mkdir -p "$record"
+          "$SYFT" scan "oci-dir:$RUNNER_TEMP/image" --platform "linux/$ARCH" \
+            --source-name "$IMAGE" --source-version "$VERSION" \
+            --output "spdx-json=$RUNNER_TEMP/sbom-full.json"
+          # Packages and their relations only. The single-file entries double the size (24 MB for
+          # the extended scanner image), and the attestation goes to a public log as a whole.
+          jq -c 'del(.files) | .relationships |= map(select([.spdxElementId, .relatedSpdxElement] | any(startswith("SPDXRef-File")) | not))' \
+            "$RUNNER_TEMP/sbom-full.json" > "$record/$IMAGE-$VERSION.linux-$ARCH.spdx.json"
+          cp "$RUNNER_TEMP/scan.json" "$record/$IMAGE.linux-$ARCH.trivy.json"
+          echo "$DIGEST" > "$record/$IMAGE.linux-$ARCH.digest"
+          ls -l "$record"
 
+      # Kept when the rule stops the job as well, so the findings can be read.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: digests-${{ matrix.image }}-${{ matrix.arch }}
-          path: /tmp/digests/*
+          name: record-${{ matrix.image }}-${{ matrix.arch }}
+          path: ${{ runner.temp }}/record/*
           if-no-files-found: error
-          retention-days: 1
+          retention-days: 14
+
+      - name: Apply the release rule
+        id: rule
+        env:
+          IMAGE: ${{ matrix.image }}
+          ARCH: ${{ matrix.arch }}
+        run: node scripts/check-image-scan.mjs "$IMAGE" "$ARCH" "$RUNNER_TEMP/scan.json"
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        if: ${{ needs.prepare.outputs.dry_run == 'false' }}
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Push the scanned image by digest, without a tag
+        if: ${{ needs.prepare.outputs.dry_run == 'false' }}
+        env:
+          REF: ${{ env.REGISTRY }}/codehardener-${{ matrix.image }}@${{ steps.build.outputs.digest }}
+        run: |
+          set -euo pipefail
+          docker run --rm -v "$RUNNER_TEMP/image:/image:ro" -v "$HOME/.docker/config.json:/auth.json:ro" "$SKOPEO" \
+            copy --all --preserve-digests --retry-times 3 --authfile /auth.json oci:/image "docker://$REF"
+          echo "pushed $REF"
 
       - name: Report runner resource usage
         if: always()
@@ -175,41 +295,64 @@ jobs:
           df -h /
           free -h || true
 
-  manifest:
-    name: Publish ${{ matrix.image }}
-    needs: build
+  gate:
+    name: Every image is scanned and has an SBOM
+    needs: [prepare, build]
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        image: [backend, scanner, scanner-extended, dashboard]
+    timeout-minutes: 10
+    permissions:
+      contents: read
     steps:
-      - name: Resolve release tag
-        id: tag
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: record-*
+          path: ${{ runner.temp }}/records
+          merge-multiple: true
+
+      - name: Check the scan, the SBOM and the digest of every image and platform
         env:
-          TAG: ${{ github.event.inputs.tag || github.ref_name }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+          DRY_RUN: ${{ needs.prepare.outputs.dry_run }}
         run: |
-          if ! printf '%s' "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
-            echo "::error::tag '$TAG' is not of the form vX.Y.Z"; exit 1
-          fi
-          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+          set -euo pipefail
+          for image in $IMAGES; do
+            for arch in amd64 arm64; do
+              base="$RUNNER_TEMP/records/codehardener-$image"
+              node scripts/check-image-scan.mjs "$image" "$arch" "$base.linux-$arch.trivy.json"
+              jq -e '.spdxVersion and (.packages | length > 1)' "$base-$VERSION.linux-$arch.spdx.json" > /dev/null \
+                || { echo "::error::$image $arch has no usable SBOM"; exit 1; }
+              grep -Eqx 'sha256:[0-9a-f]{64}' "$base.linux-$arch.digest" || { echo "::error::$image $arch has no digest"; exit 1; }
+            done
+          done
+          echo "all images passed; dry run: $DRY_RUN" | tee -a "$GITHUB_STEP_SUMMARY"
 
-      # Download each platform's digest by exact name. A glob such as
-      # `digests-${{ matrix.image }}-*` is unsafe: for image=scanner it also
-      # matches digests-scanner-extended-*, which put 4 digests into the
-      # scanner manifest (run 46431826151).
+  publish:
+    name: Sign and publish
+    needs: [prepare, secrets, build, gate]
+    if: ${{ needs.prepare.outputs.dry_run == 'false' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      packages: write # indexes, signatures, tags
+      id-token: write # keyless cosign signature
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+    steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: digests-${{ matrix.image }}-amd64
-          path: /tmp/digests
-
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: digests-${{ matrix.image }}-arm64
-          path: /tmp/digests
+          pattern: record-*
+          path: ${{ runner.temp }}/records
+          merge-multiple: true
 
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          cosign-release: ${{ env.COSIGN_VERSION }}
 
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
@@ -217,28 +360,126 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Create multi-platform tags
-        working-directory: /tmp/digests
-        env:
-          NAME: ${{ env.REGISTRY }}/codehardener-${{ matrix.image }}
-          VERSION: ${{ steps.tag.outputs.version }}
+      # The joined index is pushed by digest, without a tag: it gets its tags after the signature.
+      - name: Join the two platforms of each image
         run: |
-          SOURCES=()
-          for d in *; do SOURCES+=("${NAME}@sha256:${d}"); done
-          if [ "${#SOURCES[@]}" -ne 2 ]; then echo "::error::expected 2 platform digests, found ${#SOURCES[@]}"; exit 1; fi
-          docker buildx imagetools create \
-            --annotation "index:org.opencontainers.image.source=${SOURCE_URL}" \
-            --annotation "index:org.opencontainers.image.version=${VERSION}" \
-            --annotation "index:org.opencontainers.image.licenses=Apache-2.0" \
-            -t "${NAME}:${VERSION}" -t "${NAME}:latest" \
-            "${SOURCES[@]}"
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/dist"
+          for image in $IMAGES; do
+            name="$REGISTRY/codehardener-$image"
+            records="$RUNNER_TEMP/records/codehardener-$image"
+            layout="$RUNNER_TEMP/index-$image"
+            mkdir -p "$layout/blobs/sha256"
+            docker buildx imagetools create --dry-run \
+              --annotation "index:org.opencontainers.image.source=${SOURCE_URL}" \
+              --annotation "index:org.opencontainers.image.version=${VERSION}" \
+              --annotation "index:org.opencontainers.image.licenses=Apache-2.0" \
+              "$name@$(cat "$records.linux-amd64.digest")" "$name@$(cat "$records.linux-arm64.digest")" > "$layout/raw.json"
+            platforms=$(jq -r '[.manifests[].platform | select(.os != "unknown") | "\(.os)/\(.architecture)"] | sort | join(" ")' "$layout/raw.json")
+            [ "$platforms" = "linux/amd64 linux/arm64" ] || { echo "::error::$image has the platforms '$platforms'"; exit 1; }
+            sum=$(sha256sum "$layout/raw.json" | cut -d' ' -f1)
+            size=$(stat -c %s "$layout/raw.json")
+            mv "$layout/raw.json" "$layout/blobs/sha256/$sum"
+            echo '{"imageLayoutVersion":"1.0.0"}' > "$layout/oci-layout"
+            jq -n --arg digest "sha256:$sum" --argjson size "$size" \
+              '{schemaVersion: 2, manifests: [{mediaType: "application/vnd.oci.image.index.v1+json", digest: $digest, size: $size}]}' > "$layout/index.json"
+            docker run --rm -v "$layout:/image:ro" -v "$HOME/.docker/config.json:/auth.json:ro" "$SKOPEO" \
+              copy --multi-arch index-only --preserve-digests --retry-times 3 --authfile /auth.json oci:/image "docker://$name@sha256:$sum"
+            echo "$name@sha256:$sum" > "$RUNNER_TEMP/dist/codehardener-$image.image-digest.txt"
+          done
+          cat "$RUNNER_TEMP"/dist/*.image-digest.txt
 
-      - name: Print pushed digest
+      # Each call is tried again on the same digest when Sigstore fails for a moment, as in the
+      # shared tool-release workflow. Nothing is rebuilt or pushed again.
+      - name: Sign each digest, attest its SBOMs, and verify both
         env:
-          NAME: ${{ env.REGISTRY }}/codehardener-${{ matrix.image }}
-          VERSION: ${{ steps.tag.outputs.version }}
+          RETRY_DELAYS: "30 60 120"
         run: |
-          docker buildx imagetools inspect "${NAME}:${VERSION}"
-          DIGEST=$(docker buildx imagetools inspect "${NAME}:${VERSION}" --format '{{json .Manifest}}' | jq -r .digest)
-          echo "pushed ${NAME}:${VERSION} (and :latest) digest ${DIGEST}"
-          echo "| \`${NAME}:${VERSION}\` | \`${DIGEST}\` |" >> "$GITHUB_STEP_SUMMARY"
+          set -euo pipefail
+          with_retry() {
+            local label="$1" d status
+            shift
+            for d in $RETRY_DELAYS; do
+              if "$@"; then return 0; fi
+              echo "::warning::$label failed; trying the same digest again in ${d}s"
+              sleep "$d"
+            done
+            "$@" || { status=$?; echo "::error::$label failed on every attempt"; return "$status"; }
+          }
+          quiet() { "$@" > /dev/null; }
+          signer=(--certificate-identity "https://github.com/${GITHUB_WORKFLOW_REF}"
+                  --certificate-oidc-issuer https://token.actions.githubusercontent.com)
+          for image in $IMAGES; do
+            ref=$(cat "$RUNNER_TEMP/dist/codehardener-$image.image-digest.txt")
+            with_retry "cosign sign $image" cosign sign --yes "$ref"
+            for arch in amd64 arm64; do
+              with_retry "cosign attest $image $arch" cosign attest --yes --type spdxjson \
+                --predicate "$RUNNER_TEMP/records/codehardener-$image-$VERSION.linux-$arch.spdx.json" "$ref"
+            done
+            with_retry "cosign verify $image" quiet cosign verify "$ref" "${signer[@]}"
+            with_retry "cosign verify-attestation $image" quiet cosign verify-attestation "$ref" --type spdxjson "${signer[@]}"
+            echo "signed and verified $ref"
+          done
+
+      - name: Checksums
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/dist"
+          for image in $IMAGES; do
+            name="codehardener-$image"
+            cp "$RUNNER_TEMP/records/$name-$VERSION".linux-{amd64,arm64}.spdx.json .
+            sha256sum "$name.image-digest.txt" "$name-$VERSION".linux-{amd64,arm64}.spdx.json > "$name.SHA256SUMS"
+            sha256sum -c "$name.SHA256SUMS"
+          done
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-assets
+          path: ${{ runner.temp }}/dist/*
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Set the release tags
+        run: |
+          set -euo pipefail
+          for image in $IMAGES; do
+            name="$REGISTRY/codehardener-$image"
+            ref=$(cat "$RUNNER_TEMP/dist/codehardener-$image.image-digest.txt")
+            docker buildx imagetools create -t "$name:$VERSION" -t "$name:latest" "$ref"
+            for tag in "$VERSION" latest; do
+              got=$(docker buildx imagetools inspect "$name:$tag" --format '{{.Manifest.Digest}}')
+              [ "$name@$got" = "$ref" ] || { echo "::error::$name:$tag is $got, not the signed digest"; exit 1; }
+            done
+            echo "| \`$name:$VERSION\` | \`${ref#*@}\` |" >> "$GITHUB_STEP_SUMMARY"
+          done
+
+  assets:
+    name: Attach the records to the release
+    needs: [prepare, publish]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write # release page and its files
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-assets
+          path: ${{ runner.temp }}/dist
+
+      - name: Attach SBOMs, digests and checksums
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: v${{ needs.prepare.outputs.version }}
+        run: |
+          set -euo pipefail
+          if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            # No page yet: make it with this version's section of CHANGELOG.md.
+            awk -v head="## ${TAG#v} " 'index($0, head) == 1 { on = 1; next } on && /^## / { exit } on' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+            [ -s "$RUNNER_TEMP/notes.md" ] || { echo "::error::CHANGELOG.md has no section for ${TAG#v}"; exit 1; }
+            gh release create "$TAG" --verify-tag --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md" --repo "$GITHUB_REPOSITORY"
+          fi
+          gh release upload "$TAG" "$RUNNER_TEMP"/dist/* --clobber --repo "$GITHUB_REPOSITORY"

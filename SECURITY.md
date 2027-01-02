@@ -588,6 +588,19 @@ run. The non-major development fixes (`@grpc/grpc-js`, `brace-expansion`, `sourc
 
 ---
 
+### 10.4 Published container images
+
+From 0.5.0 on, `.github/workflows/release-images.yml` does this for every image it publishes, on linux/amd64 and linux/arm64:
+
+- It scans the image with trivy before any of it is pushed. A HIGH or CRITICAL finding that has a fix stops the release of all images (`scripts/check-image-scan.mjs`). Findings without a fix are printed in the run and do not stop it.
+- An exception is one entry per advisory, package and image in `.github/image-scan-acceptances.json`, with a reason and an end date at most 90 days later. An expired or incomplete entry stops the release.
+- It signs the digest with cosign (keyless, GitHub's identity for the workflow and the tag), attests an SBOM per platform, and verifies both before it sets the version tag and `latest`.
+- `backend/src/release-images-workflow.test.ts` fails if an image lacks the scan, the signature or the SBOM, or if something can be pushed before the scan.
+
+**Images up to 0.4.0 were published without this scan and without a signature.** They do not get one later; use 0.5.0 or newer. How to check an image: [Installation guide](docs/INSTALL.md#check-the-signature-of-an-image). What the scan does not see: [docs/SECURITY-ACCEPTED-RISK.md](docs/SECURITY-ACCEPTED-RISK.md).
+
+---
+
 ## 11. Compliance Alignment
 
 ### 11.1 SOC 2 Type II Preparation
