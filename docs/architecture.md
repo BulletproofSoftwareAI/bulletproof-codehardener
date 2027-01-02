@@ -487,7 +487,7 @@ Next.js 16 App Router with 26 pages and 17 reusable components.
 
 - React Query hooks defined in `useApi.ts` (514 lines)
 - Dev mode auth (`NEXT_PUBLIC_DEV_MODE=true` at build time only): the dashboard sends `X-User-Id: dev@codehardener.local`, which the backend honours only with `CODEHARDENER_DEV_HEADER_AUTH=1` outside production; otherwise the dashboard signs in with a JWT
-- `NEXT_PUBLIC_*` env vars must be build args, not runtime env
+- The API address is read at start (`DASHBOARD_API_URL`, `dashboard/src/lib/api-url.ts`) and reaches the browser as `<html data-api-url>`; other `NEXT_PUBLIC_*` env vars must be build args, not runtime env
 
 ## Backend API
 

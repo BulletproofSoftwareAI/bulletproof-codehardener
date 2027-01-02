@@ -1,6 +1,6 @@
 // API client for Code Hardener Dashboard
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
+import { apiBaseUrl } from './api-url';
 
 // Convert snake_case keys to camelCase recursively
 function snakeToCamel(str: string): string {
@@ -56,7 +56,7 @@ async function getAuthToken(): Promise<string | null> {
 export async function api<T>(endpoint: string, options: ApiOptions = {}): Promise<T> {
   const { params, ...fetchOptions } = options;
 
-  let url = `${API_BASE_URL}${endpoint}`;
+  let url = `${apiBaseUrl()}${endpoint}`;
 
   // Add query parameters
   if (params) {
@@ -531,13 +531,13 @@ export const notificationsApi = {
 // Badges endpoints
 export const badgesApi = {
   getUrl: (projectId: string) =>
-    `${API_BASE_URL}/badges/${projectId}`,
+    `${apiBaseUrl()}/badges/${projectId}`,
 
   getMarkdown: (projectId: string) =>
-    `[![Security Score](${API_BASE_URL}/badges/${projectId})](${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3001'}/projects/${projectId})`,
+    `[![Security Score](${apiBaseUrl()}/badges/${projectId})](${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3001'}/projects/${projectId})`,
 
   getHtml: (projectId: string, projectName: string) =>
-    `<a href="${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3001'}/projects/${projectId}"><img src="${API_BASE_URL}/badges/${projectId}" alt="Security Score - ${projectName}"></a>`,
+    `<a href="${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3001'}/projects/${projectId}"><img src="${apiBaseUrl()}/badges/${projectId}" alt="Security Score - ${projectName}"></a>`,
 };
 
 // Billing endpoints

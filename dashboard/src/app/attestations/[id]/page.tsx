@@ -22,6 +22,7 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import { cn, formatDateTime, formatDate } from '@/lib/utils';
+import { apiBaseUrl } from '@/lib/api-url';
 import { ScoreGauge } from '@/components/ScoreGauge';
 import { attestationsApi } from '@/lib/api';
 import { AttestedLeftOutCard } from '@/components/AttestedLeftOut';
@@ -327,7 +328,7 @@ export default function AttestationDetailPage() {
               const token = localStorage.getItem('auth_token');
               const headers: Record<string, string> = {};
               if (token) headers['Authorization'] = `Bearer ${token}`;
-              const apiBase = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
+              const apiBase = apiBaseUrl();
               const resp = await fetch(`${apiBase}/attestations/${attestation.id}/bundle`, { headers });
               if (!resp.ok) throw new Error(resp.statusText);
               const blob = await resp.blob();
