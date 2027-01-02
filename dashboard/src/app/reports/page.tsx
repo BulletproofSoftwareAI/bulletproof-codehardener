@@ -14,6 +14,7 @@ import {
   Loader2,
 } from 'lucide-react';
 import { cn, formatRelativeTime } from '@/lib/utils';
+import { apiBaseUrl } from '@/lib/api-url';
 import { Pagination } from '@/components/Pagination';
 import { EmptyState } from '@/components/EmptyState';
 import { reportsApi, projectsApi } from '@/lib/api';
@@ -136,7 +137,7 @@ export default function ReportsPage() {
 
   const handleDownload = (report: Report) => {
     if (report.fileUrl) {
-      const apiBase = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
+      const apiBase = apiBaseUrl();
       window.open(`${apiBase}/reports/${report.id}/download`, '_blank');
     }
   };

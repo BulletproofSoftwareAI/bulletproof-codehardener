@@ -24,20 +24,19 @@ cp .env.example .env
 # INTERNAL_API_KEY, N8N_API_KEY, N8N_PASSWORD, DD_SECRET_KEY and DD_AES_KEY
 # (docker compose does not start without them).
 
-# 2. Start the core services (pulls the published backend and scanner images,
-#    builds the dashboard locally)
+# 2. Start the core services (pulls the published images)
 docker compose up -d
 
 # 3. Verify
 ./scripts/verify-e2e.sh
 ```
 
-**The dashboard is built on your machine.** Its image is not published: the backend
-URL it calls (`NEXT_PUBLIC_API_URL`, from your `BACKEND_PORT`) is fixed when the image
-is built. Since 0.2.3 it is built with Next.js 16.5.0, which carries the fix for the
-critical React advisory [GHSA-xqc2-xf4c-x3h3](https://github.com/advisories/GHSA-xqc2-xf4c-x3h3).
-`docker compose up -d` builds it from `dashboard/` (about 2 minutes). If you would
-rather not build or run it, start every other service by name
+**The dashboard reads the API address when it starts.** By default that is
+`http://localhost:<BACKEND_PORT>/api/v1`. If you open the dashboard from another computer,
+set `DASHBOARD_API_URL` in `.env` to the address the browser can reach (and `BIND_ADDR` and
+`CORS_ORIGIN` to match), and run `docker compose up -d`. An address that is not usable stops the dashboard with the
+reason in its log. If the dashboard image cannot be pulled, Compose builds it from
+`dashboard/` (about 2 minutes). If you would rather not run it, start every other service by name
 (`docker compose up -d postgres redis backend scanner n8n init`) and use the CLI (`cli/`), the REST API
 (`http://localhost:4000/api/v1`) or the MCP server instead.
 
@@ -49,6 +48,7 @@ linux/arm64) instead of building them:
 | Image | Used by |
 |-------|---------|
 | `ghcr.io/bulletproofsoftwareai/codehardener-backend:0.4.0` | `backend` |
+| `ghcr.io/bulletproofsoftwareai/codehardener-dashboard`, from the release after 0.4.0 | `dashboard` |
 | `ghcr.io/bulletproofsoftwareai/codehardener-scanner:0.4.0` | `scanner`, `repo-runner`, `repo-egress` |
 | `ghcr.io/bulletproofsoftwareai/codehardener-scanner-extended:0.4.0` | `scanner` and `repo-runner` with the opt-in `docker-compose.scanner-extended.yml` |
 
@@ -57,6 +57,16 @@ The scanner images are large (about 12 GB unpacked), so the first pull takes a w
 `ghcr.io/bulletproofsoftwareai`) in `.env` select another release or a mirror. To build
 every image from source instead, run `docker compose build` (or `docker compose up -d
 --build`); the scanner takes about 30 minutes.
+
+**For maintainers.** `.github/workflows/release-images.yml` publishes these images when a
+version tag is pushed. A package that is new on GitHub Container Registry is private after its
+first publish, and then nobody else can pull it. Once, after the first release with
+`codehardener-dashboard`: open the organization's Packages page, the package, Package settings,
+Change visibility, Public. Then check it without being signed in:
+`docker logout ghcr.io && docker pull ghcr.io/bulletproofsoftwareai/codehardener-dashboard:<version>`.
+Before that first publish, run the image check in
+`docs/SECURITY-ACCEPTED-RISK.md` on the dashboard image; the workflow does not scan or sign images.
+Until it is public, Compose reports the failed pull and builds the dashboard instead.
 
 ### Compose stacks
 
@@ -93,7 +103,7 @@ from `.env`):
 | MCP over SSE | `http://localhost:4000/mcp/sse` | — |
 | n8n (optional) | `http://localhost:5678` | `N8N_PORT` |
 | DefectDojo (optional) | `http://localhost:8083` | `DEFECTDOJO_PORT` |
-| Dashboard (built locally) | `http://localhost:3001` | `DASHBOARD_PORT` |
+| Dashboard | `http://localhost:3001` | `DASHBOARD_PORT` |
 
 ## Required configuration
 

@@ -35,8 +35,10 @@ ENV NODE_ENV=production
 # Server-side API URL for Docker internal network
 ARG API_URL=http://backend:4000
 ENV API_URL=$API_URL
+# The API address for the browser is read when the container starts (DASHBOARD_API_URL,
+# src/lib/api-url.ts). One given here is compiled in and wins over it.
+ARG NEXT_PUBLIC_API_URL=
 # Client-side env vars must be present at build time for Next.js to inline them
-ARG NEXT_PUBLIC_API_URL=http://localhost:4000/api/v1
 ARG NEXT_PUBLIC_DEV_MODE=false
 ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
 ENV NEXT_PUBLIC_DEV_MODE=$NEXT_PUBLIC_DEV_MODE

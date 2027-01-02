@@ -252,12 +252,16 @@ curl -I http://localhost:3001
 #### Production URLs
 
 ```bash
-NEXT_PUBLIC_API_URL=https://api.yourdomain.com/api/v1
+DASHBOARD_API_URL=https://api.yourdomain.com/api/v1
 ```
 
-`NEXT_PUBLIC_API_URL` is baked into the dashboard at build time. `docker-compose.yml` passes it as a build arg
-fixed to `http://localhost:${BACKEND_PORT:-4000}/api/v1` (setting it in `.env` has no effect there);
-`docker-compose.prod.yml` builds it from `PUBLIC_BASE_URL` plus `/api/v1`.
+`DASHBOARD_API_URL` is the API address as the browser reaches it. The dashboard reads it when it starts.
+`docker-compose.yml` uses `http://localhost:${BACKEND_PORT:-4000}/api/v1` when it is not set;
+`docker-compose.prod.yml` uses `PUBLIC_BASE_URL` plus `/api/v1`; the Helm chart uses `dashboard.apiUrl`.
+It must be an `http(s)` address without sign-in details, query or fragment, or a path such as `/api/v1`. With
+anything else the dashboard does not start and says why in its log. It is shown to everyone who opens the
+dashboard. An image built with the `NEXT_PUBLIC_API_URL` build argument keeps that address and ignores
+`DASHBOARD_API_URL`.
 
 ### 4.2 Database Configuration
 

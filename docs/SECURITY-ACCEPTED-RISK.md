@@ -61,7 +61,7 @@ never accepted here.
 | Image | Release artifact? | image-risk | Blocking | Accepted (OS, no fix) |
 |---|---|---|---:|---:|
 | backend | yes | PASS (exit 0) with the trivy DB of 2026-11-19T19:04Z, built 2026-11-20 on node 22.23.5 | 0 | 0 |
-| dashboard | no (built locally; image held for GHSA-xqc2-xf4c-x3h3) | PASS (exit 0) with the trivy DB of 2026-11-19T19:04Z, built 2026-11-20 on node 22.23.5 (next 16.4.6) | 0 | 0 |
+| dashboard | yes, from the release after 0.4.0 | not measured with next 16.5.0: measure before the first publish. Earlier: PASS (exit 0) with the trivy DB of 2026-11-19T19:04Z, built 2026-11-20 on node 22.23.5 (next 16.4.6) | 0 | 0 |
 | scanner (default) | yes | PASS (exit 0) with the trivy DB of 2026-11-19T19:04Z, built 2026-11-20 with go 1.27.4 and selenium-webdriver 4.52.0 under `@axe-core/cli`. 0.2.0 as released: FAIL (exit 1), 12 blocking, with the trivy DB of 2026-11-07 (see below) | 0 | 0 |
 | scanner-extended (opt-in) | published as its own opt-in image (`codehardener-scanner-extended`), never as the scanner image | FAIL (exit 1), by design, with the trivy DB of 2026-11-19T19:04Z, built 2026-11-20 | 16 listed below (no golang.org/x/net, node-forge, body-parser, Go stdlib or zip row left) | 0 |
 | llm-runner (opt-in profile) | no (built locally under its compose profile) | PASS (exit 0) with the trivy DB of 2026-11-19T19:04Z, built 2026-11-20 on node 22.23.5 with npm removed. Before that: FAIL (exit 1), 10 blocking, all in the bundled npm 10.9.9 | 0 | 38 |

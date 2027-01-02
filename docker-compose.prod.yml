@@ -173,13 +173,14 @@ services:
       context: ./dashboard
       dockerfile: Dockerfile
       args:
-        NEXT_PUBLIC_API_URL: ${PUBLIC_BASE_URL:?Set PUBLIC_BASE_URL in .env}/api/v1
         NEXT_PUBLIC_DEV_MODE: "false"
         API_URL: http://backend:4000
     restart: unless-stopped
     environment:
       NODE_ENV: production
       API_URL: http://backend:4000
+      # The API address as the browser reaches it, read when the container starts.
+      DASHBOARD_API_URL: ${PUBLIC_BASE_URL:?Set PUBLIC_BASE_URL in .env}/api/v1
     ports:
       - "127.0.0.1:${DASHBOARD_PORT:-3001}:3000"
     depends_on:

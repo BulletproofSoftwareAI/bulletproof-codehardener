@@ -4,6 +4,22 @@ All notable changes to Code Hardener are recorded here. Versions follow
 [semver](https://semver.org/). `backend/package.json` is the single version source;
 every other manifest matches it (enforced by `backend/src/version-consistency.test.ts`).
 
+## Unreleased
+
+**Before you upgrade:** `docker compose up -d` now downloads the dashboard image. If you set
+`DASHBOARD_DEV_MODE=true` or your own dashboard build arguments, run `docker compose build dashboard` first, or
+those settings are lost.
+
+### Added
+
+- **The dashboard image is published** as `codehardener-dashboard`, like the backend and scanner images.
+- **`DASHBOARD_API_URL`** (Helm: `dashboard.apiUrl`) sets the API address that the browser uses.
+
+### Changed
+
+- **The dashboard reads the API address when it starts,** not when its image is built. An address that is not
+  usable stops the start, with the reason in the log. An image built with `NEXT_PUBLIC_API_URL` keeps its address.
+
 ## 0.4.0 — 2027-01-01: ffuf keeps protected pages, KEDA scaling removed from the Helm chart
 
 **Before you upgrade a Helm install:** the chart no longer has `scanner.keda`. If you turned it on, set the number of

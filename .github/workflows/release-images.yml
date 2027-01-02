@@ -5,16 +5,16 @@ name: Release Images
 #   ghcr.io/bulletproofsoftwareai/codehardener-backend          backend/Dockerfile
 #   ghcr.io/bulletproofsoftwareai/codehardener-scanner          backend/Dockerfile.scanner, target scanner
 #   ghcr.io/bulletproofsoftwareai/codehardener-scanner-extended backend/Dockerfile.scanner, target scanner-extended (opt-in)
+#   ghcr.io/bulletproofsoftwareai/codehardener-dashboard        dashboard/Dockerfile (reads its API address at start)
 #
 # each as :<version> (tag without the leading v) and :latest, for linux/amd64 and
 # linux/arm64. `docker-compose.yml` (and the scanner-extended override) name these
 # images, so `docker compose up -d` pulls them instead of building.
 #
+# A package that is new on GHCR is private after its first publish: make it public once
+# (docs/INSTALL.md, "For maintainers").
+#
 # NOT published:
-#   - the dashboard: the backend URL it calls (NEXT_PUBLIC_API_URL) is fixed at build
-#     time, so compose builds it locally. (Until 0.2.3 it was also held back by the
-#     critical React advisory GHSA-xqc2-xf4c-x3h3, owner ruling 2026-11-30; 0.2.3
-#     builds it with Next.js 16.5.0, which carries the fix.)
 #   - llm-runner: built locally under its compose profile (docs/AI-TRANSPORTS.md).
 #
 # Each platform is built on a runner of that architecture (arm64 on GitHub's arm64
@@ -55,7 +55,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        image: [backend, scanner, scanner-extended]
+        image: [backend, scanner, scanner-extended, dashboard]
         arch: [amd64, arm64]
         include:
           - arch: amd64
@@ -63,17 +63,25 @@ jobs:
           - arch: arm64
             runner: ubuntu-24.04-arm
           - image: backend
+            context: ./backend
             file: backend/Dockerfile
             target: production
             description: Code Hardener backend API and MCP server
           - image: scanner
+            context: ./backend
             file: backend/Dockerfile.scanner
             target: scanner
             description: Code Hardener scan worker (default scanner image)
           - image: scanner-extended
+            context: ./backend
             file: backend/Dockerfile.scanner
             target: scanner-extended
             description: Code Hardener scan worker with opt-in tools (see docs/SECURITY-ACCEPTED-RISK.md)
+          - image: dashboard
+            context: ./dashboard
+            file: dashboard/Dockerfile
+            target: runner
+            description: Code Hardener dashboard
     steps:
       # The tag arrives from the push ref or the dispatch input. It is checked
       # against a strict pattern before use, and only ever reaches a shell through
@@ -133,7 +141,7 @@ jobs:
         id: build
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
-          context: ./backend
+          context: ${{ matrix.context }}
           file: ${{ matrix.file }}
           target: ${{ matrix.target }}
           platforms: linux/${{ matrix.arch }}
@@ -175,7 +183,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        image: [backend, scanner, scanner-extended]
+        image: [backend, scanner, scanner-extended, dashboard]
     steps:
       - name: Resolve release tag
         id: tag

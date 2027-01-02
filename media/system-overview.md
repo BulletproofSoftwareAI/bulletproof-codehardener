@@ -57,14 +57,13 @@ docker compose up -d
 ./scripts/verify-e2e.sh
 ```
 
-This downloads the published backend and scanner images (the scanner is about 12 GB) and builds the dashboard on your computer. The dashboard is at http://localhost:3001 and the API at http://localhost:4000/api/v1. There is no default account: create one at the first visit. Ports are open only on your own computer by default.
+This downloads the published images (the scanner is about 12 GB); a dashboard image that cannot be downloaded is built on your computer. The dashboard is at http://localhost:3001 and the API at http://localhost:4000/api/v1. There is no default account: create one at the first visit. Ports are open only on your own computer by default.
 
 n8n comes with the stack for optional workflows; scans run without it. DefectDojo is optional.
 
 ## Known limits
 
 - Scans run one after another.
-- The dashboard image is not published, because the address of the API is fixed when it is built.
 - The Helm chart was tested on one small single-node cluster only.
 - A dismissal counts for the whole project, not for one branch.
 - More are listed in the README under "Known issues in this release".

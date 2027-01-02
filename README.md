@@ -25,8 +25,7 @@ cp .env.example .env
 # `docker compose up -d backend n8n`. (`docker compose restart` keeps the old environment;
 # compose reads .env only when it creates a container.) Until then n8n calls fail to authenticate.
 
-# 2. Start all services (pulls the published backend and scanner images from
-#    ghcr.io/bulletproofsoftwareai; builds the dashboard locally)
+# 2. Start all services (pulls the published images from ghcr.io/bulletproofsoftwareai)
 docker compose up -d
 
 # 3. Verify
@@ -34,21 +33,22 @@ docker compose up -d
 ```
 
 **What you need.** Docker with Compose v2 and git. `verify-e2e.sh` also needs bash, curl
-and jq. The first `docker compose up -d` pulls the published backend and scanner images
-(`ghcr.io/bulletproofsoftwareai/codehardener-backend` and `codehardener-scanner`, tag
-`0.4.0`, linux/amd64 and linux/arm64; the scanner is about 12 GB unpacked) and builds only
-the dashboard. `CH_VERSION` and `CH_IMAGE_REGISTRY` in `.env` select another release or a
+and jq. The first `docker compose up -d` pulls the published backend, scanner and dashboard images
+(`ghcr.io/bulletproofsoftwareai/codehardener-backend`, `codehardener-scanner` and
+`codehardener-dashboard`, tag `0.4.0`, linux/amd64 and linux/arm64; the scanner is about
+12 GB unpacked). The dashboard image exists from the release after 0.4.0; until then Compose
+builds it. `CH_VERSION` and `CH_IMAGE_REGISTRY` in `.env` select another release or a
 mirror. To build everything from source instead, run `docker compose build` first.
 Measured on 2026-11-16 on an empty Docker store (arm64, 12 CPUs): backend 2 min (523 MB),
 dashboard 2 min (309 MB), scanner 32 min (12.1 GB); with the build cache the Docker store
 held 58 GB after a from-source start, so allow 70 GB of disk for that path.
 
-**The dashboard is built on your machine.** Its image is not published: the backend
-URL it calls (`NEXT_PUBLIC_API_URL`, from your `BACKEND_PORT`) is fixed when the image
-is built. Since 0.2.3 it is built with Next.js 16.5.0, which carries the fix for the
-critical React advisory [GHSA-xqc2-xf4c-x3h3](https://github.com/advisories/GHSA-xqc2-xf4c-x3h3).
-`docker compose up -d` builds it from `dashboard/` (about 2 minutes). If you would
-rather not build or run it, start every other service by name
+**The dashboard reads the API address when it starts.** By default that is
+`http://localhost:<BACKEND_PORT>/api/v1`. If you open the dashboard from another computer,
+set `DASHBOARD_API_URL` in `.env` to the address the browser can reach (and `BIND_ADDR` and
+`CORS_ORIGIN` to match), and run `docker compose up -d`. An address that is not usable stops the dashboard with the
+reason in its log. If the dashboard image cannot be pulled, Compose builds it from
+`dashboard/` (about 2 minutes). If you would rather not run it, start every other service by name
 (`docker compose up -d postgres redis backend scanner n8n init`) and use the CLI (`cli/`), the REST API
 (`http://localhost:4000/api/v1`) or the MCP server instead.
 
@@ -1159,8 +1159,8 @@ Opt in only after reading the extended image's section of
   - The dashboard's server-side `/api` proxy reaches the backend through a Service named
     `backend` (`dashboard.backendAlias`), because the proxy target is fixed when the
     dashboard image is built. Measured on k3s: the proxy answered 500 without it and 200
-    with it. The browser's own API calls still go to the host the image was built with
-    (`NEXT_PUBLIC_API_URL`), through the Ingress, which is untested.
+    with it. The browser's own API calls go to `dashboard.apiUrl`, which the pod reads when it
+    starts; through the Ingress this is untested.
 - **cargo-audit has no arm64 build**, so it errors on arm64 images.
 - **A dismissal applies to the whole project, not to one branch.** A finding dismissed in
   a scan of one branch is carried to the next scan of any branch of the same project
@@ -1233,8 +1233,9 @@ To upgrade a Docker Compose install:
 
 ```bash
 git pull                                  # or check out the release tag
-docker compose pull backend scanner      # published images for the CH_VERSION in docker-compose.yml / .env
-docker compose build dashboard           # the dashboard image is not published yet (see Quick Start)
+docker compose pull backend scanner dashboard   # published images for the CH_VERSION in docker-compose.yml / .env
+# only with DASHBOARD_DEV_MODE=true or your own dashboard build arguments, instead of pulling it:
+#   docker compose build dashboard
 # apply any new SQL migrations listed in CHANGELOG.md, in numeric order:
 docker compose exec -T postgres psql -U codehardener -d codehardener < postgres/migrations/NNN_name.sql
 docker compose up -d
