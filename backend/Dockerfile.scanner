@@ -78,7 +78,8 @@ RUN npm run build
 #
 # Which binaries go where: all 17 are built here; the `scanner-base` stage copies
 # the 14 that scan clean, `scanner-extended` copies grype, dockle and poutine
-# (module advisories with no compatible fix today -- see floors.txt). dalfox left
+# (dockle has advisories without a fix; grype and poutine scan clean since their
+# 2026-12 versions, but stay there -- see floors.txt). dalfox left
 # this stage on 2026-11-20: dalfox 3 is a Rust rewrite, installed as a
 # checksum-pinned release binary (step 74).
 #
@@ -387,7 +388,7 @@ RUN pip3 install --no-cache-dir locust --break-system-packages
 # ==========================================
 
 # 16. Newman - Postman CLI for API testing -- scanner-extended image only
-# (@faker-js/faker 5.5.3 and node-forge 1.4.0, no compatible fix). Installed by
+# (@faker-js/faker 5.5.3 and node-forge 1.4.5 still have advisories). Installed by
 # the `scanner-extended` stage at the end of this file, from its own lockfile.
 
 # 17. Pact - Contract testing
@@ -1187,7 +1188,7 @@ RUN H="$(gem contents license_finder -v 7.2.1 | grep '/bin/license_finder_pip.py
 #
 # KNOWN, UNRESOLVED (disclosed in docs/SECURITY-ACCEPTED-RISK.md): faker 5.5.3,
 # reachable only through postman-collection's dynamic-variable table, and
-# node-forge CVE-2026-85393, which affects every release up to 1.4.0 (no fix).
+# node-forge CVE-2026-85393, which affects every release up to 1.4.0.
 # Even postman-collection 5.3.1 still pins faker 5.5.3; there is no in-repo fix.
 #
 # `newman-reporter-htmlextra` is not installed: scanners/newman.ts only uses the
