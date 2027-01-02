@@ -1,6 +1,18 @@
 {
-  "name": "Branch Create → Code Hardener Lightweight Scan",
+  "name": "Example: Branch Create → Code Hardener scanner call (does not scan the branch)",
   "nodes": [
+    {
+      "parameters": {
+        "content": "## Example only\nThis workflow does **not** check out or scan the new branch's code, and it stores no findings. It shows the event filter and one scanner call.\n\nThe backend it calls has no scanner programs and no copy of the code. To scan a branch, start a scan in Code Hardener.",
+        "height": 260,
+        "width": 620
+      },
+      "id": "note-example-only",
+      "name": "Example only",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [240, -100]
+    },
     {
       "parameters": {
         "httpMethod": "POST",

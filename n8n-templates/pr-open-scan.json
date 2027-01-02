@@ -1,6 +1,18 @@
 {
-  "name": "Pull Request Open → Code Hardener Full Scan",
+  "name": "Example: Pull Request Open → Code Hardener scanner calls (does not scan the PR)",
   "nodes": [
+    {
+      "parameters": {
+        "content": "## Example only\nThis workflow does **not** check out or scan the pull request's code, and it stores no findings. It shows the event filter and one call per scanner.\n\nThe backend it calls has no scanner programs and no copy of the code, and the webhook answers with the first scanner's result only. To scan a branch, start a scan in Code Hardener.",
+        "height": 260,
+        "width": 620
+      },
+      "id": "note-example-only",
+      "name": "Example only",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [240, -100]
+    },
     {
       "parameters": {
         "httpMethod": "POST",
@@ -23,7 +35,7 @@
             {
               "id": "is-opened-or-synced",
               "leftValue": "={{$json.body?.action || $json.action}}",
-              "rightValue": "opened,reopened,synchronize",
+              "rightValue": "^(opened|reopened|synchronize)$",
               "operator": { "type": "string", "operation": "regex" }
             }
           ],
@@ -39,7 +51,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const body = $json.body || $json;\nconst pr = body.pull_request || {};\nconst projectId = body.repository?.full_name || pr.base?.repo?.full_name || 'unknown';\nconst branch = pr.head?.ref || 'unknown';\nconst userId = pr.user?.login || body.sender?.login || 'system';\n\nreturn {\n  scanId: `pr-${projectId.replace(/[^a-z0-9]/gi,'_')}-${pr.number || 0}-${Date.now()}`,\n  projectId,\n  userId,\n  scanner: 'all',\n  branch,\n  profile: 'full',\n  pr_number: pr.number,\n  trigger: 'git.pr_open'\n};"
+        "jsCode": "const input = $input.first().json;\nconst body = input.body || input;\nconst pr = body.pull_request || {};\nconst projectId = body.repository?.full_name || pr.base?.repo?.full_name || 'unknown';\nconst branch = pr.head?.ref || 'unknown';\nconst userId = pr.user?.login || body.sender?.login || 'system';\nconst scanId = `pr-${projectId.replace(/[^a-z0-9]/gi,'_')}-${pr.number || 0}-${Date.now()}`;\n\n// The execute route runs one scanner per call: one item per scanner of the 'pr' profile.\nconst scanners = ['gitleaks', 'trivy', 'opengrep', 'eslint-security', 'bandit', 'ruff', 'oxlint'];\n\nreturn scanners.map((scanner) => ({\n  json: { scanId, projectId, userId, scanner, branch, profile: 'pr', pr_number: pr.number, trigger: 'git.pr_open' },\n}));"
       },
       "id": "normalize-pr",
       "name": "Normalize PR payload",
@@ -63,8 +75,8 @@
         "jsonBody": "={{ JSON.stringify($json) }}",
         "options": { "timeout": 120000 }
       },
-      "id": "call-full-scan",
-      "name": "Execute full scan",
+      "id": "call-pr-scan",
+      "name": "Execute PR scanners",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [900, 200]
@@ -73,7 +85,7 @@
   "connections": {
     "Webhook (pull_request)": { "main": [[{ "node": "Only opened/reopened/sync", "type": "main", "index": 0 }]] },
     "Only opened/reopened/sync": { "main": [[{ "node": "Normalize PR payload", "type": "main", "index": 0 }], []] },
-    "Normalize PR payload": { "main": [[{ "node": "Execute full scan", "type": "main", "index": 0 }]] }
+    "Normalize PR payload": { "main": [[{ "node": "Execute PR scanners", "type": "main", "index": 0 }]] }
   },
   "settings": { "executionOrder": "v1" },
   "active": false

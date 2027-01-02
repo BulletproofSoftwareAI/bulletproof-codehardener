@@ -106,24 +106,6 @@ permanently `not_recorded`. Wired end to end this increment:
   ever carries a path, an account hint or a deployment id, this exception no longer describes what
   crosses.
 
-## Known adjacent, NOT covered by this exception
-
-The response envelope also carries **`argv`** on both success and failure, and `argv` contains
-`MCP_CONFIG_FILE` — an **absolute host path**. That crossing **predates** this exception and is
-outside its scope; it is allowlisted in the tripwire so the arm fails for *new* crossings rather than
-an old one. Recorded here rather than silently blessed: it is an open §4(d.2) question for the
-operator, not a decided one.
-
-## Not yet wired (honest gap, not part of the exception)
-
-`llm-vuln-scan`, `llm-triage` and `llm-patch` route through `runBoundedAgent` and therefore already
-*receive* `AgentResult.resolvedModel`, but do not yet write it into their stage `evidence.modelUsed`
-— those stages fan out over several agent calls and need the same sorted-join collapse
-`llm-verifier`'s `observedModel()` uses. They continue to record `not_recorded`, which remains true
-rather than false. The **direct-API** path in `llm-agent.ts` likewise leaves the field undefined:
-`api.anthropic.com` does echo a model per response, but that loop's eight return sites do not thread
-one. Both are mechanical follow-ups; neither is a disclosure question.
-
 ## Review date
 
 **2026-11-17** (3 months), or immediately on any request to add a second field to the envelope.

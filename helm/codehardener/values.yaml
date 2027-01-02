@@ -79,33 +79,6 @@ scanner:
   # (3.4x the largest measured peak of 5 full-profile scans at once, 705, README, measured when the
   # scan worker ran 5 jobs; it now runs one scan at a time); give the nodes that run
   # the scanner a podPidsLimit of at least that.
-  # KEDA autoscaling based on BullMQ queue depth.
-  #
-  # OFF by default, because as shipped it cannot see scan jobs. Every scan is
-  # enqueued with a BullMQ priority (addScanJob in
-  # backend/src/services/queue/scan.queue.ts: quick 1, standard 2, others 3), and
-  # BullMQ keeps prioritized jobs in the sorted set `bull:scans:prioritized`, not
-  # in the list `bull:scans:wait` (measured 2026-11-13, bullmq 5.81.2). KEDA's
-  # `redis` trigger reads a list length only, so the trigger below reads 0 while
-  # scans wait, and with minReplicaCount 0 the scanner would never start.
-  # With keda.enabled false the Deployment runs scanner.replicaCount pods.
-  # Enable it only together with a trigger that counts the prioritized set, or
-  # after removing the priority from addScanJob.
-  keda:
-    enabled: false
-    minReplicaCount: 0
-    maxReplicaCount: 20
-    pollingInterval: 15
-    cooldownPeriod: 300
-    triggers:
-      - type: redis
-        metadata:
-          # BullMQ's waiting list for the scan queue: `bull` is BullMQ's default key
-          # prefix and `scans` is the queue name (`new Queue('scans', ...)` in
-          # backend/src/services/queue/scan.queue.ts). Keep the two in step. It
-          # holds only jobs added WITHOUT a priority (see above).
-          listName: "bull:scans:wait"
-          listLength: "5"
   # gVisor runtime class for sandbox isolation
   runtimeClassName: gvisor
   # Pod-level security context. 1001 is the image's `scanner` user and group

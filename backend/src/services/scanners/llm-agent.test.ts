@@ -1577,3 +1577,34 @@ describe('REQ-SB-SEC-066 (CISO N-2) — [ENV_REF:NAME] emits the normalized name
     expect(redactSecrets('db-password=$DB_PASSWORD')).toBe('db-password=[ENV_REF:DB_PASSWORD]');
   });
 });
+
+describe('NFR-SB-O001: the direct API path reports the model that answered', () => {
+  const from = (response: ReturnType<typeof apiText> | ReturnType<typeof apiToolUse>, model?: string) => ({
+    ...response, json: async () => ({ ...(await response.json()), ...(model === undefined ? {} : { model }) }),
+  });
+  const run = async (maxIterations = 3) => runBoundedAgent({
+    systemPrompt: 's', userPrompt: 'u', model: 'asked-for', targetDir: await makeFixture(), maxIterations,
+  });
+
+  it('is the model of the response, not the one asked for', async () => {
+    mockFetch.mockResolvedValueOnce(from(apiText('done'), 'served-a'));
+    expect((await run()).resolvedModel).toBe('served-a');
+  });
+
+  it('names every model when the loop was served by two', async () => {
+    mockFetch.mockResolvedValueOnce(from(apiToolUse('list_files', {}), 'served-b')).mockResolvedValueOnce(from(apiText('done'), 'served-a'));
+    expect((await run()).resolvedModel).toBe('served-a, served-b');
+  });
+
+  it('is kept when the loop then fails or runs out of iterations', async () => {
+    mockFetch.mockResolvedValueOnce(from(apiToolUse('list_files', {}), 'served-a')).mockRejectedValueOnce(new Error('down'));
+    expect(await run()).toMatchObject({ stopReason: 'error', resolvedModel: 'served-a' });
+    mockFetch.mockResolvedValue(from(apiToolUse('list_files', {}), 'served-a'));
+    expect(await run(1)).toMatchObject({ stopReason: 'max_iterations', resolvedModel: 'served-a' });
+  });
+
+  it('is absent when no response named one', async () => {
+    mockFetch.mockResolvedValueOnce(from(apiText('done')));
+    expect(await run()).not.toHaveProperty('resolvedModel');
+  });
+});

@@ -19,6 +19,7 @@ import { randomBytes } from 'node:crypto';
 import { db } from '../../db/client.js';
 import { sql } from 'drizzle-orm';
 import { createLogger } from '../../utils/logger.js';
+import { observedModel } from '../../utils/observed-model.js';
 import { env, llmVerifyEnabled } from '../../config/env.js';
 import { llmNoTransportHint, llmTransportSkip, resolveLlmTransport } from './llm-transport.js';
 import {
@@ -839,27 +840,6 @@ function observedTransport(
   if (observed.size === 0) return undefined;
   if (observed.size > 1) return 'mixed';
   return [...observed][0];
-}
-
-/**
- * NFR-SB-O001. Collapse the model ids the transport reported back into the single
- * value `ScanEvidence.modelUsed` carries.
- *
- * `undefined` when nothing was observed — meaning NOT RECORDED. It is deliberately
- * not `env.LLM_VERIFY_MODEL`: the paths that observe nothing (a throw before any
- * response, a bridge older than the SEC-028 §4(d.2) model-only exception, an init
- * frame that named no model) are exactly the paths where the model that ran is
- * unknown, and naming the requested one there is the false record NFR-SB-O001
- * exists to remove.
- *
- * Two or more distinct ids are recorded as ALL of them, sorted and comma-joined,
- * rather than collapsed to one. It is not expected — every call in a batch requests
- * the same model — but picking one would name a model that half the calls did not
- * use, and dropping to `undefined` would discard a real observation.
- */
-function observedModel(observed: ReadonlySet<string>): string | undefined {
-  if (observed.size === 0) return undefined;
-  return [...observed].sort().join(', ');
 }
 
 /**

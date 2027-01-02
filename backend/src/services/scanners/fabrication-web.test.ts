@@ -117,8 +117,8 @@ beforeEach(() => {
 
 // ─── ffuf ────────────────────────────────────────────────────────────────────
 describe('ffuf results', () => {
-  // ffuf 2.3.0 in the scanner image against loopback servers, run with the
-  // adapter's argv (`-ac`): __fixtures__/ffuf/ffuf-<case>-ac.{json,stderr}.
+  // ffuf 2.3.0 in the scanner image against loopback servers, run with the argv
+  // the adapter had then (`-ac`; catch-all answers now: ffuf.catch-all.test.ts): __fixtures__/ffuf/ffuf-<case>-ac.{json,stderr}.
   //   catchall  every path 200 with one body, plus a real /admin page
   //   normal    404 except /admin
   //   closed    nothing listening
@@ -147,18 +147,9 @@ describe('ffuf results', () => {
     ]);
     expect(r.findings[0].description).toContain('Content-Type: text/html.');
     expect(r.findings[0].metadata).toMatchObject({ contentType: 'text/html', statusCode: 200 });
-    // Captured before `-ac`: ffuf did not calibrate, so the run is not complete.
-    expect(r.skipReason).toBe('analysis_incomplete');
-    expect(r.skipHint).toContain('did not auto-calibrate');
   });
 
-  it('runs ffuf with auto-calibration (-ac)', async () => {
-    await real('normal');
-    const call = state.calls.find((c) => c.file === 'ffuf');
-    expect(call?.args).toContain('-ac');
-  });
-
-  it('a catch-all server (every path 200) -> only the real page, covered (calibrated)', async () => {
+  it('a catch-all server (every path 200) -> only the real page, covered', async () => {
     const r = await real('catchall');
     expect(r.findings.map((f) => f.metadata?.path)).toEqual(['/admin']);
     expect(classify(r)).toBe('covered');

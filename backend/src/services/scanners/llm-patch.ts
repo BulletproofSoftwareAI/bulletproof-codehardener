@@ -24,6 +24,7 @@
 import { db } from '../../db/client.js';
 import { sql } from 'drizzle-orm';
 import { createLogger } from '../../utils/logger.js';
+import { modelUsedEvidence } from '../../utils/observed-model.js';
 import { env, llmVerifyEnabled } from '../../config/env.js';
 import { llmNoTransportHint, llmTransportSkip } from './llm-transport.js';
 import {
@@ -291,7 +292,7 @@ export interface PatchStageResult {
   coverage: ScannerResult;
 }
 
-function buildCoverage(result: PatchStageResult, durationMs: number): ScannerResult {
+function buildCoverage(result: PatchStageResult, durationMs: number, models: ReadonlySet<string>): ScannerResult {
   const degraded = result.failed > 0 || result.unattempted > 0;
   const base: ScannerResult = {
     scanner: 'llm-patch',
@@ -299,6 +300,8 @@ function buildCoverage(result: PatchStageResult, durationMs: number): ScannerRes
     findings: [],
     duration: durationMs,
     skipped: degraded,
+    // NFR-SB-O001: what answered, never what was configured. Absent when nothing was observed.
+    ...(models.size > 0 ? { evidence: modelUsedEvidence(models) } : {}),
   };
   if (!degraded) return base;
   const ids = result.failures.map((f) => f.findingId).slice(0, 5).join(', ');
@@ -320,6 +323,8 @@ export async function generateCandidatePatches(
   sharedBudget?: ScanTokenBudget,
 ): Promise<PatchStageResult> {
   const startTime = Date.now();
+  /** NFR-SB-O001: the models this stage's calls ran on, as the transport reported them. */
+  const models = new Set<string>();
   const result: PatchStageResult = {
     generated: 0, noPatchProposed: 0, failed: 0, unattempted: 0, failures: [],
     coverage: { scanner: 'llm-patch', success: true, findings: [], duration: 0, skipped: false },
@@ -449,6 +454,7 @@ export async function generateCandidatePatches(
         // intermittent bridge fault. The context is loop-invariant by construction.
         auditContext,
       });
+      if (agent.resolvedModel) models.add(agent.resolvedModel);
       if (agent.stopReason === 'error') {
         // G-5 (MISSION LAW). This used to be a bare `continue`. The finding then had
         // no candidate_patches row — byte-for-byte the same observable state as a
@@ -485,7 +491,7 @@ export async function generateCandidatePatches(
       result.generated++;
     }
 
-    result.coverage = buildCoverage(result, Date.now() - startTime);
+    result.coverage = buildCoverage(result, Date.now() - startTime, models);
     if (result.coverage.skipped) {
       logger.warn(
         { scanId, ...result, budgetExhausted: budget.exhausted },
@@ -528,6 +534,7 @@ export async function generateCandidatePatches(
         'llm-patch threw and returned a partial result — verified findings from this scan may have ' +
         'no candidate patch for reasons unrelated to their patchability.',
       error: redactSecrets(message).slice(0, 500),
+      ...(models.size > 0 ? { evidence: modelUsedEvidence(models) } : {}),
     };
     // REQ-SB-SEC-028 — "…before persistence, reporting OR LOGGING". The line above
     // redacted for PERSISTENCE and this one logged the same `message` raw, so the

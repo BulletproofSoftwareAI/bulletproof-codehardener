@@ -26,6 +26,7 @@
 import { db } from '../../db/client.js';
 import { sql } from 'drizzle-orm';
 import { createLogger } from '../../utils/logger.js';
+import { modelUsedEvidence } from '../../utils/observed-model.js';
 import { env, llmVerifyEnabled } from '../../config/env.js';
 import { llmNoTransportHint, llmTransportSkip } from './llm-transport.js';
 import {
@@ -497,6 +498,7 @@ async function voteOnFinding(
   votes: number,
   budget: ScanTokenBudget,
   auditContext: BridgeAuditContext,
+  models: Set<string>,
 ): Promise<MajorityResult> {
   const results: VoteResult[] = [];
   const quorum: VoteQuorum = { required: votes, obtained: 0, failed: 0, notAttempted: 0, errors: [] };
@@ -520,6 +522,7 @@ async function voteOnFinding(
       // gap look like an intermittent bridge fault.
       auditContext,
     });
+    if (agent.resolvedModel) models.add(agent.resolvedModel);
     if (agent.stopReason === 'error') {
       // G-5: an errored vote is COUNTED as a failure and is NOT laundered into a
       // `cannot_verify` ballot. REQ-SB-SEC-046: the agent error is model/tool-adjacent
@@ -605,7 +608,7 @@ export interface TriageResult {
  * ERRORED is a harder failure than one that was never affordable, so
  * `llm_vote_quorum_failed` wins over `llm_budget_exhausted` when both occurred.
  */
-function buildCoverage(result: TriageResult, durationMs: number): ScannerResult {
+function buildCoverage(result: TriageResult, durationMs: number, models: ReadonlySet<string>): ScannerResult {
   const degraded = result.indeterminate > 0 || result.unvoted > 0;
   const base: ScannerResult = {
     scanner: 'llm-triage',
@@ -613,6 +616,8 @@ function buildCoverage(result: TriageResult, durationMs: number): ScannerResult 
     findings: [],
     duration: durationMs,
     skipped: degraded,
+    // NFR-SB-O001: what answered, never what was configured. Absent when nothing was observed.
+    ...(models.size > 0 ? { evidence: modelUsedEvidence(models) } : {}),
   };
   if (!degraded) return base;
   const parts = [
@@ -636,6 +641,8 @@ export async function runTriageStage(
   sharedBudget?: ScanTokenBudget,
 ): Promise<TriageResult> {
   const startTime = Date.now();
+  /** NFR-SB-O001: the models this stage's calls ran on, as the transport reported them. */
+  const models = new Set<string>();
   const result: TriageResult = {
     triaged: 0, duplicates: 0, falsePositives: 0, recalibrated: 0,
     indeterminate: 0, failedVotes: 0, unattemptedVotes: 0, unvoted: 0,
@@ -870,7 +877,7 @@ export async function runTriageStage(
         stillOpen.push(f);
         continue;
       }
-      const majority = await voteOnFinding(f, votesPer, budget, auditContext);
+      const majority = await voteOnFinding(f, votesPer, budget, auditContext, models);
       result.failedVotes += majority.quorum.failed;
       result.unattemptedVotes += majority.quorum.notAttempted;
 
@@ -969,7 +976,7 @@ export async function runTriageStage(
       }
     }
 
-    result.coverage = buildCoverage(result, Date.now() - startTime);
+    result.coverage = buildCoverage(result, Date.now() - startTime, models);
     // G-5: a degraded stage is a WARNING, not an info line. The counts also travel
     // in `result.coverage` so the caller can persist them.
     if (result.coverage.skipped) {
@@ -1021,6 +1028,7 @@ export async function runTriageStage(
         'llm-triage threw and returned a partial result — findings from this scan may be untriaged. ' +
         'Re-run the scan; if it persists, check the LLM transport.',
       error: redactSecrets(message).slice(0, 500),
+      ...(models.size > 0 ? { evidence: modelUsedEvidence(models) } : {}),
     };
     // REQ-SB-SEC-028 — "…before persistence, reporting OR LOGGING". The line above
     // redacted for PERSISTENCE and this one logged the same `message` raw, so the

@@ -2,7 +2,7 @@ import { existsSync } from 'fs';
 import { createLogger } from '../../utils/logger.js';
 import type { ScanJobData } from '../queue/scan.queue.js';
 import type { ScannerResult, NormalizedFinding, Severity } from '../../types/index.js';
-import { execArgv } from './argv-exec.js';
+import { execArgv, type ArgvExecError } from './argv-exec.js';
 import { reported, noReport, toolDidNotRun } from './tool-did-not-run.js';
 import { leftOutByCap, leftOutList } from './left-out.js';
 import { scrubDiagnostic } from './scrub-diagnostic.js';
@@ -12,6 +12,8 @@ import { scrubDiagnostic } from './scrub-diagnostic.js';
 const logger = createLogger('scanner-socket');
 
 const SCAN_TARGET = '/scan-target';
+/** How long the CLI may run. */
+export const SOCKET_TIMEOUT_MS = 120_000;
 /** The most issues that become findings. */
 export const SOCKET_MAX_FINDINGS = 200;
 
@@ -109,12 +111,18 @@ export async function runSocket(_jobData: ScanJobData): Promise<ScannerResult> {
       };
     }
 
-    // Run Socket scan
-    const run = await reported(execArgv('socket', 'socket', ['scan', 'create', '--repo', SCAN_TARGET, '--format', 'json'], {
+    // Run Socket scan. The scan target is the TARGET (a positional argument; `--repo` is the
+    // repository name on socket.dev, and the CLI's own default for it is used). `--no-interactive`:
+    // without it the CLI asks questions on stdout and waits for an answer on stdin until the
+    // timeout kills it. `--json`: CLI 1.14.0 has no `--format` option.
+    const started = execArgv('socket', 'socket', ['scan', 'create', SCAN_TARGET, '--no-interactive', '--json'], {
       maxBuffer: 50 * 1024 * 1024,
-      timeout: 120000,
+      timeout: SOCKET_TIMEOUT_MS,
       env: { SOCKET_API_KEY: apiKey },
-    }));
+    });
+    // Nothing is ever typed: a question the CLI asks all the same meets the end of its input.
+    started.child?.stdin?.end();
+    const run = await reported(started);
     // A CLI that did not start, or printed nothing, produced no issue report: it was reported as a
     // clean scan of the dependencies.
     if (noReport(run)) {
@@ -150,9 +158,12 @@ export async function runSocket(_jobData: ScanJobData): Promise<ScannerResult> {
             // Skip unparseable lines
           }
         }
-        // Not one line was a report: the CLI printed something else. Measured with
-        // socket CLI 1.1.158 in the scanner image, this command prints an
-        // interactive "No TARGET given" prompt and an input error, not a report.
+        // Not one line was a report: the CLI printed something else. Measured in the
+        // scanner image (CLI 1.1.158 and 1.14.0): the old argv, `--repo <dir> --format json`
+        // with no TARGET, printed an interactive "No TARGET given" prompt and waited. This
+        // argv, run offline with CLI 1.14.0, printed no prompt but a JSON input error
+        // (`{"ok": false, "message": "Input error", ...}`, exit 2 after 6 s), which parses
+        // and fails the issues check below. socket.argv.test.ts covers both.
         if (jsonLines === 0) return socketNoReport(stdout, startTime);
         output = { issues };
       }
@@ -239,12 +250,17 @@ export async function runSocket(_jobData: ScanJobData): Promise<ScannerResult> {
     };
   } catch (error) {
     logger.error({ error }, 'Socket scan failed');
+    // execArgv's message for a run stopped at its time limit can be "Command failed: ..." alone.
+    const stopped = error as Partial<ArgvExecError> | null;
+    const timedOut = stopped?.killed === true && stopped.code !== 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER';
     return {
       scanner: 'socket',
       success: false,
       findings: [],
       duration: Date.now() - startTime,
-      error: scrubDiagnostic(error instanceof Error ? error.message : 'Unknown error'),
+      error: timedOut
+        ? `The Socket CLI was stopped at its time limit of ${SOCKET_TIMEOUT_MS / 1000} s, so the dependencies were NOT analysed.`
+        : scrubDiagnostic(error instanceof Error ? error.message : 'Unknown error'),
     };
   }
 }

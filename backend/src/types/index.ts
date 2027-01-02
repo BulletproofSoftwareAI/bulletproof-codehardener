@@ -343,14 +343,12 @@ export interface ScanEvidence {
    * pipeline.ts used to regex that string back out and log it as the observed model.
    * That is the false record this field replaces — do not parse `configuration` again.
    *
-   * Populated today by `llm-verifier`'s direct-API branch alone, which is the only
-   * transport in the tree that echoes a model id back (`api.anthropic.com` returns
-   * `model` on the response body). The bridge returns bare text and the runner's `claude`
-   * CLI picks the model, so nothing is recorded there; the four `runBoundedAgent`
-   * stages record nothing because `AgentResult` carries no model.
+   * Written by every LLM stage from what its transport named: the `model` on the
+   * response body of the direct API, or the model the runner's CLI reports through the
+   * bridge. Absent when the transport named none.
    *
-   * More than one distinct id — not expected, since a stage requests one model per
-   * batch — is recorded as all of them, sorted and comma-joined, rather than collapsed
+   * More than one distinct id (a stage may ask one model to review and another to score)
+   * is recorded as all of them, sorted and comma-joined, rather than collapsed
    * to one that would name a model half the calls did not use.
    */
   modelUsed?: string;
