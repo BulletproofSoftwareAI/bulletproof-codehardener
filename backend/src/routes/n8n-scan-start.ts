@@ -53,7 +53,12 @@ export function repositoryKey(address: string): string | null {
     host = url.protocol === 'ssh:' ? url.hostname : url.host;
     path = url.pathname;
   }
-  path = path.replace(/^\/+|\/+$/g, '').replace(/\.git$/i, '');
+  // Counted, not matched: a pattern for the slashes at the end reads a long row of them again and again.
+  let from = 0;
+  let to = path.length;
+  while (from < to && path[from] === '/') from++;
+  while (to > from && path[to - 1] === '/') to--;
+  path = path.slice(from, to).replace(/\.git$/i, '');
   return host && path ? `${host}/${path}`.toLowerCase() : null;
 }
 

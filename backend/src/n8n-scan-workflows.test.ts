@@ -91,6 +91,26 @@ async function call(method: string, url: string, body?: unknown, key = INTERNAL,
 }
 const start = (body: unknown) => call('POST', '/internal/scans', body);
 
+describe('repositoryKey', () => {
+  it.each([
+    ['https://github.com//acme/app.git//', 'github.com/acme/app'],
+    ['git@github.com:/Acme/App.git', 'github.com/acme/app'],
+    ['https://github.com/acme/app', 'github.com/acme/app'],
+    ['https://github.com///', null],
+  ])('%s', async (address, key) => {
+    const { repositoryKey } = await import('./routes/n8n-scan-start.js');
+    expect(repositoryKey(address)).toBe(key);
+  });
+
+  it('reads a long row of slashes once', async () => {
+    const { repositoryKey } = await import('./routes/n8n-scan-start.js');
+    const row = '/'.repeat(1_000_000);
+    const started = performance.now();
+    expect(repositoryKey(`git@host:a${row}b`)).toBe(`host/a${row}b`);
+    expect(performance.now() - started).toBeLessThan(5000);
+  });
+});
+
 describe('POST /internal/scans', () => {
   it('stores a scan and puts it on the scan queue, as the project\'s owner', async () => {
     const r = await start({ repository: 'https://github.com/acme/app.git', branch: 'feature/x', commitSha: SHA, profile: 'pr' });
