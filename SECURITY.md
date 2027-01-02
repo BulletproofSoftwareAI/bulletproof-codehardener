@@ -592,7 +592,7 @@ run. The non-major development fixes (`@grpc/grpc-js`, `brace-expansion`, `sourc
 
 From 0.5.0 on, `.github/workflows/release-images.yml` does this for every image it publishes, on linux/amd64 and linux/arm64:
 
-- It scans the image with trivy before any of it is pushed. A HIGH or CRITICAL finding that has a fix stops the release of all images (`scripts/check-image-scan.mjs`). Findings without a fix are printed in the run and do not stop it.
+- It scans the image with trivy before any of it is pushed. A HIGH or CRITICAL finding stops the release of all images, in application packages also when no fix exists (`scripts/check-image-scan.mjs`). Only findings in operating-system packages without a fix are printed in the run and do not stop it.
 - An exception is one entry per advisory, package and image in `.github/image-scan-acceptances.json`, with a reason and an end date at most 90 days later. An expired or incomplete entry stops the release.
 - It signs the digest with cosign (keyless, GitHub's identity for the workflow and the tag), attests an SBOM per platform, and verifies both before it sets the version tag and `latest`.
 - `backend/src/release-images-workflow.test.ts` fails if an image lacks the scan, the signature or the SBOM, or if something can be pushed before the scan.

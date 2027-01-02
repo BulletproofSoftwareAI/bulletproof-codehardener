@@ -197,13 +197,28 @@ describe('the image release rule', () => {
     expect([...rule.IMAGES].sort()).toEqual([...parse(SOURCE).jobs['build']!.strategy!.matrix.image].sort());
   });
 
-  it('stops on a finding with a fix, and shows one without a fix', () => {
+  it('stops on a finding in an application package, with or without a fix', () => {
     const stopped = run(report(finding('CVE-2026-10001')));
     expect(stopped.status).toBe(1);
     expect(stopped.stdout).toContain('CVE-2026-10001 left-pad 1.0.0 (fixed in: 1.0.1)');
-    const passed = run(report(finding('CVE-2026-10002', { Status: 'affected', FixedVersion: undefined })));
+    const noFix = run(report(finding('CVE-2026-10002', { Status: 'affected', FixedVersion: undefined })));
+    expect(noFix.status).toBe(1);
+    expect(noFix.stdout).toContain('STOPS THE RELEASE: HIGH CVE-2026-10002 left-pad 1.0.0 (fixed in: none)');
+  });
+
+  it('stops on a finding in an operating-system package with a fix, and shows one without', () => {
+    const system = (more = {}) => ({
+      ...report(), Results: [{ Target: 'alpine', Class: 'os-pkgs', Vulnerabilities: [finding('CVE-2026-10004', more)] }],
+    });
+    expect(run(system()).status).toBe(1);
+    const passed = run(system({ Status: 'affected', FixedVersion: undefined }));
     expect(passed.status).toBe(0);
-    expect(passed.stdout).toContain('no fix yet: HIGH CVE-2026-10002');
+    expect(passed.stdout).toContain('operating system, no fix yet: HIGH CVE-2026-10004');
+  });
+
+  it('stops on a finding without a fix when the kind of package is not known', () => {
+    const unknown = { ...report(), Results: [{ Target: 'alpine', Class: 'os-pkgs' }, { Target: 'x', Vulnerabilities: [finding('CVE-2026-10005', { Status: 'affected', FixedVersion: undefined })] }] };
+    expect(run(unknown).status).toBe(1);
   });
 
   it.each<[string, unknown, string?]>([

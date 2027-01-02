@@ -87,7 +87,8 @@ Crypto node has version 2: 2.47.7 has it, 1.123.0 does not; other versions were 
 - **`POST /internal/scans` and `GET /internal/scans/:id`** start a scan and read its state with the internal API key.
 - **The dashboard image is published** as `codehardener-dashboard`, like the backend and scanner images.
 - **Published images are scanned and signed.** The release workflow scans every image on both platforms before it
-  publishes any of them, and a HIGH or CRITICAL finding that has a fix stops the release. Each image has a cosign
+  publishes any of them, and a HIGH or CRITICAL finding stops the release. Only operating-system packages without a
+  fix are reported and do not stop it. Each image has a cosign
   signature, and an SBOM per platform. The digests, SBOMs and checksums are on the release page. Images up to 0.4.0
   were published without this scan and without a signature.
   How to check an image: [Installation guide](docs/INSTALL.md#check-the-signature-of-an-image).

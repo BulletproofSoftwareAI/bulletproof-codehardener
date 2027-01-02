@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
- * The release rule for one scanned image: a HIGH or CRITICAL finding that has a fix stops the
- * release. Findings without a fix are printed and counted, and do not stop it.
+ * The release rule for one scanned image: a HIGH or CRITICAL finding stops the release. The one
+ * exception is a package of the operating system for which the distribution has no fix: it is
+ * printed and counted, and does not stop it.
  *
  *   node scripts/check-image-scan.mjs <image> <amd64|arm64> <trivy report, JSON>
  *
@@ -59,14 +60,14 @@ export function reportProblem(report, arch) {
 
 export function judge(report, image, acceptances) {
   const result = { blocking: [], accepted: [], unfixed: [] };
-  for (const { Target, Vulnerabilities } of report.Results) {
+  for (const { Target, Class, Vulnerabilities } of report.Results) {
     for (const v of Vulnerabilities ?? []) {
       if (v.Severity !== 'HIGH' && v.Severity !== 'CRITICAL') continue;
       const finding = {
         severity: v.Severity, id: v.VulnerabilityID, package: v.PkgName, installed: v.InstalledVersion,
         fixed: v.FixedVersion || '', where: v.PkgPath || Target,
       };
-      if (!finding.fixed && v.Status !== 'fixed') result.unfixed.push(finding);
+      if (Class === 'os-pkgs' && !finding.fixed && v.Status !== 'fixed') result.unfixed.push(finding);
       else if (acceptances.some((a) => a.image === image && a.id === finding.id && a.package === finding.package)) result.accepted.push(finding);
       else result.blocking.push(finding);
     }
@@ -101,12 +102,12 @@ function main([image, arch, reportFile]) {
   if (problems.length > 0) return stop(`.github/image-scan-acceptances.json: ${problems.join('; ')}`);
 
   const result = judge(report, image, file.acceptances);
-  for (const [kind, title] of [['blocking', 'STOPS THE RELEASE'], ['accepted', 'accepted'], ['unfixed', 'no fix yet']]) {
+  for (const [kind, title] of [['blocking', 'STOPS THE RELEASE'], ['accepted', 'accepted'], ['unfixed', 'operating system, no fix yet']]) {
     for (const f of result[kind]) {
       console.log(`${title}: ${f.severity} ${f.id} ${f.package} ${f.installed} (fixed in: ${f.fixed || 'none'}) ${f.where}`);
     }
   }
-  const counts = `${result.blocking.length} with a fix, ${result.accepted.length} accepted, ${result.unfixed.length} without a fix`;
+  const counts = `${result.blocking.length} blocking, ${result.accepted.length} accepted, ${result.unfixed.length} in the operating system without a fix`;
   if (result.blocking.length > 0) {
     console.log(`::error::${image} ${arch}: HIGH/CRITICAL findings stop the release: ${counts}`);
     return 1;

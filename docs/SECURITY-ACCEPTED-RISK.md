@@ -67,21 +67,20 @@ The updates in 0.5.0 (CHANGELOG, "Packages with known vulnerabilities are update
 scanner images with these updates have not been built and measured yet. By package, these remain in the default
 image and have a fix that could not be taken: tar 7.5.22 inside npm (22; no npm release bundles a fixed one),
 domutils 3.2.2 (2; cheerio 1.2.0, which artillery needs, gives wrong results with domutils 4), and mcp 1.29.0
-(1; semgrep requires exactly this version). They are not accepted, so the release workflow stops on them. The
+(1; semgrep requires exactly this version). promzard inside npm (1) has no fix. They are not accepted, so the release workflow stops on them. The
 results of 2026-11 below are older and do not hold for this DB.
 
-**From 0.5.0 on the release workflow applies its own rule** (`scripts/check-image-scan.mjs`, trivy 0.76.2), to all
-four published images on both platforms, before it publishes any of them: a HIGH or CRITICAL finding that has a fix
-stops the release, in OS packages and in application packages. Findings without a fix are printed and do not stop
-it. That is less strict than the rule below for application packages without a fix. Images up to 0.4.0 were
+**From 0.5.0 on the release workflow applies the rule below** (`scripts/check-image-scan.mjs`, trivy 0.76.2), to all
+four published images on both platforms, before it publishes any of them. An exception for an application package is
+a dated entry with a reason in `.github/image-scan-acceptances.json`; there is none today. Images up to 0.4.0 were
 published without a scan in the workflow and without a signature.
 
 Rule applied: HIGH/CRITICAL findings in **base operating-system packages for which the
 distribution has published no fixed version** are accepted and listed here. They cannot be
 removed by upgrading; rebuilding the image picks a fix up automatically (each Dockerfile
 upgrades OS packages at build time). Any vulnerability that HAS a fix, and any
-vulnerability in an application (language) dependency, blocks a release instead and is
-never accepted here.
+vulnerability in an application (language) dependency, blocks a release instead, unless
+it has such a dated entry.
 
 | Image | Release artifact? | image-risk | Blocking | Accepted (OS, no fix) |
 |---|---|---|---:|---:|

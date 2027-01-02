@@ -31,8 +31,9 @@ name: Release Images
 #   assets   attaches the SBOMs, digests and checksums to the GitHub release.
 # After a stopped release, digests without a tag can stay in the registry. No tag names them.
 #
-# The rule is that of the organization's shared tool-release workflow: a HIGH or CRITICAL
-# finding that has a fix stops the release. Findings without a fix are printed, not hidden.
+# The rule: a HIGH or CRITICAL finding stops the release, in application packages also when no
+# fix exists. Only operating-system packages without a fix are printed and do not stop it. The
+# organization's shared tool-release workflow is less strict: it lets every finding without a fix pass.
 # An exception is an entry in .github/image-scan-acceptances.json, for one advisory in one
 # package of one image, with a reason and an end date.
 #

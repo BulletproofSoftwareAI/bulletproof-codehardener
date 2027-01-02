@@ -93,7 +93,8 @@ version tag is pushed. Before you tag, do a dry run on the branch or commit to r
 everything and publishes nothing:
 `gh workflow run release-images.yml --ref <branch>` (a run started by hand is a dry run unless you add
 `-f dry_run=false`, which works on the version tag only).
-A HIGH or CRITICAL finding that has a fix, in one image on one platform, stops the release of all images. Update
+A HIGH or CRITICAL finding in one image on one platform stops the release of all images, in application packages also
+when no fix exists. Only operating-system packages without a fix are reported and do not stop it. Update or remove
 the package. If that is not possible, an exception is an entry in `.github/image-scan-acceptances.json`: one
 advisory in one package of one image, with the reason and an end date at most 90 days later.
 
