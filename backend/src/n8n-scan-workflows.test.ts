@@ -47,12 +47,17 @@ let projects: Array<Record<string, unknown>>;
 let scanReads: Array<Record<string, unknown>>;
 let server: Server;
 let base: string;
+/** How many requests the general rate limiter still answers with HTTP 429. */
+let limited = 0;
+let caller = 0;
 
 beforeAll(async () => {
   process.env.INTERNAL_API_KEY = INTERNAL;
   const { n8nHooksRoutes } = await import('./routes/n8n-hooks.routes.js');
   const app = express();
+  app.set('trust proxy', 'loopback');
   app.use(express.json());
+  app.use((_req, res, next) => { if (limited > 0) { limited--; res.status(429).json({ error: 'slow down' }); } else next(); });
   app.use('/internal', n8nHooksRoutes);
   await new Promise<void>((done) => { server = app.listen(0, '127.0.0.1', () => done()); });
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -61,6 +66,7 @@ afterAll(() => { server?.close(); });
 
 beforeEach(() => {
   vi.clearAllMocks();
+  limited = 0;
   projects = [{ id: PROJECT, user_id: 'owner', repo_url: 'https://github.com/acme/app.git', default_branch: 'main' }];
   scanReads = [{ id: SCAN, project_id: PROJECT, status: 'completed', findings_count: { critical: 0, high: 2, medium: 0, low: 0, info: 0, total: 2 } }];
   h.add.mockResolvedValue({ id: SCAN });
@@ -74,10 +80,10 @@ beforeEach(() => {
   });
 });
 
-async function call(method: string, url: string, body?: unknown, key = INTERNAL) {
+async function call(method: string, url: string, body?: unknown, key = INTERNAL, from = `10.0.0.${++caller}`) {
   const r = await fetch(base + url, {
     method,
-    headers: { 'content-type': 'application/json', 'x-internal-api-key': key },
+    headers: { 'content-type': 'application/json', 'x-internal-api-key': key, 'x-forwarded-for': from },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const answer = await r.text();
@@ -134,6 +140,51 @@ describe('POST /internal/scans', () => {
     expect(h.add).not.toHaveBeenCalled();
   });
 
+  it.each(['fix/#123', 'user@feature', 'c++', 'größe', 'a;b$(c)'])('scans a branch named %s', async (branch) => {
+    expect((await start({ projectId: PROJECT, branch, commitSha: SHA })).status).toBe(202);
+    expect(queries('INSERT INTO scans')[0].values[2]).toBe(branch);
+    expect(h.add.mock.calls[0][1].branch).toBe(branch);
+  });
+
+  it('scans a branch whose name is longer than the column, under a short name of its own', async () => {
+    const long = `feature/${'x'.repeat(150)}`;
+    for (const branch of [long, `${long}y`]) expect((await start({ projectId: PROJECT, branch, commitSha: SHA })).status).toBe(202);
+    const stored = queries('INSERT INTO scans').map((q) => q.values[2] as string);
+    expect(stored.map((s) => s.length)).toEqual([100, 100]);
+    expect(stored[0]).toMatch(/^feature\/x+~[0-9a-f]{12}$/);
+    expect(stored[0]).not.toBe(stored[1]);
+    expect(h.add.mock.calls.map((c) => c[1].branch)).toEqual([long, `${long}y`]);
+  });
+
+  it('says why it refuses a name', async () => {
+    const r = await start({ projectId: PROJECT, branch: 'x'.repeat(1025) });
+    expect(r).toMatchObject({ status: 400, json: { details: ['branch: not a branch name git accepts, or longer than 1024 characters'] } });
+  });
+
+  it('a scan on the queue is a started scan, also when its row could not be updated', async () => {
+    const answer = h.execute.getMockImplementation()!;
+    h.execute.mockImplementation(async (q: Q) => {
+      if (text(q).includes("SET status = 'queued'")) throw new Error('database gone');
+      return answer(q);
+    });
+    expect(await start({ projectId: PROJECT })).toMatchObject({ status: 202, json: { scanId: SCAN } });
+    expect(queries("SET status = 'failed'")).toHaveLength(0);
+  });
+
+  it('keeps to the owner\'s monthly limit', async () => {
+    const answer = h.execute.getMockImplementation()!;
+    h.execute.mockImplementation(async (q: Q) => (text(q).includes('COUNT(*)') ? { rows: [{ count: 200 }] } : answer(q)));
+    expect((await start({ projectId: PROJECT })).status).toBe(403);
+    expect(queries('COUNT(*)')[0].values).toEqual(['owner']);
+    expect(h.add).not.toHaveBeenCalled();
+  });
+
+  it('takes ten starts a minute from one address', async () => {
+    const statuses: number[] = [];
+    for (let i = 0; i < 11; i++) statuses.push((await call('POST', '/internal/scans', { projectId: PROJECT }, INTERNAL, '10.9.9.9')).status);
+    expect(statuses).toEqual([...Array(10).fill(202), 429]);
+  });
+
   it('refuses a caller without the internal key', async () => {
     expect((await call('POST', '/internal/scans', { projectId: PROJECT }, 'wrong')).status).toBe(401);
     expect(h.add).not.toHaveBeenCalled();
@@ -160,6 +211,14 @@ describe('GET /internal/scans/:id', () => {
     h.getJob.mockResolvedValue({ getState: async () => 'delayed' });
     expect((await read()).json).toMatchObject({ finished: false, status: 'failed', error: 'clone failed' });
     h.getJob.mockResolvedValue({ getState: async () => 'failed' });
+    expect((await read()).json.finished).toBe(true);
+  });
+
+  it('a cancelled scan is finished unless the worker is still in it', async () => {
+    scanReads = [{ id: SCAN, status: 'cancelled' }];
+    h.getJob.mockResolvedValue({ getState: async () => 'active' });
+    expect((await read()).json.finished).toBe(false);
+    h.getJob.mockResolvedValue({ getState: async () => 'waiting' });
     expect((await read()).json.finished).toBe(true);
   });
 
@@ -211,8 +270,8 @@ async function walk(file: string, headers: Record<string, string>, raw: string) 
         item = { json: { ...item.json, [n.parameters.dataPropertyName]: createHmac('sha256', WEBHOOK).update(raw).digest('hex') } };
         break;
       case 'if': {
-        const c = n.parameters.conditions.conditions[0];
-        output = value(c.leftValue) === value(c.rightValue) ? 0 : 1;
+        const all = n.parameters.conditions.conditions as Array<{ leftValue: unknown; rightValue: unknown }>;
+        output = all.every((c) => value(c.leftValue) === value(c.rightValue)) ? 0 : 1;
         break;
       }
       case 'code': [item] = js(n.parameters.jsCode) as Array<{ json: any }>; break;
@@ -222,6 +281,10 @@ async function walk(file: string, headers: Record<string, string>, raw: string) 
         expect(url.origin).toBe('http://backend:4000');
         const body = n.parameters.sendBody ? JSON.parse(value(n.parameters.jsonBody) as string) : undefined;
         const r = await call(n.parameters.method ?? 'GET', url.pathname, body);
+        if (n.parameters.options.response?.response.neverError) {
+          item = { json: { statusCode: r.status, body: r.json } };
+          break;
+        }
         if (r.status >= 400) throw new Error(`${n.name}: HTTP ${r.status}`);
         item = { json: r.json };
         break;
@@ -240,9 +303,9 @@ const pr = (over: Record<string, unknown> = {}, headRepo: unknown = repo) => ({
 });
 const push = (over: Record<string, unknown> = {}) => ({ ref: 'refs/heads/feature/x', after: SHA, deleted: false, repository: repo, ...over });
 const create = (over: Record<string, unknown> = {}) => ({ ref: 'feature/x', ref_type: 'branch', repository: repo, ...over });
-const github = (file: string, event: string, body: unknown, signedWith = WEBHOOK) => {
+const github = (file: string, event: string, body: unknown, signedWith = WEBHOOK, type = 'application/json') => {
   const raw = JSON.stringify(body);
-  return walk(file, { 'x-github-event': event, 'x-hub-signature-256': `sha256=${createHmac('sha256', signedWith).update(raw).digest('hex')}` }, raw);
+  return walk(file, { 'content-type': type, 'x-github-event': event, 'x-hub-signature-256': `sha256=${createHmac('sha256', signedWith).update(raw).digest('hex')}` }, raw);
 };
 
 describe('the templates', () => {
@@ -275,9 +338,15 @@ describe('the templates', () => {
   });
 
   it.each(TEMPLATES)('%s refuses a request that is not signed with the secret', async (file) => {
-    await expect(github(file, 'push', push(), 'another')).rejects.toThrow('no valid GitHub signature');
-    await expect(walk(file, {}, '{}')).rejects.toThrow('no valid GitHub signature');
+    await expect(github(file, 'push', push(), 'another')).rejects.toThrow('valid GitHub signature');
+    await expect(walk(file, { 'content-type': 'application/json' }, '{}')).rejects.toThrow('valid GitHub signature');
     expect(h.add).not.toHaveBeenCalled();
+  });
+
+  it.each(TEMPLATES)('%s refuses a signed request that is not JSON', async (file) => {
+    for (const type of ['multipart/form-data; boundary=x', 'application/x-www-form-urlencoded', '']) {
+      await expect(github(file, 'push', push(), WEBHOOK, type)).rejects.toThrow('Not a JSON request');
+    }
   });
 });
 
@@ -290,6 +359,18 @@ describe('the scan orchestrator', () => {
     expect(h.add.mock.calls[0][1]).toMatchObject({ projectId: PROJECT, branch: 'dev', profile: 'quick', userId: 'owner' });
     expect(ran.filter((n) => n === 'Read Scan')).toHaveLength(3);
     expect(item.json).toMatchObject({ executionId: 'e1', scanId: SCAN, status: 'completed', finished: true, findings: { total: 2 } });
+  });
+
+  it('keeps waiting when it is told to slow down, and stops at an answer that will not change', async () => {
+    h.add.mockImplementation(async () => { limited = 3; return { id: SCAN }; });
+    const { ran, item } = await run({ projectId: PROJECT });
+    expect(ran.filter((n) => n === 'Read Scan')).toHaveLength(4);
+    expect(item.json.status).toBe('completed');
+
+    h.add.mockResolvedValue({ id: SCAN });
+    const answer = h.execute.getMockImplementation()!;
+    h.execute.mockImplementation(async (q: Q) => (text(q).includes('FROM scans WHERE id') ? { rows: [] } : answer(q)));
+    await expect(run({ projectId: PROJECT })).rejects.toThrow('answered 404');
   });
 
   it('answers that a failed scan failed', async () => {

@@ -3,8 +3,8 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## Scan a push\nStarts a scan of the pushed commit with the `standard` profile. The scanner service checks out the code, runs the profile and stores the findings, as for a scan started in Code Hardener. GitHub gets the scan's id at once; the result is in Code Hardener.\n\n**Before you activate it**\n1. Create a project in Code Hardener with this repository's address.\n2. Header Auth credential **Code Hardener internal API**: name `X-Internal-API-Key`, value = `INTERNAL_API_KEY` from `.env`. Select it in **Start Scan**.\n3. Crypto credential **Code Hardener GitHub webhook**: HMAC secret = the secret you enter in GitHub. Select it in **Sign Body**.\n4. In GitHub add a webhook: this workflow's production URL, content type `application/json`, the same secret, event **Pushes**.\n\nA request without a valid signature is refused. Tags and deleted branches are not scanned.\nIf n8n does not reach the backend as `http://backend:4000`, change the address in **Start Scan**.",
-        "height": 400,
+        "content": "## Scan a push\nStarts a scan of the pushed commit with the `standard` profile. The scanner service checks out the code, runs the profile and stores the findings, as for a scan started in Code Hardener. GitHub gets the scan's id at once; the result is in Code Hardener.\n\nNeeds an n8n whose Crypto node has version 2: 2.47.7 has it, 1.123.0 does not (the versions checked).\n\n**Before you activate it**\n1. Create a project in Code Hardener with this repository's address.\n2. Header Auth credential **Code Hardener internal API**: name `X-Internal-API-Key`, value = `INTERNAL_API_KEY` from `.env`. Select it in **Start Scan**.\n3. Crypto credential **Code Hardener GitHub webhook**: HMAC secret = the secret you enter in GitHub. Select it in **Sign Body**.\n4. In GitHub add a webhook: this workflow's production URL, content type `application/json`, the same secret, event **Pushes**.\n\nA request that is not JSON or has no valid signature is refused. Tags and deleted branches are not scanned.\nIf n8n does not reach the backend as `http://backend:4000`, change the address in **Start Scan**.",
+        "height": 440,
         "width": 760
       },
       "id": "note",
@@ -13,7 +13,7 @@
       "typeVersion": 1,
       "position": [
         220,
-        -420
+        -460
       ]
     },
     {
@@ -76,6 +76,16 @@
                 "type": "string",
                 "operation": "equals"
               }
+            },
+            {
+              "id": "check-json",
+              "leftValue": "={{ /^application\\/json\\s*(;|$)/i.test($json.headers['content-type'] || '') }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
             }
           ],
           "combinator": "and"
@@ -93,7 +103,7 @@
     },
     {
       "parameters": {
-        "errorMessage": "The request has no valid GitHub signature"
+        "errorMessage": "Not a JSON request with a valid GitHub signature"
       },
       "id": "refuse",
       "name": "Refuse",

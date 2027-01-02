@@ -1348,12 +1348,16 @@ export function createScanWorker() {
         // catch below wrote `failed`, an error_message and completed_at for the
         // earlier attempt; clear both so a retry that succeeds does not end
         // `completed` while still carrying the earlier attempt's error.
-        await db.execute(sql`
+        const begun = await db.execute(sql`
           UPDATE scans
           SET status = 'running', started_at = NOW(), updated_at = NOW(),
               error_message = NULL, completed_at = NULL
-          WHERE id = ${scanId}
+          WHERE id = ${scanId} AND status <> 'cancelled'
         `);
+        if (begun.rowCount === 0) {
+          logger.info({ scanId }, 'Scan was cancelled before it started');
+          return { cancelled: true };
+        }
 
         // Try n8n delegation first
         const delegated = await triggerN8nScanWorkflow(job.data);

@@ -84,12 +84,19 @@ export class ScanTargetError extends Error {
 // ---------------------------------------------------------------------------
 
 /**
- * Leading character is restricted to alphanumeric or `_` on purpose: it excludes a
- * leading `-` (argument injection) and a leading `.` or `/` (invalid git refs).
- * The tail allows the characters real branch names use and nothing else — note the
- * absence of `:`, `?`, `*`, `[`, `\`, `^`, `~`, `@` and whitespace.
+ * What git refuses in a branch name (git-check-ref-format), plus a leading `-`, which git
+ * would read as an option: control characters, space, `~^:?*[\`, `..`, `@{`, an empty path
+ * component, a component that starts with `.` or ends with `.lock`, a trailing `.`.
+ *
+ * Everything else is a name somebody can push, `;` and `$(x)` included, and refusing it would
+ * leave that branch unscanned. So a branch name is never safe in a shell: it reaches git as one
+ * argument (createGitRunner, execFile) and nothing else runs with it.
  */
-const BRANCH_RE = /^[A-Za-z0-9_][A-Za-z0-9._/-]{0,254}$/;
+// eslint-disable-next-line no-control-regex
+const BAD_BRANCH_RE = /^-|[\u0000-\u0020\u007F~^:?*[\\]|\.\.|@\{|^\/|\/\/|\/$|(?:^|\/)\.|\.lock(?:\/|$)|\.$|^@$/;
+
+/** Longer than any name the large Git hosts take; a bound, so a caller cannot send megabytes. */
+const MAX_BRANCH_LENGTH = 1024;
 
 /** Abbreviated or full hex object name. */
 const COMMIT_RE = /^[0-9a-fA-F]{7,40}$/;
@@ -98,15 +105,7 @@ const COMMIT_RE = /^[0-9a-fA-F]{7,40}$/;
 const ALLOWED_URL_SCHEMES: ReadonlySet<string> = new Set(['https', 'http', 'ssh', 'git', 'file']);
 
 export function isValidBranchName(branch: string): boolean {
-  if (!BRANCH_RE.test(branch)) return false;
-  // git's own ref rules, restated: no `..`, no empty path components, no trailing
-  // separator, no `.lock` suffix, no trailing dot.
-  if (branch.includes('..')) return false;
-  if (branch.includes('//')) return false;
-  if (branch.endsWith('/')) return false;
-  if (branch.endsWith('.')) return false;
-  if (branch.endsWith('.lock')) return false;
-  return true;
+  return branch.length > 0 && branch.length <= MAX_BRANCH_LENGTH && !BAD_BRANCH_RE.test(branch);
 }
 
 export function isValidCommitSha(sha: string): boolean {

@@ -90,7 +90,13 @@
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "options": {
-          "timeout": 30000
+          "timeout": 30000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
         }
       },
       "id": "read-scan",
@@ -122,7 +128,7 @@
           "conditions": [
             {
               "id": "finished-rule",
-              "leftValue": "={{ $json.finished || $runIndex >= 479 }}",
+              "leftValue": "={{ ($json.statusCode === 200 ? $json.body.finished : ![429, 500, 502, 503, 504].includes($json.statusCode)) || $runIndex >= 479 }}",
               "rightValue": true,
               "operator": {
                 "type": "boolean",
@@ -146,7 +152,7 @@
     },
     {
       "parameters": {
-        "jsCode": "return [{ json: { executionId: $execution.id, ...$input.first().json } }];"
+        "jsCode": "const { statusCode, body } = $input.first().json;\nif (statusCode !== 200) throw new Error(`Code Hardener answered ${statusCode} when asked for the scan`);\nreturn [{ json: { executionId: $execution.id, ...body } }];"
       },
       "id": "respond",
       "name": "Response",

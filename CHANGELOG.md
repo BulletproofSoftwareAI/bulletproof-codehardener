@@ -16,12 +16,14 @@ needs a header, and it answers when the scan is finished. Installs that do not u
   orchestrator put a scan on the queue, so the scanner service checks out the code and the findings get the same
   triage, enrichment, score and attestation as any other scan. They asked the backend to scan, which has no
   scanner programs. They have been tested against the backend's routes, not in n8n.
+- **Every branch name git accepts can be scanned,** such as `fix/#123`, `user@feature` or `c++`. They were refused.
+- **A scan cancelled while it waits is not run.** The worker ran it anyway.
 - **The documentation no longer calls n8n the scan orchestrator.** n8n starts scans; the scanner service runs them.
 
 ### Changed
 
 - **The n8n scan workflows check who calls them.** The templates refuse a request without a valid GitHub
-  signature, and the orchestrator one without your header. Keys are n8n credentials, no longer environment
+  signature or that is not JSON, and the orchestrator one without your header. Keys are n8n credentials, no longer environment
   variables with a default. All four are imported switched off.
 
 ### Added

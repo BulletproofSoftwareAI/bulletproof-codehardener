@@ -15,7 +15,7 @@ Starts a scan, waits until it is finished and answers with its result. It does n
 2. Wait 15 seconds, GET `/internal/scans/:id`, and repeat until `finished` is true, for at most 2 hours
 3. Respond with the scan's `status`, `score`, `qualityLevel`, `coverage` and `findings` (counts per severity)
 
-`status` can be `failed`, with the reason in `error`. After 2 hours the answer has `finished: false`; the scan goes on. A caller or proxy with a shorter time limit gets no answer, and the scan goes on too.
+`status` can be `failed`, with the reason in `error`. After 2 hours the answer has `finished: false`; the scan goes on. While the backend answers 429 (too many requests) or 5xx, the workflow keeps waiting; any other error ends it with an error. A caller or proxy with a shorter time limit gets no answer, and the scan goes on too.
 
 **Input payload** (`projectId` or `repository`, the rest is optional):
 ```json
@@ -85,6 +85,13 @@ Creates GitHub issues from critical/high severity findings.
 4. Create GitHub issue via API (if GitHub integration configured)
 5. Return created issue URLs
 
+## Versions and limits of the scan workflows
+
+- The templates need an n8n whose Crypto node has version 2. Checked in the published packages: n8n 2.47.7 has it, 1.123.0 does not. Other versions were not checked.
+- `POST /internal/scans` has the limits of `POST /api/v1/scans`: 10 starts a minute from one address (HTTP 429; n8n is one address for all its workflows), and the monthly scan limit of the project owner's plan (HTTP 403).
+- A branch name is taken if git takes it and it has at most 1024 characters. Code Hardener stores 100 characters of it: a longer name is shown cut, ending in `~` and 12 characters of its hash. The scan uses the whole name, but **Retry** on such a scan fails, because only the cut name is stored: start a new scan.
+- A start that is refused is not tried again. The execution in n8n fails with the backend's reason, and GitHub shows the delivery as failed: watch for these, because that code was not scanned.
+
 ## Templates (`n8n-templates/`)
 
 Each template starts a scan from a GitHub webhook, on the same queue as any other scan. GitHub gets the scan's id at once; the result is in Code Hardener.
@@ -101,6 +108,7 @@ Each template starts a scan from a GitHub webhook, on the same queue as any othe
 3. In GitHub, add a webhook with the workflow's production URL, content type `application/json`, the same secret, and the one event of the table. GitHub must be able to reach n8n.
 
 **What they do not do**:
+- A request that is not JSON (`application/json`) is refused, also with a valid signature.
 - A pull request from a fork is not scanned: its branch is not in the project's repository.
 - They do not report back to GitHub; no check or comment appears on the pull request.
 - With both the push and the branch template active, a new branch is scanned twice.

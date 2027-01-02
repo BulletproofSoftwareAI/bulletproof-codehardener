@@ -8,11 +8,13 @@
  * profile and completes the scan. Nothing is scanned or stored here. Mounted behind the internal
  * API key (n8n-hooks.routes.ts).
  */
+import { createHash } from 'node:crypto';
 import type { Request, Response } from 'express';
 import { z } from 'zod';
 import { sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { createLogger } from '../utils/logger.js';
+import { enforceScanLimit } from '../middleware/tierEnforcement.js';
 import { buildScanContext } from '../services/scan-context.js';
 import { scoreScanWithCoverage } from '../services/mcp/coverage-verdict.js';
 import { addScanJob, scanQueue } from '../services/queue/scan.queue.js';
@@ -24,7 +26,7 @@ const logger = createLogger('n8n-scan-start');
 const startSchema = z.object({
   projectId: z.string().guid().optional(),
   repository: z.string().min(1).max(2048).optional(),
-  branch: z.string().refine(isValidBranchName, { message: 'not a valid git branch name' }).optional(),
+  branch: z.string().refine(isValidBranchName, { message: 'not a branch name git accepts, or longer than 1024 characters' }).optional(),
   commitSha: z.string().refine(isValidCommitSha, { message: 'not a 7-40 character hex object name' }).optional(),
   profile: z.enum(REQUESTABLE_PROFILES).default('standard'),
   scanners: z.array(z.string().refine((s) => Object.hasOwn(SCANNER_MAP, s), { message: 'unknown scanner' })).default([]),
@@ -54,6 +56,17 @@ export function repositoryKey(address: string): string | null {
   }
   path = path.replace(/^\/+|\/+$/g, '').replace(/\.git$/i, '');
   return host && path ? `${host}/${path}`.toLowerCase() : null;
+}
+
+/**
+ * The branch name as `scans.branch` holds it (100 characters). A longer name is cut and ends in
+ * `~` and a hash of the whole name: two long names stay two names, and because git allows no `~`
+ * in a name it is never taken for another branch. The job carries the whole name.
+ */
+export function storedBranchName(branch: string): string {
+  const characters = Array.from(branch);
+  if (characters.length <= 100) return branch;
+  return `${characters.slice(0, 87).join('')}~${createHash('sha256').update(branch).digest('hex').slice(0, 12)}`;
 }
 
 interface ProjectRow { id: string; user_id: string; repo_url: string | null; default_branch: string | null }
@@ -112,9 +125,14 @@ export async function startInternalScan(req: Request, res: Response): Promise<vo
     }
     const branch = parsed.data.branch ?? project.default_branch ?? 'main';
 
+    // The owner's monthly limit, as for a scan the owner starts. It answers 403 itself.
+    let allowed = false;
+    await enforceScanLimit({ user: { id: project.user_id } } as Request, res, () => { allowed = true; });
+    if (!allowed) return;
+
     const inserted = await db.execute(sql`
       INSERT INTO scans (project_id, status, profile, branch, commit_sha, trigger_type)
-      VALUES (${project.id}, 'pending', ${profile}, ${branch}, ${commitSha ?? null}, 'n8n')
+      VALUES (${project.id}, 'pending', ${profile}, ${storedBranchName(branch)}, ${commitSha ?? null}, 'n8n')
       RETURNING id
     `);
     scanId = (inserted.rows[0] as { id: string }).id;
@@ -131,8 +149,10 @@ export async function startInternalScan(req: Request, res: Response): Promise<vo
       options: {},
       ...(await buildScanContext(project.id)),
     });
-    // Only from `pending`, as in createScan: the worker may already have the job.
-    await db.execute(sql`UPDATE scans SET status = 'queued' WHERE id = ${scanId} AND status = 'pending'`);
+    // Only from `pending`, as in createScan: the worker may already have the job. The scan runs
+    // whether or not this is written, so a failure here is not a failed start.
+    await db.execute(sql`UPDATE scans SET status = 'queued' WHERE id = ${scanId} AND status = 'pending'`)
+      .catch((error: unknown) => logger.warn({ error, scanId }, 'Could not mark the scan queued'));
 
     logger.info({ scanId, projectId: project.id, profile }, 'Scan started by an automation');
     res.status(202).json({ scanId, projectId: project.id, status: 'queued', profile, branch });
@@ -167,10 +187,11 @@ export async function readInternalScan(req: Request, res: Response): Promise<voi
     const row = found.rows[0] as Record<string, unknown>;
 
     let finished = ['completed', 'failed', 'cancelled'].includes(row.status as string);
-    if (row.status === 'failed') {
+    if (row.status === 'failed' || row.status === 'cancelled') {
+      const state = await (await scanQueue.getJob(id.data))?.getState();
       // The worker writes `failed` after every attempt; the queue may still hold another one.
-      const job = await scanQueue.getJob(id.data);
-      if (job) finished = ['failed', 'completed'].includes(await job.getState());
+      // It skips a cancelled scan, but finishes one that was cancelled while it ran.
+      finished = row.status === 'cancelled' ? state !== 'active' : !state || ['failed', 'completed'].includes(state);
     }
 
     const base = {
