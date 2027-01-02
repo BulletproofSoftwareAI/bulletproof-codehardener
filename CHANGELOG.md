@@ -4,7 +4,10 @@ All notable changes to Code Hardener are recorded here. Versions follow
 [semver](https://semver.org/). `backend/package.json` is the single version source;
 every other manifest matches it (enforced by `backend/src/version-consistency.test.ts`).
 
-## Unreleased
+## 0.4.0 — 2027-01-01: ffuf keeps protected pages, KEDA scaling removed from the Helm chart
+
+**Before you upgrade a Helm install:** the chart no longer has `scanner.keda`. If you turned it on, set the number of
+scanner pods with `scanner.replicaCount`.
 
 ### Fixed
 
@@ -34,6 +37,8 @@ every other manifest matches it (enforced by `backend/src/version-consistency.te
 
 - **The Helm chart is labelled experimental.** It has been run on one small cluster only.
 - **New overview picture, briefing and slide deck.** They describe 0.3.0 (before: 0.2.2). The video is still the one for 0.2.2.
+- **Version 0.4.0** in every manifest, the Helm chart and the SDKs; `docker-compose.yml`
+  and `docker-compose.scanner-extended.yml` pull `:0.4.0` by default.
 
 ## 0.3.0 — 2026-12-29: opengrep works without internet, four fixes
 
