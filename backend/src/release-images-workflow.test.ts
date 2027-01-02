@@ -21,7 +21,7 @@ type Step = {
 };
 type Job = {
   needs?: string | string[]; if?: string; permissions?: Record<string, string>; steps: Step[]; 'continue-on-error'?: unknown;
-  env?: Record<string, string>; defaults?: unknown;
+  env?: Record<string, string>; outputs?: Record<string, string>; defaults?: unknown;
   strategy?: { matrix: { image: string[]; arch: string[] } };
 };
 type Workflow = {
@@ -97,6 +97,35 @@ const ACTIONS: Record<string, string[]> = {
   ],
   assets: ['actions/checkout', 'actions/download-artifact'],
 };
+/** The variables of each job, then those of each of its steps that has any. They decide what is judged, and where a push goes. */
+const ENV: Record<string, unknown[]> = {
+  prepare: [{ DRY_RUN: "${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}" }],
+  secrets: [],
+  build: [
+    {
+      SYFT: '${{ steps.syft.outputs.cmd }}', IMAGE: 'codehardener-${{ matrix.image }}', ARCH: '${{ matrix.arch }}',
+      VERSION: '${{ needs.prepare.outputs.version }}', DIGEST: '${{ steps.build.outputs.digest }}',
+    },
+    { IMAGE: '${{ matrix.image }}', ARCH: '${{ matrix.arch }}' },
+    { REF: '${{ env.REGISTRY }}/codehardener-${{ matrix.image }}@${{ steps.build.outputs.digest }}' },
+  ],
+  gate: [{ VERSION: '${{ needs.prepare.outputs.version }}', DRY_RUN: '${{ needs.prepare.outputs.dry_run }}' }],
+  publish: [{ VERSION: '${{ needs.prepare.outputs.version }}' }, { RETRY_DELAYS: '30 60 120' }],
+  assets: [{ GH_TOKEN: '${{ secrets.GITHUB_TOKEN }}', TAG: 'v${{ needs.prepare.outputs.version }}' }],
+};
+/** The one script between the scan and the rule: it reads the report, and writes only its own files. */
+const SBOM_SCRIPT = [
+  'set -euo pipefail',
+  '[[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::the build returned no digest"; exit 1; }',
+  'record="$RUNNER_TEMP/record"',
+  'mkdir -p "$record"',
+  KNOWN['build']![1],
+  `jq -c 'del(.files) | .relationships |= map(select([.spdxElementId, .relatedSpdxElement] | any(startswith("SPDXRef-File")) | not))' "$RUNNER_TEMP/sbom-full.json" > "$record/$IMAGE-$VERSION.linux-$ARCH.spdx.json"`,
+  'cp "$RUNNER_TEMP/scan.json" "$record/$IMAGE.linux-$ARCH.trivy.json"',
+  'echo "$DIGEST" > "$record/$IMAGE.linux-$ARCH.digest"',
+  'ls -l "$record"',
+];
+const PUSH_SCRIPT = ['set -euo pipefail', KNOWN['build']![3], 'echo "pushed $REF"'];
 /** The only variables that may configure the tools; TRIVY_IGNORE_UNFIXED, for one, would hide findings. */
 const TOOL_VARIABLES = ['TRIVY_VERSION', 'COSIGN_VERSION', 'SYFT_VERSION'];
 /** The only ways to go on after `||`: say what failed, and stop. */
@@ -118,12 +147,18 @@ function problems(source: string): string[] {
   check(matrix.arch.join() === 'amd64,arm64', 'a platform is missing');
   check(Object.keys(matrix).sort().join() === 'arch,image,include', 'the matrix leaves something out');
 
+  check(workflow.env['REGISTRY'] === 'ghcr.io/bulletproofsoftwareai', 'the images go to another registry');
+  check(JSON.stringify(workflow.jobs['prepare']!.outputs) === JSON.stringify({
+    version: '${{ steps.check.outputs.version }}', revision: '${{ steps.check.outputs.revision }}', dry_run: '${{ steps.check.outputs.dry_run }}',
+  }), 'the kind of run does not come from the check of the tag');
+
   // Every command and action that matters is a known one, and its failure stops the job.
   for (const [name, job] of Object.entries(workflow.jobs)) {
     const sensitive = job.steps.flatMap(commands).filter((line) => SENSITIVE.test(line));
     check(JSON.stringify(sensitive) === JSON.stringify(KNOWN[name]), `${name} has an unknown, changed or missing command`);
     check(job.steps.flatMap(({ uses }) => uses?.split('@')[0] ?? []).join() === ACTIONS[name]?.join(), `${name} has an unknown or missing action`);
     check(!job.defaults && !workflow.defaults && job.steps.every((step) => !step.shell && !step['continue-on-error']), `${name} can ignore a failure`);
+    check(JSON.stringify([job, ...job.steps].flatMap(({ env }) => env ?? [])) === JSON.stringify(ENV[name]), `${name} has an unknown, changed or missing variable`);
     for (const env of [workflow.env, job.env, ...job.steps.map((step) => step.env)]) {
       for (const variable of Object.keys(env ?? {})) {
         check(!/^(TRIVY|COSIGN|SYFT|SIGSTORE|DOCKER|BUILDX|BASH)_/.test(variable) || TOOL_VARIABLES.includes(variable), `${name} sets ${variable}`);
@@ -153,6 +188,13 @@ function problems(source: string): string[] {
     const step = build.steps[index]!;
     check(!step.if && !step['continue-on-error'], `step ${index} of the build job can be skipped or ignored`);
   }
+  // Nothing may change the image before the scan, or the report before the rule.
+  check(order[1] === order[0]! + 1, 'there is a step between the build and the scan');
+  const between = build.steps.slice(order[1]! + 1, order[3]);
+  check(between.map(({ uses }) => uses?.split('@')[0]).join() === 'anchore/sbom-action/download-syft,,actions/upload-artifact', 'there is another step between the scan and the rule');
+  check(JSON.stringify(between.flatMap(commands)) === JSON.stringify(SBOM_SCRIPT), 'the script between the scan and the rule changed');
+  check(commands(build.steps[order[3]!]!).length === 1, 'the rule step does more than judge');
+  check(JSON.stringify(build.steps.filter((step) => step.env?.['REF']).flatMap(commands)) === JSON.stringify(PUSH_SCRIPT), 'the push script changed');
   const builder = build.steps[order[0]!]!.with!;
   check(builder['outputs'] === 'type=oci,dest=${{ runner.temp }}/image,tar=false' && !builder['push'], 'the build does not stay local');
   check(build.steps.filter((step) => /build-push-action|docker (buildx )?build /.test(text(step))).length === 1, 'the build job builds more than once');
@@ -237,6 +279,23 @@ function play(job: Job, command: string, images: string[], options: { fail?: str
   const calls = readFileSync(path.join(dir, 'calls'), 'utf8').split('\n').filter((call) => call && !call.startsWith('sleep '));
   return { dir, status: result.status, output: result.stdout + result.stderr, calls };
 }
+/** Runs the check of the tag for version 1.2.3; git is a stub. */
+function prepare(workflow: Workflow, ref: string, dryRun: string) {
+  const dir = mkdtempSync(path.join(tmpdir(), 'release-tag-'));
+  for (const folder of ['bin', 'backend']) mkdirSync(path.join(dir, folder));
+  writeFileSync(path.join(dir, 'bin', 'git'), '#!/bin/sh\necho 0123abc\n', { mode: 0o755 });
+  writeFileSync(path.join(dir, 'backend', 'package.json'), JSON.stringify({ version: VERSION }));
+  writeFileSync(path.join(dir, 'output'), '');
+  const step = workflow.jobs['prepare']!.steps.find(({ env }) => env?.['DRY_RUN'])!;
+  const { status } = spawnSync('bash', ['-e', '-c', step.run!], {
+    cwd: dir, encoding: 'utf8',
+    env: {
+      ...process.env, PATH: `${dir}/bin:${path.dirname(process.execPath)}:${process.env['PATH']}`,
+      DRY_RUN: dryRun, GITHUB_REF: ref, GITHUB_OUTPUT: path.join(dir, 'output'),
+    },
+  });
+  return { status, output: readFileSync(path.join(dir, 'output'), 'utf8').split('\n').filter((line) => line.startsWith('dry_run=')).join() };
+}
 const SIGN = 'cosign sign --yes';
 const TAGS = 'imagetools create -t';
 const GATE = 'check-image-scan.mjs';
@@ -249,6 +308,18 @@ function rehearsal(workflow: Workflow): string[] {
   const found: string[] = [];
   const check = (ok: boolean, problem: string) => { if (!ok) found.push(problem); };
   const last = images[images.length - 1]!;
+
+  const tagRef = `refs/tags/v${VERSION}`;
+  const release = prepare(workflow, tagRef, 'false');
+  check(release.status === 0 && release.output === 'dry_run=false', 'a release does not run on its tag');
+  for (const ref of ['refs/heads/main', `refs/heads/v${VERSION}`, 'refs/tags/v1.2.4', `${tagRef}-rc1`]) {
+    const refused = prepare(workflow, ref, 'false');
+    check(refused.status !== 0 && refused.output === '', `a release runs on ${ref}`);
+  }
+  for (const ref of ['refs/heads/main', tagRef]) {
+    const dry = prepare(workflow, ref, 'true');
+    check(dry.status === 0 && dry.output === 'dry_run=true', `a dry run on ${ref} is not one`);
+  }
 
   const judged = play(gate, GATE, images);
   const expected = images.flatMap((image) => PLATFORMS.map((arch) => `${image} ${arch} `));
@@ -337,6 +408,16 @@ describe('the image release workflow', () => {
     ['a tag on another image', (s) => s.replace('create -t "$name:$tag" "$ref"', 'create -t "$name:$tag" "$name:edge"')],
     ['latest before the versions', (s) => s.replace('for tag in "$VERSION" latest', 'for tag in latest "$VERSION"')],
     ['a script that ends before it verifies', (s) => s.replace('          for image in $IMAGES; do\n            ref=', '          for image in $IMAGES; do\n            exit 0\n            ref=')],
+    ['a push to a tag', (s) => s.replace('codehardener-${{ matrix.image }}@${{ steps.build.outputs.digest }}', 'codehardener-${{ matrix.image }}:edge')],
+    ['a push to a tag set in the script', (s) => s.replace('          docker run --rm -v "$RUNNER_TEMP/image', '          REF="${REF%@*}:edge"\n          docker run --rm -v "$RUNNER_TEMP/image')],
+    ['another variable on the signing', (s) => s.replace('          RETRY_DELAYS:', '          IMAGES: backend\n          RETRY_DELAYS:')],
+    ['a variable on the tags', (s) => s.replace('      - name: Set the release tags\n', '      - name: Set the release tags\n        env:\n          VERSION: edge\n')],
+    ['another registry', (s) => s.replace('REGISTRY: ghcr.io/bulletproofsoftwareai', 'REGISTRY: ghcr.io/other')],
+    ['a report changed before the rule', (s) => s.replace('          cp "$RUNNER_TEMP/scan.json"', '          echo "{}" > "$RUNNER_TEMP/scan.json"\n          cp "$RUNNER_TEMP/scan.json"')],
+    ['a step between the scan and the rule', (s) => s.replace('      - name: Apply the release rule', '      - run: echo "{}" > "$RUNNER_TEMP/scan.json"\n\n      - name: Apply the release rule')],
+    ['a dry run that publishes', (s) => s.replace('echo "dry_run=$DRY_RUN"', 'echo "dry_run=false"')],
+    ['a dry run that publishes, by the output of the job', (s) => s.replace('dry_run: ${{ steps.check.outputs.dry_run }}', "dry_run: 'false'")],
+    ['a release from any branch', (s) => s.replace(/\|\| \{ echo "::error::a release runs on the tag .*\}/, '|| true')],
     ['a shell that goes on after an error', (s) => s.replace('        id: rule\n', '        id: rule\n        shell: bash {0}\n')],
   ])('the check notices %s', (_name, change) => {
     const changed = change(SOURCE);
@@ -445,6 +526,18 @@ describe('the image release rule', () => {
     expect(passed.stdout).toContain('operating system, no fix yet: HIGH CVE-2026-10004');
   });
 
+  it('judges a CRITICAL finding like a HIGH one', () => {
+    const noFix = { Severity: 'CRITICAL', Status: 'affected', FixedVersion: undefined };
+    for (const more of [{ Severity: 'CRITICAL' }, noFix]) {
+      const stopped = run(report(finding('CVE-2026-10006', more)));
+      expect(stopped.status).toBe(1);
+      expect(stopped.stdout).toContain('STOPS THE RELEASE: CRITICAL CVE-2026-10006');
+    }
+    const system = (more: object) => run({ ...report(), Results: [{ Target: 'alpine', Class: 'os-pkgs', Vulnerabilities: [finding('CVE-2026-10007', more)] }] });
+    expect(system({ Severity: 'CRITICAL' }).status).toBe(1);
+    expect(system(noFix).stdout).toContain('operating system, no fix yet: CRITICAL CVE-2026-10007');
+  });
+
   it('stops on a finding without a fix when the kind of package is not known', () => {
     const unknown = { ...report(), Results: [{ Target: 'alpine', Class: 'os-pkgs' }, { Target: 'x', Vulnerabilities: [finding('CVE-2026-10005', { Status: 'affected', FixedVersion: undefined })] }] };
     expect(run(unknown).status).toBe(1);
@@ -502,6 +595,8 @@ describe('the image release rule', () => {
     ['an empty confirmation date', { confirmed_on: '' }],
     ['a confirmation date that does not exist', { confirmed_on: '2027-02-30' }],
     ['a confirmation in the future', { confirmed_on: '2027-01-16' }],
+    ['a list as confirmation date', { confirmed_on: ['2027-01-02'] }],
+    ['a list as end date', { expires: ['2027-03-01'] }],
     ['a confirmation after the end date', { expires: '2027-01-10', confirmed_on: '2027-01-11' }],
   ])('refuses an exception with %s', (_name, change) => {
     expect(rule.acceptanceProblems({ acceptances: [{ ...entry, ...change }] }, '2027-01-15')).not.toEqual([]);
