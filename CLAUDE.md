@@ -174,7 +174,7 @@ exits 0; set `INTEGRATION_DB_REQUIRED=1` to make an unavailable database a hard 
 - Scanners registered in `SCANNER_MAP` and `PROFILE_SCANNERS` in pipeline.ts
 - Use TEXT not VARCHAR for findings/scan data columns
 - Dashboard dev mode (`NEXT_PUBLIC_DEV_MODE=true` build arg; hostname no longer matters) sends `X-User-Id: dev@codehardener.local`; the backend accepts it only with `CODEHARDENER_DEV_HEADER_AUTH=1` and `NODE_ENV` not production (docker-compose.yml runs production, so never there). Otherwise sign in (JWT) or use an API key
-- NEXT_PUBLIC_* env vars must be build args, not runtime env
+- The dashboard's API address is read at start (`DASHBOARD_API_URL`); NEXT_PUBLIC_* env vars must be build args, not runtime env
 
 ## Pricing Model
 

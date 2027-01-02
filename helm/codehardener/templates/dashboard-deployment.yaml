@@ -36,6 +36,11 @@ spec:
             - name: http
               containerPort: {{ .Values.dashboard.service.port }}
               protocol: TCP
+          {{- with .Values.dashboard.apiUrl }}
+          env:
+            - name: DASHBOARD_API_URL
+              value: {{ . | quote }}
+          {{- end }}
           livenessProbe:
             httpGet:
               path: /

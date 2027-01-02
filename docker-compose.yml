@@ -604,12 +604,12 @@ services:
   # Dashboard - Next.js frontend
   # ============================================================
   dashboard:
-    # No published image: held until a stable Next.js ships the React fix for GHSA-xqc2-xf4c-x3h3, so this builds locally.
+    image: ${CH_IMAGE_REGISTRY:-ghcr.io/bulletproofsoftwareai}/codehardener-dashboard:${CH_VERSION:-0.4.0}
+    # Build arguments count only in an image you build: docker compose build dashboard
     build:
       context: ./dashboard
       dockerfile: Dockerfile
       args:
-        NEXT_PUBLIC_API_URL: http://localhost:${BACKEND_PORT:-4000}/api/v1
         # Dev mode. "true" shows a mock user, disables all redirect logic (the
         # /login page goes inert) and sends `X-User-Id` instead of a token. The
         # backend above runs NODE_ENV=production and never honours that header,
@@ -619,7 +619,8 @@ services:
     environment:
       NODE_ENV: production
       API_URL: http://backend:4000
-      NEXT_PUBLIC_API_URL: http://localhost:${BACKEND_PORT:-4000}/api/v1
+      # The API address as the browser reaches it, read when the container starts.
+      DASHBOARD_API_URL: ${DASHBOARD_API_URL:-http://localhost:${BACKEND_PORT:-4000}/api/v1}
     ports:
       - "${BIND_ADDR:-127.0.0.1}:${DASHBOARD_PORT:-3001}:3000"
     depends_on:

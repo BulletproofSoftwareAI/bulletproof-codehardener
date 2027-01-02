@@ -329,7 +329,7 @@ jobs:
 
       - name: Build dashboard
         if: ${{ needs.changes.outputs.code != 'false' && (matrix.image == 'dashboard') }}
-        run: docker build -t codehardener-dashboard ./dashboard --build-arg NEXT_PUBLIC_API_URL=http://localhost:4000/api/v1
+        run: docker build -t codehardener-dashboard ./dashboard
 
       # Deliberately only `df` and `free`, which return instantly. Do not add
       # `docker system df` here: it walks every record in the BuildKit cache,
