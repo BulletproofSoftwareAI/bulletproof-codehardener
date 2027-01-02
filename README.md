@@ -1170,14 +1170,14 @@ Opt in only after reading the extended image's section of
   `DATABASE_URL`, as the Helm Job does: `psql` takes a URL only as an argument. Root on the
   node can read it while the step runs. The Compose service uses the `DB_*` variables, which
   do not show there.
-- **A scan completed through n8n is stored with less than a queue scan.** It gets the
-  project's own suppression rules, the duplicate count and the per-scanner rows, but no
-  plain-language translation, enrichment, framework notes, cross-scanner deduplication,
-  AI triage or attestation.
-- **The n8n workflows do not scan code.** The three templates in `n8n-templates/` (pull request, push,
-  new branch) are examples: they do not check out or scan the code and store no findings. They call the
-  backend, which has no scanner programs and no copy of the code. `n8n-workflows/scan-orchestrator.json`
-  calls the same route, so it cannot scan either; the shipped Compose files do not use it for scans.
+- **Results that your own n8n workflow posts to `/internal/findings/import` are stored with less than a
+  queue scan.** They get the project's own suppression rules, the duplicate count and the per-scanner
+  rows, but no plain-language translation, enrichment, framework notes, cross-scanner deduplication,
+  AI triage or attestation. The shipped scan workflows do not use that route: they start a queue scan.
+- **The n8n test case runner cannot run scanners.** `n8n-workflows/test-case-runner.json` asks the
+  backend to run them, which has no scanner programs and no copy of the code.
+- **The n8n scan workflows have not been run in n8n.** Their code, expressions and connections are tested
+  against the backend's routes; the n8n nodes themselves are not.
 
 ## Development
 

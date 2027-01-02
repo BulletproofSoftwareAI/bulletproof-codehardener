@@ -46,6 +46,7 @@ vi.mock('../services/scan-context.js', () => ({ buildScanContext: async () => ({
 
 import { createScan } from './scans.controller.js';
 import { PROFILE_SCANNERS, REQUESTABLE_PROFILES } from '../services/scanners/pipeline.js';
+import { storedBranchName } from '../services/scanners/scan-target.js';
 import { MCP_TOOLS } from '../services/mcp/server.js';
 
 const sqlText = (q: { strings: TemplateStringsArray }) => q.strings.join(' ');
@@ -114,6 +115,16 @@ describe('POST /scans profile names', () => {
       expect(status).toBe(422);
       expect(addScanJob).not.toHaveBeenCalled();
     }
+  });
+
+  it('stores a branch name longer than the column cut, and queues the whole name', async () => {
+    const branch = `feature/${'x'.repeat(93)}`;
+    const { status, job } = await create({ branch });
+    expect(status).toBe(201);
+    const insert = dbExecute.mock.calls.map((c) => c[0]).find((q) => sqlText(q).includes('INSERT INTO scans'));
+    expect(insert.values[2]).toBe(storedBranchName(branch));
+    expect(insert.values[2]).toHaveLength(100);
+    expect(job?.branch).toBe(branch);
   });
 
   it('the REST enum is exactly auto plus every PROFILE_SCANNERS key', () => {

@@ -49,6 +49,8 @@ import {
 import { applySuppressions } from '../controllers/suppressions.controller.js';
 import type { ScannerResult, ScannerCoverageEntry } from '../types/index.js';
 import { scrubDiagnostic } from '../services/scanners/scrub-diagnostic.js';
+import { scanRateLimiter } from '../middleware/rateLimiter.js';
+import { readInternalScan, startInternalScan } from './n8n-scan-start.js';
 
 const logger = createLogger('n8n-hooks');
 const router = Router();
@@ -253,6 +255,10 @@ function internalAuth(req: Request, res: Response, next: NextFunction): void {
 }
 
 router.use(internalAuth);
+
+// What the shipped scan workflows call: the scan runs as a queue job in the scanner service.
+router.post('/scans', scanRateLimiter, startInternalScan);
+router.get('/scans/:id', readInternalScan);
 
 /**
  * Execute a specific scanner

@@ -1384,12 +1384,16 @@ export function createScanWorker() {
         // catch below wrote `failed`, an error_message and completed_at for the
         // earlier attempt; clear both so a retry that succeeds does not end
         // `completed` while still carrying the earlier attempt's error.
-        await db.execute(sql`
+        const begun = await db.execute(sql`
           UPDATE scans
           SET status = 'running', started_at = NOW(), updated_at = NOW(),
               error_message = NULL, completed_at = NULL
-          WHERE id = ${scanId}
+          WHERE id = ${scanId} AND status <> 'cancelled'
         `);
+        if (begun.rowCount === 0) {
+          logger.info({ scanId }, 'Scan was cancelled before it started');
+          return { cancelled: true };
+        }
 
         // Try n8n delegation first
         const delegated = await triggerN8nScanWorkflow(job.data);
@@ -2177,14 +2181,19 @@ export function createScanWorker() {
         // Persist WHY. A `failed` row with a null error_message tells an operator
         // nothing, and the stale-checkout defect this guards against is exactly the
         // kind that is invisible without a reason string.
-        await db.execute(sql`
+        const failed = await db.execute(sql`
           UPDATE scans
           SET status = 'failed',
               error_message = ${describeScanFailure(error)},
               completed_at = NOW(),
               updated_at = NOW()
-          WHERE id = ${scanId}
+          WHERE id = ${scanId} AND status <> 'cancelled'
         `);
+
+        // Cancelled while it ran: it stays cancelled, and another attempt would run it again.
+        if (failed.rowCount === 0) {
+          throw new UnrecoverableError(`Scan was cancelled; it then failed: ${describeScanFailure(error)}`);
+        }
 
         // Malformed input (a bad branch name, sha or repo URL) will fail identically
         // on every attempt. Retrying it three times with exponential backoff produces

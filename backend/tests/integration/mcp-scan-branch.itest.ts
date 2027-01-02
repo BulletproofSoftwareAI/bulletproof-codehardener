@@ -76,6 +76,17 @@ describe.skipIf(!pgFresh)(
       expect(row.rows).toEqual([{ branch }]);
     });
 
+    it('a base branch longer than the column is stored shortened and cloned whole', async () => {
+      const baseBranch = `feature/${'x'.repeat(150)}`;
+      const { handleScanDiff } = await import('../../src/services/mcp/tools/scan-targeted.js');
+      const { storedBranchName } = await import('../../src/services/scanners/scan-target.js');
+      jobs.length = 0;
+      await handleScanDiff({ projectId, baseBranch }, userId);
+      expect(jobs[0].branch).toBe(baseBranch);
+      const row = await db.execute(sql`SELECT branch FROM scans WHERE id = ${jobs[0].scanId}`);
+      expect(row.rows).toEqual([{ branch: storedBranchName(baseBranch) }]);
+    });
+
     it('a dismissal on the default branch does not reach an MCP scan of main, one on main does', async () => {
       const dismissedOn = async (branch: string, line: number) => {
         const scan = await db.execute(sql`

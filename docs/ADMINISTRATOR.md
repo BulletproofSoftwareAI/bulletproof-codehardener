@@ -97,11 +97,14 @@ balancer health check.
 Scans are created via the API (`POST /api/v1/scans`) or MCP and executed by the
 scanner worker as BullMQ jobs. Operationally:
 
-- **Rate limits & quotas.** Scan creation is rate-limited and subject to
-  per-account scan/project limits (`scanRateLimiter`, `enforceScanLimit`,
-  `enforceProjectLimit` middleware). Adjust for your plan/tier as needed.
+- **Rate limits & quotas.** `POST /api/v1/scans`, `POST /api/v1/scans/:id/retry` and
+  `POST /internal/scans` (n8n) are rate-limited (`scanRateLimiter`) and subject to the
+  account's monthly scan limit (`enforceScanLimit`); creating a project has a project limit
+  (`enforceProjectLimit`). Scans started through MCP or `/api/v1/github` do not have the two
+  scan limits. Adjust for your plan/tier as needed.
 - **Cancel / retry.** `POST /api/v1/scans/:id/cancel` and
-  `POST /api/v1/scans/:id/retry` manage in-flight or failed scans.
+  `POST /api/v1/scans/:id/retry` manage in-flight or failed scans. A scan cancelled before the
+  worker reaches it is not run; one that is running already is finished.
 - **One scan at a time.** The scanner worker runs one scan job at a time: every scan
   checks out into the same `/scan-target`, and overlapping scans used to empty and
   re-clone it under each other (a failed clone, or another repository's files scored).
@@ -130,7 +133,7 @@ and templates in `n8n-templates/`. `make workflows-import` sends n8n's basic-aut
 password, which current n8n answers with 401; import each file with your API key instead:
 `jq 'del(.active,.tags)' n8n-workflows/<file>.json | curl -s -X POST http://localhost:5678/api/v1/workflows -H "X-N8N-API-KEY: <key>" -H "Content-Type: application/json" -d @-`.
 The backend calls n8n webhooks with `X-N8N-API-KEY: N8N_API_KEY`; n8n calls back to the
-backend's `/internal` endpoints (e.g. `/internal/findings/import`) with
+backend's `/internal` endpoints (e.g. `/internal/scans`, which starts a scan) with
 `X-Internal-API-Key: INTERNAL_API_KEY`. See [n8n-workflows.md](n8n-workflows.md).
 
 ## Backups and data

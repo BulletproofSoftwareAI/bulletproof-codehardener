@@ -17,6 +17,10 @@ every other manifest matches it (enforced by `backend/src/version-consistency.te
   because those scans did not store their branch. Dismiss them there again. No stored finding is changed. A
   read-only query lists them: [Administration Guide, 6.5](docs/ADMIN-GUIDE.md#65-dismissals-and-branches).
 
+**If you imported an n8n scan workflow:** delete the old scan orchestrator and the old templates in n8n and import
+the new files. Create the credentials their canvas notes name, and activate them. The orchestrator's webhook now
+needs a header, and it answers when the scan is finished. Installs that do not use n8n need to do nothing.
+
 ### Added
 
 - **Database changes are applied and recorded by themselves,** at every start and upgrade. A new one-shot
@@ -27,6 +31,7 @@ every other manifest matches it (enforced by `backend/src/version-consistency.te
   name, `migrate` starts with `backend` and `scanner`.
 - On an external database whose user is bound by row level security, `010b_row_level_security.sql` is skipped
   with a message: that user would see no data.
+- **`POST /internal/scans` and `GET /internal/scans/:id`** start a scan and read its state with the internal API key.
 
 ### Changed
 
@@ -36,6 +41,20 @@ every other manifest matches it (enforced by `backend/src/version-consistency.te
 - **Scans started over MCP store the branch they clone** (`main`, or the base branch of a diff scan), and so does
   the retry of a scan without a branch. What they scan is unchanged.
 - **`make db-migrate` runs the new script.** It ran `init.sql` again.
+- **The n8n scan workflows check who calls them.** The templates refuse a request without a valid GitHub
+  signature or that is not JSON, and the orchestrator one without your header. Keys are n8n credentials, no longer environment
+  variables with a default. All four are imported switched off.
+
+### Fixed
+
+- **The n8n scan workflows start real scans.** The three templates (pull request, push, new branch) and the scan
+  orchestrator put a scan on the queue, so the scanner service checks out the code and the findings get the same
+  triage, enrichment, score and attestation as any other scan. They asked the backend to scan, which has no
+  scanner programs. They have been tested against the backend's routes, not in n8n.
+- **Every branch name git accepts can be scanned, up to 1024 characters,** such as `fix/#123`, `user@feature` or `c++`. They were refused.
+- **A scan cancelled while it waits is not run.** The worker ran it anyway. One that is cancelled while it runs
+  and then fails stays cancelled and is not tried again.
+- **The documentation no longer calls n8n the scan orchestrator.** n8n starts scans; the scanner service runs them.
 
 ## 0.4.0 — 2027-01-01: ffuf keeps protected pages, KEDA scaling removed from the Helm chart
 

@@ -39,7 +39,7 @@ AI Agents (Claude Code, Cursor)           Humans (Dashboard UI)
         |                    v
         |               DefectDojo (optional analytics UI)
         v
-   n8n (optional automation backbone: scan orchestration,
+   n8n (optional automation: starts scans on Git events,
         post-scan processing, test execution)
 ```
 
