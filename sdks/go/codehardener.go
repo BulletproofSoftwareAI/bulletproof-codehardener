@@ -27,7 +27,7 @@ const (
 	// Version is the SDK release version. Go modules carry no manifest version, so
 	// this constant is the source; TestVersionMatchesRelease ties it to the
 	// repo release version in backend/package.json.
-	Version   = "0.4.0"
+	Version   = "0.5.0"
 	userAgent = "codehardener-go/" + Version
 )
 

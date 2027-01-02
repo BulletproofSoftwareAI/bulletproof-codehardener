@@ -50,6 +50,8 @@ pass (exit 0, 0 blocking, 0 accepted), and scanner-extended has the same 16 rows
 First measurement of the `llm-runner` image (opt-in profile, `node:22.23.5-bookworm-slim`)
 the same day: FAIL, 10 HIGH in the npm the node image bundles (identical on node 22.23.4).
 npm is now removed from that image after the CLI install; it passes (see its section).
+Measured 2027-01-01 before its first publish in 0.5.0: the dashboard image (linux/arm64). It passes
+(exit 0, 0 blocking, 0 accepted). The other images were not rebuilt or re-measured for 0.5.0.
 
 Rule applied: HIGH/CRITICAL findings in **base operating-system packages for which the
 distribution has published no fixed version** are accepted and listed here. They cannot be
@@ -61,7 +63,7 @@ never accepted here.
 | Image | Release artifact? | image-risk | Blocking | Accepted (OS, no fix) |
 |---|---|---|---:|---:|
 | backend | yes | PASS (exit 0) with the trivy DB of 2026-11-19T19:04Z, built 2026-11-20 on node 22.23.5 | 0 | 0 |
-| dashboard | yes, from the release after 0.4.0 | not measured with next 16.5.0: measure before the first publish. Earlier: PASS (exit 0) with the trivy DB of 2026-11-19T19:04Z, built 2026-11-20 on node 22.23.5 (next 16.4.6) | 0 | 0 |
+| dashboard | yes, from 0.5.0 | PASS (exit 0) with the trivy DB of 2026-12-31T07:08Z, built 2027-01-01 on node 22.23.5 (next 16.5.0), linux/arm64 | 0 | 0 |
 | scanner (default) | yes | PASS (exit 0) with the trivy DB of 2026-11-19T19:04Z, built 2026-11-20 with go 1.27.4 and selenium-webdriver 4.52.0 under `@axe-core/cli`. 0.2.0 as released: FAIL (exit 1), 12 blocking, with the trivy DB of 2026-11-07 (see below) | 0 | 0 |
 | scanner-extended (opt-in) | published as its own opt-in image (`codehardener-scanner-extended`), never as the scanner image | FAIL (exit 1), by design, with the trivy DB of 2026-11-19T19:04Z, built 2026-11-20 | 16 listed below (no golang.org/x/net, node-forge, body-parser, Go stdlib or zip row left) | 0 |
 | llm-runner (opt-in profile) | no (built locally under its compose profile) | PASS (exit 0) with the trivy DB of 2026-11-19T19:04Z, built 2026-11-20 on node 22.23.5 with npm removed. Before that: FAIL (exit 1), 10 blocking, all in the bundled npm 10.9.9 | 0 | 38 |
@@ -77,7 +79,7 @@ Accepted: **0** (CRITICAL 0, HIGH 0).
 
 ## dashboard — `dashboard/Dockerfile`
 
-Base OS: alpine 3.23.8, node 22.23.5 (measured 2026-11-20). image-risk: **PASS**.
+Base OS: alpine 3.23.8, node 22.23.5 (measured 2027-01-01). image-risk: **PASS**.
 
 Accepted: **0** (CRITICAL 0, HIGH 0).
 

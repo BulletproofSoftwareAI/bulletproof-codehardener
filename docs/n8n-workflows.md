@@ -138,4 +138,4 @@ An import adds a workflow and replaces none: delete the old one of the same name
 
 ## Backend Fallback
 
-When `N8N_ENABLED` is empty (in 0.4.0 any non-empty value, `false` included, turns it on) or n8n is unreachable, the backend falls back to its local BullMQ worker for scan execution. In the shipped `docker-compose.yml` the scan worker (`scanner` service) does not receive `N8N_ENABLED`, so scans always run locally there. The n8n integration is additive — the system works without it.
+When `N8N_ENABLED` is empty (in 0.5.0 any non-empty value, `false` included, turns it on) or n8n is unreachable, the backend falls back to its local BullMQ worker for scan execution. In the shipped `docker-compose.yml` the scan worker (`scanner` service) does not receive `N8N_ENABLED`, so scans always run locally there. The n8n integration is additive — the system works without it.

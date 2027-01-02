@@ -71,7 +71,7 @@ docker compose --profile defectdojo up -d
 
 ### DefectDojo
 
-To disable DefectDojo (reduces resource usage), leave the value empty (in 0.4.0 any non-empty value, `false` included, turns it on):
+To disable DefectDojo (reduces resource usage), leave the value empty (in 0.5.0 any non-empty value, `false` included, turns it on):
 ```env
 DEFECTDOJO_ENABLED=
 ```
@@ -79,7 +79,7 @@ DEFECTDOJO_ENABLED=
 
 ### n8n
 
-In the shipped `docker-compose.yml` the scan worker (`scanner` service) does not receive `N8N_ENABLED`, so scans run in the local pipeline whatever it is set to. Elsewhere, to disable n8n (the worker then runs scans in its local pipeline), leave the value empty (in 0.4.0 any non-empty value, `false` included, turns it on):
+In the shipped `docker-compose.yml` the scan worker (`scanner` service) does not receive `N8N_ENABLED`, so scans run in the local pipeline whatever it is set to. Elsewhere, to disable n8n (the worker then runs scans in its local pipeline), leave the value empty (in 0.5.0 any non-empty value, `false` included, turns it on):
 ```env
 N8N_ENABLED=
 ```

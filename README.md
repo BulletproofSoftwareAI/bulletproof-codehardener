@@ -35,8 +35,8 @@ docker compose up -d
 **What you need.** Docker with Compose v2 and git. `verify-e2e.sh` also needs bash, curl
 and jq. The first `docker compose up -d` pulls the published backend, scanner and dashboard images
 (`ghcr.io/bulletproofsoftwareai/codehardener-backend`, `codehardener-scanner` and
-`codehardener-dashboard`, tag `0.4.0`, linux/amd64 and linux/arm64; the scanner is about
-12 GB unpacked). The dashboard image exists from the release after 0.4.0; until then Compose
+`codehardener-dashboard`, tag `0.5.0`, linux/amd64 and linux/arm64; the scanner is about
+12 GB unpacked). The dashboard image exists from 0.5.0 on; for an older `CH_VERSION` Compose
 builds it. `CH_VERSION` and `CH_IMAGE_REGISTRY` in `.env` select another release or a
 mirror. To build everything from source instead, run `docker compose build` first.
 Measured on 2026-11-16 on an empty Docker store (arm64, 12 CPUs): backend 2 min (523 MB),
@@ -132,7 +132,7 @@ runner URL is present (Compose also passes variables exported in your shell, so 
 can be present without your having put it in `.env`). A stage that finds a credential
 but no choice skips and says which setting to set.
 
-**Docker Compose only in 0.4.0.** The AI stages are wired in `docker-compose.yml`.
+**Docker Compose only in 0.5.0.** The AI stages are wired in `docker-compose.yml`.
 Helm / Kubernetes installs (the chart is experimental, see "Known issues in this release")
 have no AI stages in this release, and neither does `docker-compose.prod.yml`.
 
@@ -734,7 +734,7 @@ host you have not allowed, or that ignores `HTTP_PROXY`/`HTTPS_PROXY`, fails to 
 the proxy log shows the host. Scanners that target a URL from inside a repository-code step
 (artillery, locust, newman, Playwright, backstop, RESTler) reach it only if you allow it.
 
-`docker-compose.prod.yml` and the Helm chart have no `repo-runner` in 0.4.0. There the
+`docker-compose.prod.yml` and the Helm chart have no `repo-runner` in 0.5.0. There the
 setting (`scanner.runRepoCode: true` in Helm) leads to the skip above, not to a run.
 
 **The scanner container has a process cap.** `docker-compose.yml` and

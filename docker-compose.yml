@@ -53,7 +53,7 @@ services:
   # ============================================================
   backend:
     # Published image; `docker compose up` pulls it, `docker compose build` builds it from ./backend.
-    image: ${CH_IMAGE_REGISTRY:-ghcr.io/bulletproofsoftwareai}/codehardener-backend:${CH_VERSION:-0.4.0}
+    image: ${CH_IMAGE_REGISTRY:-ghcr.io/bulletproofsoftwareai}/codehardener-backend:${CH_VERSION:-0.5.0}
     build:
       context: ./backend
       dockerfile: Dockerfile
@@ -160,7 +160,7 @@ services:
   # ============================================================
   scanner:
     # Published image; `docker compose up` pulls it, `docker compose build` builds it from ./backend.
-    image: ${CH_IMAGE_REGISTRY:-ghcr.io/bulletproofsoftwareai}/codehardener-scanner:${CH_VERSION:-0.4.0}
+    image: ${CH_IMAGE_REGISTRY:-ghcr.io/bulletproofsoftwareai}/codehardener-scanner:${CH_VERSION:-0.5.0}
     build:
       context: ./backend
       dockerfile: Dockerfile.scanner
@@ -312,7 +312,7 @@ services:
   # ============================================================
   repo-runner:
     profiles: ["repo-code"]
-    image: ${CH_IMAGE_REGISTRY:-ghcr.io/bulletproofsoftwareai}/codehardener-scanner:${CH_VERSION:-0.4.0}
+    image: ${CH_IMAGE_REGISTRY:-ghcr.io/bulletproofsoftwareai}/codehardener-scanner:${CH_VERSION:-0.5.0}
     build:
       context: ./backend
       dockerfile: Dockerfile.scanner
@@ -369,7 +369,7 @@ services:
   # gets 403 and a line in this service's log. Holds no secret.
   repo-egress:
     profiles: ["repo-code"]
-    image: ${CH_IMAGE_REGISTRY:-ghcr.io/bulletproofsoftwareai}/codehardener-scanner:${CH_VERSION:-0.4.0}
+    image: ${CH_IMAGE_REGISTRY:-ghcr.io/bulletproofsoftwareai}/codehardener-scanner:${CH_VERSION:-0.5.0}
     build:
       context: ./backend
       dockerfile: Dockerfile.scanner
@@ -604,7 +604,7 @@ services:
   # Dashboard - Next.js frontend
   # ============================================================
   dashboard:
-    image: ${CH_IMAGE_REGISTRY:-ghcr.io/bulletproofsoftwareai}/codehardener-dashboard:${CH_VERSION:-0.4.0}
+    image: ${CH_IMAGE_REGISTRY:-ghcr.io/bulletproofsoftwareai}/codehardener-dashboard:${CH_VERSION:-0.5.0}
     # Build arguments count only in an image you build: docker compose build dashboard
     build:
       context: ./dashboard

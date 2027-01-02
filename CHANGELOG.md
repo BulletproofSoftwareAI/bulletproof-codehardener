@@ -4,22 +4,54 @@ All notable changes to Code Hardener are recorded here. Versions follow
 [semver](https://semver.org/). `backend/package.json` is the single version source;
 every other manifest matches it (enforced by `backend/src/version-consistency.test.ts`).
 
-## Unreleased
+## 0.5.0 — 2027-01-01: database changes apply themselves, dismissals per branch, published dashboard image
 
-**When you upgrade:** nothing to run by hand for the database. Three things behave differently:
+**Before you upgrade,** make a backup ([Administration Guide, 8.1](docs/ADMIN-GUIDE.md#81-database-backup)):
 
-- If a database change fails, `backend` and `scanner` do not start. `docker compose logs migrate` names the
-  file, the error and what to do. Make a backup before you upgrade, and know how to restore it
-  ([Administration Guide, 8.1 and 8.2](docs/ADMIN-GUIDE.md#81-database-backup)).
-- A dismissal now counts only for the branch it was made on. At the next scan of a branch these findings are
+```bash
+docker compose exec -T postgres pg_dump -U codehardener -Fc codehardener > before-0.5.0.dump
+```
+
+With `docker-compose.prod.yml` or an external database, use that server's own backup. There is nothing to run by hand
+for the database. If `CH_VERSION` is set in `.env`, set it to `0.5.0`. `docker-compose.prod.yml` builds its images
+and does not download them, so run `docker compose -f docker-compose.prod.yml build` before you start it. These things
+behave differently:
+
+- **The database step can stop the start.** If a database change fails, `backend` and `scanner` do not start.
+  `docker compose logs migrate` names the file, the error and what to do. The database user must be allowed to create
+  and change tables: 0.4.0 started without that, 0.5.0 does not. On Helm the same failure fails the schema Job,
+  and with it `helm upgrade`. On a database that has all changes of 0.4.0 the step only adds the table
+  `applied_migrations`.
+- **A dismissal now counts only for the branch it was made on.** At the next scan of a branch these findings are
   open again, and the quality score of that scan can be lower: findings you dismissed only on another branch,
   including the copies older releases made from there or through it, and findings you dismissed in a scan
   started over MCP, because those scans did not store their branch. Dismiss them there again. No stored
   finding is changed. A read-only query lists them: [Administration Guide, 6.5](docs/ADMIN-GUIDE.md#65-dismissals-and-branches).
-- `docker compose up -d` now downloads the dashboard image. If you set `DASHBOARD_DEV_MODE=true` or your own
+- **`docker compose up -d` now downloads the dashboard image.** If you set `DASHBOARD_DEV_MODE=true` or your own
   dashboard build arguments, run `docker compose build dashboard` first, or those settings are lost. If you built
   the dashboard with an address that starts with `//`, write the full address (`https://…`): the dashboard no
   longer starts with the short form.
+- **The branch name `HEAD` is refused,** as git does. Name the branch.
+
+**To go back to 0.4.0** with Docker Compose, in the clone directory. If `CH_VERSION` is in `.env`, set it to `0.4.0`.
+Then:
+
+```bash
+docker compose stop backend scanner dashboard
+git checkout v0.4.0
+docker compose build dashboard     # 0.4.0 has no published dashboard image
+docker compose up -d
+```
+
+With `docker-compose.prod.yml`, add `-f docker-compose.prod.yml` to each `docker compose` command and build everything:
+`build` without `dashboard`.
+
+0.4.0 does not use the table `applied_migrations`, so a database that came from 0.4.0 can stay as it is, with the scans
+made since. If `docker compose logs migrate` showed a line `migrate: applied …`, or you want the data from before the
+upgrade, put the backup back after `git checkout`: [Administration Guide, 8.2](docs/ADMIN-GUIDE.md#82-database-recovery)
+with `before-0.5.0.dump`. That deletes everything stored since the backup. Compose may name the old `migrate` container
+an orphan; it has ended and does nothing. The n8n scan workflows of 0.5.0 do not work with 0.4.0: switch them off.
+On Helm, `helm rollback` leaves the database as it is; this was not tried on a cluster.
 
 **If you imported an n8n scan workflow:** delete the old scan orchestrator and the old templates in n8n and import
 the new files. Create the credentials their canvas notes name, and activate them. The orchestrator's webhook now
@@ -52,6 +84,9 @@ needs a header, and it answers when the scan is finished. Installs that do not u
   variables with a default. All four are imported switched off.
 - **The dashboard reads the API address when it starts,** not when its image is built. An address that is not
   usable stops the start, with the reason in the log. An image built with `NEXT_PUBLIC_API_URL` keeps its address.
+
+- **Version 0.5.0** in every manifest, the Helm chart and the SDKs; `docker-compose.yml`
+  and `docker-compose.scanner-extended.yml` pull `:0.5.0` by default.
 
 ### Fixed
 

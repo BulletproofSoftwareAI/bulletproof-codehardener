@@ -44,8 +44,8 @@ and the `llm-runner` container.
 Any other value of `LLM_TRANSPORT` stops the backend and scanner at start-up with an
 error naming the variable.
 
-**Docker Compose only in 0.4.0.** Both routes are wired in `docker-compose.yml` and
-nowhere else. **A Helm / Kubernetes install has no AI stages in 0.4.0**: the chart
+**Docker Compose only in 0.5.0.** Both routes are wired in `docker-compose.yml` and
+nowhere else. **A Helm / Kubernetes install has no AI stages in 0.5.0**: the chart
 carries none of these settings and no `llm-runner`, so on Kubernetes every AI stage
 reports "No AI Transport Configured" whatever you set. The same is true of
 `docker-compose.prod.yml` (the external-database variant), which does not pass these
@@ -348,7 +348,7 @@ Read, not run (Anthropic's documentation, 2026-11-14):
   them was not measured.
 - **Docker secrets.** Only the environment variable is wired. There is no Docker
   secret path for the sign-in token.
-- **Helm / Kubernetes: not supported in 0.4.0**, by decision, not by oversight. See
+- **Helm / Kubernetes: not supported in 0.5.0**, by decision, not by oversight. See
   "Docker Compose only" near the top of this guide.
 
 ## Moving the CLI pin
