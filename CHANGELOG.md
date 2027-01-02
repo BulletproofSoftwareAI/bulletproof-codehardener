@@ -126,7 +126,10 @@ Crypto node has version 2: 2.47.7 has it, 1.123.0 does not; other versions were 
 - **The documentation no longer calls n8n the scan orchestrator.** n8n starts scans; the scanner service runs them.
 - **Packages with known vulnerabilities are updated:** cross-spawn 7.1.2 (CVE-2026-137197, CVE-2026-137198,
   CVE-2026-137199), and js-yaml 3.15.3 and 4.3.3 (CVE-2026-162278), in the backend and the scanner images. The
-  published backend image of 0.4.0 has cross-spawn 7.0.6 and js-yaml 3.15.2.
+  published backend image of 0.4.0 has cross-spawn 7.0.6 and js-yaml 3.15.2. Only in the scanner images: Go 1.27.5,
+  golang.org/x/net 0.64.0, klauspost/compress 1.20.2, containerd 2.2.10 and 2.3.7, go-openapi yamlutils 0.27.1,
+  ws 7.5.16 and 8.23.4, parse5 8.1.1, tar 8.1.10 (for cdxgen), node-forge 1.4.5 (for newman), grype 0.124.0,
+  syft 1.58.0 and poutine 1.1.7.
 
 ## 0.4.0 — 2027-01-01: ffuf keeps protected pages, KEDA scaling removed from the Helm chart
 

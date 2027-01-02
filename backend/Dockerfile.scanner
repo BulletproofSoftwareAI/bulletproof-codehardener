@@ -71,13 +71,10 @@ RUN npm run build
 # each project's own release config. Sources and raised modules come through the
 # Go module proxy and are verified against sum.golang.org.
 #
-# Toolchain: go 1.27.4 (released 2026-11-10). A deliberate exception to the 14-day
-# release cooldown the other pins follow (operator ruling 2026-11-20, as for 1.27.3
-# on 2026-10-29): image-risk with the trivy DB of 2026-11-19T19:04Z reports stdlib
-# CVE-2026-97054 (HIGH) in every Go tool and the toolchain built with 1.27.3, fixed
-# only in 1.27.4 / 1.26.11, and the default image must not ship a fixable HIGH.
-# (1.27.3 itself was the 2026-10-29 exception for CVE-2026-111943.) The digest is
-# the multi-arch index for golang:1.27.4-alpine.
+# Toolchain: go 1.27.5 (released 2026-12-08, image pushed 2026-12-17: past the 14-day
+# cooldown). It fixes stdlib CVE-2026-97044, -97048, -97049, -97050 and -97053, which
+# trivy reports as HIGH or CRITICAL in Go tools built with 1.27.4. The digest is the
+# multi-arch index for golang:1.27.5-alpine.
 #
 # Which binaries go where: all 17 are built here; the `scanner-base` stage copies
 # the 14 that scan clean, `scanner-extended` copies grype, dockle and poutine
@@ -87,7 +84,7 @@ RUN npm run build
 #
 # Update path: MANUAL, same as the checksum-pinned downloads further down. Bump a
 # tool's version in tools.txt, rebuild, re-run the image scan.
-FROM golang:1.27.4-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS gotools
+FROM golang:1.27.5-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS gotools
 # vale needs cgo (tree-sitter); it is linked statically, so the musl version of
 # this stage does not have to match the runtime stage.
 RUN apk add --no-cache build-base
@@ -701,8 +698,8 @@ RUN ARCH=$(uname -m); \
 # copied in below -- see "GO SCANNER TOOLS" at the top of this file.
 
 # 58. Poutine - CI/CD pipeline security (Apache-2.0) -- scanner-extended image
-# only (go-git/go-billy v6 pre-release pseudo-versions; the fixed tags do not
-# compile with poutine 1.1.6). actionlint stays in the default image.
+# only. Up to 1.1.6 it linked go-git/go-billy v6 pre-releases with open advisories;
+# 1.1.7 links fixed ones. actionlint stays in the default image.
 
 # 59. OpenSSF Scorecard - Supply chain security scoring (Apache-2.0)
 # Built from source in the `gotools` stage (scanner-go-tools/tools.txt) and
@@ -868,7 +865,7 @@ COPY --from=gotools /out/gosec /out/nuclei /out/trivy /out/syft /out/gitleaks \
 # image-risk -- never reported them, because binaries owned by an OS package are
 # matched only against the distro's secdb, which lists none for them (found by
 # extracting the binaries and running `trivy rootfs` on them, 2026-10-29).
-# So the image now carries the SAME go 1.27.4 toolchain that built the tools,
+# So the image now carries the SAME go 1.27.5 toolchain that built the tools,
 # from the digest-pinned `gotools` stage, and no apk go at all.
 # GOTOOLCHAIN=local: the golang image sets that via ENV (its go.env says
 # `auto`), and Alpine's go was local too. `auto` would let a scan target's
@@ -876,7 +873,7 @@ COPY --from=gotools /out/gosec /out/nuclei /out/trivy /out/syft /out/gitleaks \
 COPY --from=gotools /usr/local/go /usr/local/go
 ENV PATH=/usr/local/go/bin:${PATH} \
     GOTOOLCHAIN=local
-RUN go version | grep -q ' go1.27.4 ' \
+RUN go version | grep -q ' go1.27.5 ' \
     && test "$(go env GOROOT)" = /usr/local/go \
     && test "$(go env GOTOOLCHAIN)" = local \
     && ! test -e /usr/bin/go && ! test -e /usr/lib/go \

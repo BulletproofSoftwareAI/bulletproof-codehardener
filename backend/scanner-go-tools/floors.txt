@@ -12,14 +12,8 @@
 #   module  floor [floor ...]
 #
 # Pinned 2026-10-29. Not listed, because no compatible fix exists:
-#   github.com/docker/docker   CVE-2026-41567, CVE-2026-42306 — no fixed version on
+#   github.com/docker/docker   CVE-2026-41567, CVE-2026-42306, CVE-2026-92543 (dockle) — no fixed version on
 #                              this module path (see docs/SECURITY-ACCEPTED-RISK.md)
-#   github.com/go-git/go-git/v6, github.com/go-git/go-billy/v6 (poutine v1.1.6)
-#                              CVE-2026-71556, CVE-2026-44973 — poutine links March
-#                              2026 pre-release pseudo-versions; the fixed tags
-#                              (go-git v6.0.0-alpha.5, go-billy v6.0.0-alpha.1) changed
-#                              the transport API and poutine does not compile
-#                              against them (tried 2026-10-29). Needs a poutine release.
 # Raised 2026-11-05, once out of the 14-day cooldown:
 #   github.com/labstack/echo/v4 v4.16.1 (published 2026-10-22T16:32Z per proxy.golang.org;
 #                              dalfox; clears CVE-2026-118264/-118260/-118261/-118262/-118650)
@@ -29,6 +23,11 @@
 #   golang.org/x/net v0.62.0 (published 2026-10-27T19:00:16Z per proxy.golang.org;
 #                              clears CVE-2026-78661, which trivy reported as HIGH in
 #                              every tool binary that linked v0.60.0)
+# Raised 2027-01-01, each more than 14 days after publication (proxy.golang.org):
+#   golang.org/x/net v0.64.0 (2026-12-08; CVE-2026-97044)
+#   github.com/klauspost/compress v1.20.2 (2026-10-12; CVE-2026-116591)
+#   github.com/containerd/containerd/v2 v2.2.10 / v2.3.7 (2026-10-13; CVE-2026-95839)
+#   github.com/go-openapi/swag/yamlutils v0.27.1 (2026-07-19; CVE-2026-85280, kube-linter)
 #
 # COMPATIBILITY floor, not an advisory fix -- the one exception to the rule above:
 #   golang.org/x/tools v0.50.0 (published 2026-09-08). The image's go 1.27.3
@@ -41,20 +40,21 @@
 #   nuclei and scorecard, which link v0.49.0. The Dockerfile's gosec
 #   self-test fails the build if this ever regresses.
 golang.org/x/tools v0.50.0
-golang.org/x/net v0.62.0
+golang.org/x/net v0.64.0
 golang.org/x/crypto v0.55.0
 golang.org/x/text v0.41.0
 golang.org/x/mod v0.40.0
 golang.org/x/oauth2 v0.27.0
 github.com/go-jose/go-jose/v4 v4.1.6
 google.golang.org/grpc v1.83.2
-github.com/klauspost/compress v1.18.7
+github.com/klauspost/compress v1.20.2
 github.com/containerd/containerd v1.7.33
-github.com/containerd/containerd/v2 v2.2.7 v2.3.4
+github.com/containerd/containerd/v2 v2.2.10 v2.3.7
 oras.land/oras-go/v2 v2.6.2
 go.opentelemetry.io/otel v1.43.0
 go.opentelemetry.io/otel/sdk v1.43.0
 github.com/getkin/kin-openapi v0.149.0
+github.com/go-openapi/swag/yamlutils v0.27.1
 github.com/go-git/go-git/v5 v5.19.2
 github.com/go-git/go-billy/v5 v5.9.0
 github.com/sigstore/fulcio v1.8.6

@@ -55,6 +55,20 @@ Measured 2027-01-01 before its first publish in 0.5.0: the dashboard image (linu
 Measured 2027-01-01 with trivy 0.76.2 and the trivy DB of 2026-12-31T07:08Z: the published backend image of 0.4.0
 had 4 findings with a fix on each platform (cross-spawn 7.0.6: 1 CRITICAL, 2 HIGH; js-yaml 3.15.2: 1 HIGH). The
 backend image built with the updated packages has 0, on linux/amd64 and linux/arm64.
+With the same trivy and DB, the published scanner images of 0.4.0 have these
+HIGH and CRITICAL findings, the same numbers on linux/amd64 and linux/arm64:
+
+| Image of 0.4.0 | CRITICAL | HIGH | with a fix | without a fix |
+|---|---:|---:|---:|---:|
+| scanner | 2 | 189 | 189 | 2 |
+| scanner-extended | 5 | 362 | 349 | 18 |
+
+The updates in 0.5.0 (CHANGELOG, "Packages with known vulnerabilities are updated") remove most of them. The
+scanner images with these updates have not been built and measured yet. By package, these remain in the default
+image and have a fix that could not be taken: tar 7.5.22 inside npm (22; no npm release bundles a fixed one),
+domutils 3.2.2 (2; cheerio 1.2.0, which artillery needs, gives wrong results with domutils 4), and mcp 1.29.0
+(1; semgrep requires exactly this version). They are not accepted, so the release workflow stops on them. The
+results of 2026-11 below are older and do not hold for this DB.
 
 **From 0.5.0 on the release workflow applies its own rule** (`scripts/check-image-scan.mjs`, trivy 0.76.2), to all
 four published images on both platforms, before it publishes any of them: a HIGH or CRITICAL finding that has a fix
