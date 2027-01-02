@@ -187,10 +187,11 @@ export async function handleScanFile(
 
   const scanners = requestedScanners || getScannersForFile(filePath);
 
-  // Create scan record
+  // Create scan record. It stores the branch the job clones: a dismissal counts per branch.
+  const branch = 'main';
   const scanResult = await db.execute(sql`
-    INSERT INTO scans (project_id, status, trigger_type, profile)
-    VALUES (${projectId}, 'pending', 'mcp', 'file')
+    INSERT INTO scans (project_id, status, trigger_type, profile, branch)
+    VALUES (${projectId}, 'pending', 'mcp', 'file', ${branch})
     RETURNING id
   `);
   const scanId = (scanResult.rows[0] as Record<string, unknown>).id as string;
@@ -206,7 +207,7 @@ export async function handleScanFile(
     projectId,
     userId,
     profile: 'quick',
-    branch: 'main',
+    branch,
     scanners,
     options: {
       depth: 'shallow',
@@ -303,10 +304,10 @@ export async function handleScanDiff(
     scanners = ['opengrep', 'eslint-security', 'bandit', 'gitleaks'];
   }
 
-  // Create scan record
+  // Create scan record, with the branch the job clones
   const scanResult = await db.execute(sql`
-    INSERT INTO scans (project_id, status, trigger_type, profile)
-    VALUES (${projectId}, 'pending', 'mcp', 'diff')
+    INSERT INTO scans (project_id, status, trigger_type, profile, branch)
+    VALUES (${projectId}, 'pending', 'mcp', 'diff', ${baseBranch})
     RETURNING id
   `);
   const scanId = (scanResult.rows[0] as Record<string, unknown>).id as string;

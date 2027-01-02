@@ -488,6 +488,39 @@ UPDATE api_keys SET is_active = false WHERE id = 'key-id';
 "
 ```
 
+### 6.5 Dismissals and Branches
+
+A dismissal is carried to later scans of the branch it was made on, and to no other branch.
+Up to 0.4.0 it was copied to every branch, and MCP scans did not store their branch. Two kinds
+of stored dismissals are therefore not carried, and their findings are open at the next scan:
+
+- a copy whose decision was made on another branch, or in a scan that is deleted or has no
+  stored branch, unless someone dismissed it again on this branch;
+- a dismissal in a scan that has no stored branch.
+
+This query changes nothing and lists them (`make db-shell` opens the database). `decided_on`
+is `unknown` when the branch of the decision is not stored:
+
+```sql
+-- Dismissals that are not carried to the next scan of their branch
+SELECT p.name AS project, s.id AS scan, s.created_at, COALESCE(s.branch, 'unknown') AS branch,
+       COALESCE(o.branch, 'unknown') AS decided_on, f.status, f.scanner, f.rule_id, f.file_path, f.line_number
+FROM findings f
+JOIN scans s ON s.id = f.scan_id
+JOIN projects p ON p.id = s.project_id
+CROSS JOIN LATERAL (
+  SELECT f.dismissed_by IS NULL AND f.dismissed_reason LIKE '[Auto] Carried forward %'
+         AND f.metadata->'carriedForward'->>'status' = f.status AS is_copy
+) c
+LEFT JOIN scans o
+  ON o.id::text = CASE WHEN c.is_copy THEN f.metadata->'carriedForward'->>'fromScanId' ELSE s.id::text END
+WHERE f.status IN ('ignored', 'false_positive', 'deferred')
+  AND (c.is_copy OR f.dismissed_by IS NOT NULL)
+  AND (s.branch IS NULL OR o.branch IS NULL
+       OR regexp_replace(o.branch, '^refs/heads/', '') <> regexp_replace(s.branch, '^refs/heads/', ''))
+ORDER BY p.name, s.created_at DESC, f.file_path, f.line_number;
+```
+
 ---
 
 ## 7. Monitoring
@@ -605,15 +638,24 @@ Add to crontab:
 ### 8.2 Database Recovery
 
 ```bash
-# Stop application
-docker compose stop backend dashboard
+# Stop everything that uses the database
+docker compose stop backend scanner dashboard
+
+# Replace the database with an empty one. This deletes its present content.
+docker compose exec -T postgres dropdb -U codehardener --force codehardener
+docker compose exec -T postgres createdb -U codehardener codehardener
 
 # Restore from backup
-docker compose exec -T postgres pg_restore -U codehardener -d codehardener --clean < /backups/codehardener/backup-YYYYMMDD-HHMMSS.dump
+docker compose exec -T postgres pg_restore -U codehardener -d codehardener --exit-on-error < /backups/codehardener/backup-YYYYMMDD-HHMMSS.dump
 
-# Restart application
+# Restart application. This also applies the database changes the backup does not have yet;
+# to go back to the older release, check out its tag first.
 docker compose up -d
 ```
+
+Restore into an empty database, not over the present one: tables that are newer than the
+backup would stay, among them the list of applied changes, and the changes the backup does
+not have would not run again.
 
 ### 8.3 Volume Backup
 

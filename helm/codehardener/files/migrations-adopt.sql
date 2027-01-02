@@ -2,9 +2,14 @@
 --
 -- Run once by scripts/migrate.sh, inside its transaction, on a Code Hardener
 -- database that has no `applied_migrations` table: one created by a release that
--- did not record migrations. Each line looks at the schema itself. A migration is
--- recorded only when everything it adds or changes is there; otherwise
--- it is left out and migrate.sh runs it.
+-- did not record migrations. Each line looks at the schema itself: a migration is
+-- recorded only when the tables, columns, indexes, constraints, triggers and policies
+-- it adds are there, by name, and the types, defaults and settings named below are as
+-- it leaves them. Otherwise it is left out and migrate.sh runs it.
+--
+-- Not looked at: the definition behind a name, grants and the role of 010b, and rows a
+-- migration rewrites. For 015 the rows cannot tell: the dashboard still stores the
+-- reason 'accepted_risk', which 015 once replaced.
 --
 -- The list is closed: 002-031 are all the migrations such a database can have.
 -- A later migration needs no line here.
@@ -106,12 +111,18 @@ SELECT filename, TRUE
           FROM unnest(ARRAY['title', 'file_path', 'rule_id', 'cwe_id', 'owasp_category',
                             'scanner', 'tool_name', 'severity', 'status']) AS c)),
     ('010_dual_scoring.sql', pg_temp.has(
-        'scans.score_raw', 'finding_suppressions', 'idx_suppressions_project', 'idx_suppressions_active',
+        'scans.score_raw', 'finding_suppressions', 'finding_suppressions.target_status', 'idx_suppressions_project', 'idx_suppressions_active',
         'finding_suppressions/update_finding_suppressions_updated_at')),
     ('010b_row_level_security.sql', pg_temp.has(
         'projects/projects_tenant_isolation', 'scans/scans_tenant_isolation',
         'findings/findings_tenant_isolation', 'attestations/attestations_tenant_isolation',
-        'api_keys/api_keys_tenant_isolation', 'policies/policies_tenant_isolation')),
+        'api_keys/api_keys_tenant_isolation', 'policies/policies_tenant_isolation')
+        -- a policy does nothing while row level security is off
+        AND (SELECT count(*) = 6 FROM pg_class
+              WHERE relrowsecurity AND relforcerowsecurity
+                AND oid IN (to_regclass('public.projects'), to_regclass('public.scans'),
+                            to_regclass('public.findings'), to_regclass('public.attestations'),
+                            to_regclass('public.api_keys'), to_regclass('public.policies')))),
     ('011_ai_code_quality.sql', pg_temp.has(
         'scans.mutation_score', 'scans.license_risk_count', 'scans.hallucinated_package_count')),
     ('012_finding_enrichment.sql', pg_temp.has(
@@ -120,7 +131,10 @@ SELECT filename, TRUE
     ('013_findings_updated_at.sql', pg_temp.has(
         'findings.updated_at', 'findings/update_findings_updated_at')),
     ('014_deduplicate_findings.sql', pg_temp.has('idx_findings_unique_per_scan')),
-    ('015_quality_terminology.sql', pg_temp.has('scans.quality_level') AND NOT pg_temp.has('scans.risk_level')),
+    ('015_quality_terminology.sql', pg_temp.has('scans.quality_level') AND NOT pg_temp.has('scans.risk_level')
+        AND COALESCE((SELECT pg_get_expr(d.adbin, d.adrelid) LIKE '''deferred''%'
+                        FROM pg_attrdef d JOIN pg_attribute a ON a.attrelid = d.adrelid AND a.attnum = d.adnum
+                       WHERE d.adrelid = to_regclass('public.finding_suppressions') AND a.attname = 'target_status'), FALSE)),
     ('016_project_scan_context.sql', pg_temp.has(
         'projects.target_url', 'projects.container_image', 'projects.openapi_spec_path',
         'projects.auth_config', 'projects.registry_credentials_id', 'idx_projects_target_url',

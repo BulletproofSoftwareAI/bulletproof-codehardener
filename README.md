@@ -1164,6 +1164,12 @@ Opt in only after reading the extended image's section of
 - **cargo-audit has no arm64 build**, so it errors on arm64 images.
 - **A dismissal is not carried along by a merge.** It applies to the branch it was made on.
   After a merge, or on a new branch, the finding is open until it is dismissed there too.
+  A dismissal in a scan that did not store its branch (MCP scans up to 0.4.0) is not carried
+  at all: [Administration Guide, 6.5](docs/ADMIN-GUIDE.md#65-dismissals-and-branches).
+- **The schema step shows the database password in its own process list** when it gets
+  `DATABASE_URL`, as the Helm Job does: `psql` takes a URL only as an argument. Root on the
+  node can read it while the step runs. The Compose service uses the `DB_*` variables, which
+  do not show there.
 - **A scan completed through n8n is stored with less than a queue scan.** It gets the
   project's own suppression rules, the duplicate count and the per-scanner rows, but no
   plain-language translation, enrichment, framework notes, cross-scanner deduplication,
@@ -1245,7 +1251,8 @@ table existed it first records the changes it finds already there; those do not 
 Each file runs in one transaction. If one fails, nothing of that file is kept, no later one
 runs, and `backend` and `scanner` are not started. `docker compose logs migrate` names the
 file, the error and what to do; then run `docker compose up -d` again. Make a backup before an
-upgrade: there is no automatic way back to an older schema.
+upgrade ([commands](docs/ADMIN-GUIDE.md#81-database-backup), [restore](docs/ADMIN-GUIDE.md#82-database-recovery)):
+there is no automatic way back to an older schema.
 
 On Helm, `helm upgrade` runs the same script in the schema Job.
 

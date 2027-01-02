@@ -9,9 +9,13 @@ every other manifest matches it (enforced by `backend/src/version-consistency.te
 **When you upgrade:** nothing to run by hand for the database. Two things behave differently:
 
 - If a database change fails, `backend` and `scanner` do not start. `docker compose logs migrate` names the
-  file, the error and what to do. Make a backup before you upgrade.
-- Findings you dismissed on another branch are open again at the next scan, because a dismissal now counts only
-  for the branch it was made on. The quality score of that scan can be lower. Dismiss them on that branch too.
+  file, the error and what to do. Make a backup before you upgrade, and know how to restore it
+  ([Administration Guide, 8.1 and 8.2](docs/ADMIN-GUIDE.md#81-database-backup)).
+- A dismissal now counts only for the branch it was made on. At the next scan of a branch these findings are
+  open again, and the quality score of that scan can be lower: findings you dismissed only on another branch,
+  including the copies older releases made from there, and findings you dismissed in a scan started over MCP,
+  because those scans did not store their branch. Dismiss them there again. No stored finding is changed. A
+  read-only query lists them: [Administration Guide, 6.5](docs/ADMIN-GUIDE.md#65-dismissals-and-branches).
 
 ### Added
 
@@ -27,8 +31,10 @@ every other manifest matches it (enforced by `backend/src/version-consistency.te
 ### Changed
 
 - **A dismissal applies to one branch.** It was carried to the next scan of every branch of the project. It is
-  now carried only to later scans of the same branch. A scan without a branch counts as the project's default
-  branch. A merge does not carry a dismissal.
+  now carried only to later scans of the same branch. A copy made from another branch is not carried on, unless
+  someone dismissed the finding again on this branch. A merge does not carry a dismissal.
+- **Scans started over MCP store the branch they clone** (`main`, or the base branch of a diff scan), and so does
+  the retry of a scan without a branch. What they scan is unchanged.
 - **`make db-migrate` runs the new script.** It ran `init.sql` again.
 
 ## 0.4.0 — 2027-01-01: ffuf keeps protected pages, KEDA scaling removed from the Helm chart

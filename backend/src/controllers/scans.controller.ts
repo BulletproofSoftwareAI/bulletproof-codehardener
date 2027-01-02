@@ -653,14 +653,14 @@ export async function retryScan(req: Request, res: Response) {
   // Rows written before the profile was stored have none; those fall back to standard.
   const retryProfile: string = originalScan.profile || 'standard';
 
-  // Create new scan with same parameters
+  // Create new scan with same parameters. Without a branch the worker clones main.
   const result = await db.execute(sql`
     INSERT INTO scans (project_id, status, profile, branch, commit_sha, trigger_type)
     VALUES (
       ${originalScan.project_id},
       'pending',
       ${retryProfile},
-      ${originalScan.branch},
+      ${originalScan.branch || 'main'},
       ${originalScan.commit_sha},
       'retry'
     )

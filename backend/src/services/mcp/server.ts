@@ -312,10 +312,11 @@ async function handleScan(args: Record<string, any>, userId: string) {
     projectId = (projectResult.rows[0] as any).id;
   }
 
-  // Create scan
+  // Create scan. The row stores the branch the job clones: a dismissal counts per branch.
+  const branch = 'main';
   const scanResult = await db.execute(sql`
-    INSERT INTO scans (project_id, status, trigger_type)
-    VALUES (${projectId}, 'pending', 'mcp')
+    INSERT INTO scans (project_id, status, trigger_type, branch)
+    VALUES (${projectId}, 'pending', 'mcp', ${branch})
     RETURNING id
   `);
 
@@ -330,7 +331,7 @@ async function handleScan(args: Record<string, any>, userId: string) {
     projectId,
     userId,
     profile,
-    branch: 'main',
+    branch,
     scanners: scanners || ['trivy', 'gitleaks', 'opengrep', 'checkov', 'nuclei'],
     ...scanContext,
   });

@@ -358,10 +358,13 @@ export function isAiTriageReason(reason: string | null | undefined): boolean {
 }
 
 /**
- * The branch of scan `s` of project `p`. A scan without one (MCP) is a scan of the
- * project's default branch; a push event stores the full ref (`refs/heads/main`).
+ * The branch of scan `s`; a push event stores the full ref (`refs/heads/main`). NULL for a
+ * scan that did not store one. Those are MCP scans up to 0.4.0, which cloned `main` or, for
+ * a diff scan, the base branch they were given. Which one is not known, and it need not be
+ * the project's default branch, so NULL equals no branch: nothing is carried from or to such
+ * a scan, and its findings open again rather than hide one on another branch.
  */
-const scanBranch = sql`regexp_replace(COALESCE(NULLIF(s.branch, ''), p.default_branch, 'main'), '^refs/heads/', '')`;
+const scanBranch = sql`regexp_replace(NULLIF(s.branch, ''), '^refs/heads/', '')`;
 
 /**
  * Batch-fetch all previously dismissed findings for a project in a single query.
@@ -441,6 +444,11 @@ const scanBranch = sql`regexp_replace(COALESCE(NULLIF(s.branch, ''), p.default_b
  * the current scan's branch are looked up, and only those can supersede one. On
  * another branch the finding stays open until someone dismisses it there.
  * {@link scanBranch} says which scans share a branch.
+ * Up to 0.4.0 a dismissal was copied to every branch. Such a copy names the scan of
+ * the decision (`carriedForward.fromScanId`, the first one however often it was
+ * copied). When that scan is not one of this branch, or is gone, the copy is left
+ * out. When a person has dismissed the copy again (`dismissed_by`), it is a decision
+ * of this branch, and {@link toPriorDismissal} makes its scan the origin.
  *
  * ── Auto-dedup dismissals are deliberately NOT carried forward ──────────────
  * Cross-scanner dedup (cross-scanner-dedup.ts) demotes the losing copy of a
@@ -473,13 +481,9 @@ export async function batchGetPriorDismissedStatuses(
     WITH branch_scans AS (
       SELECT s.id, s.created_at
       FROM scans s
-      JOIN projects p ON p.id = s.project_id
       WHERE s.project_id = ${projectId}
         AND s.id != ${currentScanId}
-        AND ${scanBranch} = (
-          SELECT ${scanBranch} FROM scans s JOIN projects p ON p.id = s.project_id
-          WHERE s.id = ${currentScanId}
-        )
+        AND ${scanBranch} = (SELECT ${scanBranch} FROM scans s WHERE s.id = ${currentScanId})
     ),
     superseded AS (
       SELECT DISTINCT
@@ -543,6 +547,15 @@ export async function batchGetPriorDismissedStatuses(
         AND f.dismissed_at IS NULL
         AND f.metadata->'carriedForward' IS NULL
       )
+      -- A copy of a decision made on another branch, or in a scan that is gone.
+      AND NOT (
+        f.dismissed_by IS NULL
+        AND COALESCE(f.dismissed_reason, '') LIKE ${CARRIED_FORWARD_REASON_PREFIX + '%'}
+        AND COALESCE(f.metadata->'carriedForward'->>'status', '') = f.status
+        AND NOT EXISTS (
+          SELECT 1 FROM branch_scans o WHERE o.id::text = f.metadata->'carriedForward'->>'fromScanId'
+        )
+      )
       AND NOT EXISTS (
         SELECT 1 FROM superseded x
         WHERE x.via_scan_id = f.scan_id::text
@@ -576,6 +589,7 @@ const isoOrNull = (v: unknown): string | null => {
  * A row that was itself carried forward, and still holds the status it was carried
  * with, points at the scan the decision was made in; any other row (a person's
  * decision, a rule's, or a carried row someone has since changed) is its own origin.
+ * So is a carried row a person dismissed again, which keeps the original reason.
  */
 function toPriorDismissal(row: Record<string, unknown>): PriorDismissal {
   const status = String(row.status);
@@ -599,8 +613,8 @@ function toPriorDismissal(row: Record<string, unknown>): PriorDismissal {
     return {
       status,
       reason: original,
-      scanId: mark.fromScanId,
-      scanDate: isoOrNull(mark.fromScanDate),
+      scanId: byUser ? where.rowScanId : mark.fromScanId,
+      scanDate: isoOrNull(byUser ? row.scan_created_at : mark.fromScanDate),
       ...where,
       ...confirmed(original, mark.confirmedByUser === true),
     };

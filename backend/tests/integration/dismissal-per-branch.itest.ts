@@ -7,6 +7,7 @@
 
 import { describe, it, expect, beforeAll, afterAll, inject } from 'vitest';
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { sql } from 'drizzle-orm';
 
 const pgFresh = inject('pgFresh');
@@ -97,11 +98,80 @@ describe.skipIf(!pgFresh)(
       expect(await statusIn(project, await newScan(project, 'refs/tags/release'))).toBe('open');
     });
 
-    it('a scan without a branch is a scan of the default branch', async () => {
+    it('a scan that did not store its branch counts for none, not for the default branch', async () => {
       const project = await newProject('develop');
       await insertRow(project, await newScan(project, null), 'ignored');
-      expect(await statusIn(project, await newScan(project, 'develop'))).toBe('ignored');
+      expect(await statusIn(project, await newScan(project, 'develop'))).toBe('open');
       expect(await statusIn(project, await newScan(project, 'main'))).toBe('open');
+      await insertRow(project, await newScan(project, 'develop'), 'ignored');
+      expect(await statusIn(project, await newScan(project, null))).toBe('open');
+    });
+
+    /** A row as the carry writes it: its reason, the scan of the decision, and nobody in dismissed_by. */
+    const insertCopy = async (projectId: string, scanId: string, fromScanId: string, by: string | null = null) => {
+      await insertRow(projectId, scanId, 'ignored', {
+        carriedForward: { fromScanId, viaScanId: fromScanId, status: 'ignored', reason: 'reviewed', fromLine: 10, toLine: 10, matchedBy: 'same_line' },
+      });
+      await db.execute(sql`
+        UPDATE findings SET dismissed_by = ${by}, dismissed_reason = ${`[Auto] Carried forward from scan ${fromScanId}`} WHERE scan_id = ${scanId}
+      `);
+    };
+
+    it('UPGRADE: a copy an older release made from another branch is not carried on', async () => {
+      const project = await newProject('main');
+      const feature = await newScan(project, 'feature/x');
+      await insertRow(project, feature, 'ignored');
+      await insertCopy(project, await newScan(project, 'main'), feature);
+      // A copy of the copy names the same first scan.
+      await insertCopy(project, await newScan(project, 'main'), feature);
+      expect(await statusIn(project, await newScan(project, 'main'))).toBe('open');
+      expect(await statusIn(project, await newScan(project, 'feature/x'))).toBe('ignored');
+    });
+
+    it.each(['gone', 'without a branch'])('UPGRADE: a copy whose first scan is %s is not carried on', async (first) => {
+      const project = await newProject('main');
+      const from = first === 'gone' ? randomUUID() : await newScan(project, null);
+      await insertCopy(project, await newScan(project, 'main'), from);
+      expect(await statusIn(project, await newScan(project, 'main'))).toBe('open');
+    });
+
+    it('a copy of a decision on the same branch is carried on', async () => {
+      const project = await newProject('main');
+      const first = await newScan(project, 'main');
+      await insertRow(project, first, 'ignored');
+      await insertCopy(project, await newScan(project, 'refs/heads/main'), first);
+      expect(await statusIn(project, await newScan(project, 'main'))).toBe('ignored');
+    });
+
+    it('a copy from another branch that a person dismissed again here is carried on, also two scans later', async () => {
+      const project = await newProject('main');
+      const feature = await newScan(project, 'feature/x');
+      await insertRow(project, feature, 'ignored');
+      const confirmed = await newScan(project, 'main');
+      await insertCopy(project, confirmed, feature, userId);
+      const next = await newScan(project, 'main');
+      const [prior] = [...(await queue.batchGetPriorDismissedStatuses(project, next)).values()].flat();
+      expect(prior).toMatchObject({ status: 'ignored', reason: 'reviewed', scanId: confirmed });
+      await insertCopy(project, next, prior.scanId);
+      expect(await statusIn(project, await newScan(project, 'main'))).toBe('ignored');
+    });
+
+    it('the query in docs/ADMIN-GUIDE.md lists the dismissals that are not carried, and only those', async () => {
+      const guide = readFileSync(new URL('../../../docs/ADMIN-GUIDE.md', import.meta.url), 'utf8');
+      const query = /```sql\n(-- Dismissals that are not carried[\s\S]*?);\n```/.exec(guide)?.[1];
+      expect(query).toBeDefined();
+      const project = await newProject('main');
+      const [main, feature, old] = [await newScan(project, 'main'), await newScan(project, 'feature/x'), await newScan(project, null)];
+      for (const scan of [main, feature, old]) await insertRow(project, scan, 'ignored');
+      const copies = [await newScan(project, 'main'), await newScan(project, 'main'), await newScan(project, 'main')];
+      await insertCopy(project, copies[0], main);
+      await insertCopy(project, copies[1], feature);
+      await insertCopy(project, copies[2], old);
+      const all = (await db.execute(sql.raw(query as string))).rows as Array<Record<string, unknown>>;
+      const ours = new Set([main, feature, old, ...copies]);
+      expect(all.filter((r) => ours.has(r.scan as string)).map((r) => [r.scan, r.decided_on]).sort()).toEqual(
+        [[old, 'unknown'], [copies[1], 'feature/x'], [copies[2], 'unknown']].sort(),
+      );
     });
 
     it('a finding reopened on one branch does not reopen it on another', async () => {

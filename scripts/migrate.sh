@@ -24,6 +24,9 @@
 # changes that are not in this repository.
 #
 # Connection: DATABASE_URL, or DB_HOST, DB_PORT, DB_USER, DB_PASSWORD, DB_NAME.
+#             psql takes a URL only as an argument, so with DATABASE_URL the process
+#             list of this container shows the password while psql runs. The DB_*
+#             variables are passed in the environment and do not show there.
 # Files:      SCHEMA_DIR (init.sql), MIGRATIONS_DIR (*.sql), ADOPT_SQL.
 
 set -eu
@@ -34,14 +37,14 @@ MIGRATIONS_DIR=${MIGRATIONS_DIR:-$SCHEMA_DIR/migrations}
 ADOPT_SQL=${ADOPT_SQL:-$here/migrations-adopt.sql}
 
 if [ -n "${DATABASE_URL:-}" ]; then
-    target=$DATABASE_URL
+    url=$DATABASE_URL
 else
     export PGHOST="${DB_HOST:-postgres}" PGPORT="${DB_PORT:-5432}" PGUSER="${DB_USER:-codehardener}"
-    export PGPASSWORD="${DB_PASSWORD:-}"
-    target="dbname=${DB_NAME:-codehardener}"
+    export PGPASSWORD="${DB_PASSWORD:-}" PGDATABASE="${DB_NAME:-codehardener}"
+    url=
 fi
 
-db() { psql -X -q -v ON_ERROR_STOP=1 -d "$target" "$@"; }
+db() { psql -X -q -v ON_ERROR_STOP=1 ${url:+-d "$url"} "$@"; }
 
 stop() {
     {
@@ -60,7 +63,9 @@ set -- "$MIGRATIONS_DIR"/*.sql
 [ -r "$1" ] || stop "No migration files in $MIGRATIONS_DIR." "Nothing was changed."
 
 waited=0
-until pg_isready -q -d "$target"; do
+until pg_isready -q ${url:+-d "$url"}; do
+    # 3: it did not try, because it cannot read the settings. Waiting does not help.
+    [ $? -ne 3 ] || stop "The connection settings are not valid (DATABASE_URL, or DB_HOST and DB_PORT)." "Nothing was changed."
     waited=$((waited + 2))
     [ "$waited" -le "${DB_WAIT_SECONDS:-180}" ] || stop "The database did not answer within ${DB_WAIT_SECONDS:-180} s." "Nothing was changed."
     sleep 2

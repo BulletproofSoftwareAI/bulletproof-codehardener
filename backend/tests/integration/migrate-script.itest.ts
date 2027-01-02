@@ -46,11 +46,11 @@ describe.skipIf(!inject('pgFresh'))(
       await c?.stop();
     });
 
-    async function newDatabase(owner = USER): Promise<{ name: string; sql: Client }> {
-      const name = `m_${randomUUID().replace(/-/g, '').slice(0, 12)}`;
-      const r = await c.exec(['psql', '-q', '-v', 'ON_ERROR_STOP=1', '-U', USER, '-d', 'postgres', '-c', `CREATE DATABASE ${name} OWNER ${owner}`]);
+    async function newDatabase(owner = USER, prefix = 'm_'): Promise<{ name: string; sql: Client }> {
+      const name = `${prefix}${randomUUID().replace(/-/g, '').slice(0, 12)}`;
+      const r = await c.exec(['psql', '-q', '-v', 'ON_ERROR_STOP=1', '-U', USER, '-d', 'postgres', '-c', `CREATE DATABASE "${name}" OWNER ${owner}`]);
       expect(r.output).toBe('');
-      const sql = await openRawClient(`postgres://${USER}:${PASSWORD}@${c.getHost()}:${c.getMappedPort(5432)}/${name}`);
+      const sql = await openRawClient(`postgres://${USER}:${PASSWORD}@${c.getHost()}:${c.getMappedPort(5432)}/${encodeURI(name)}`);
       clients.push(sql);
       return { name, sql };
     }
@@ -152,6 +152,33 @@ describe.skipIf(!inject('pgFresh'))(
       expect(r.code).toBe(1);
       expect(r.log).toContain('migrate: STOPPED. Migration 018_database_hardening.sql failed');
       expect(r.log).toContain(`VALUES ('018_database_hardening.sql', true)`);
+    });
+
+    it.each([
+      ['010_dual_scoring.sql', 'ALTER TABLE finding_suppressions DROP COLUMN target_status'],
+      ['010b_row_level_security.sql', 'ALTER TABLE findings DISABLE ROW LEVEL SECURITY'],
+      ['010b_row_level_security.sql', 'ALTER TABLE scans NO FORCE ROW LEVEL SECURITY'],
+      ['015_quality_terminology.sql', `ALTER TABLE finding_suppressions ALTER COLUMN target_status SET DEFAULT 'accepted_risk'`],
+    ])('%s is not recorded as present after: %s', async (file, undo) => {
+      const { name, sql } = await databaseWithoutLedger();
+      await sql.query(undo);
+      await c.exec(['psql', '-q', '-v', 'ON_ERROR_STOP=1', '-U', USER, '-d', name, '-f', '/app/scripts/migrations-adopt.sql']);
+      const have = await recorded(sql);
+      // Without the column 015 has no default to find either.
+      const without = file.startsWith('010_') ? [file, '015_quality_terminology.sql'] : [file];
+      expect(ALL.filter((f) => !have.includes(f))).toEqual(without);
+    });
+
+    it('a database name with a space and an equals sign works', async () => {
+      const { name, sql } = await newDatabase(USER, 'my db=');
+      expect(await migrate(name)).toMatchObject({ code: 0 });
+      expect(await recorded(sql)).toEqual(ALL);
+    });
+
+    it('settings that cannot be read stop at once and say so', async () => {
+      const r = await migrate('unused', { DATABASE_URL: 'postgresql://127.0.0.1:5432/x?no_such_setting=1' });
+      expect(r.code).toBe(1);
+      expect(r.log).toContain('migrate: STOPPED. The connection settings are not valid');
     });
 
     it('a database of something else is refused and left as it was', async () => {
