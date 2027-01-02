@@ -494,30 +494,56 @@ A dismissal is carried to later scans of the branch it was made on, and to no ot
 Up to 0.4.0 it was copied to every branch, and MCP scans did not store their branch. Two kinds
 of stored dismissals are therefore not carried, and their findings are open at the next scan:
 
-- a copy whose decision was made on another branch, or in a scan that is deleted or has no
-  stored branch, unless someone dismissed it again on this branch;
+- a copy whose decision was made on another branch, or that was copied from another branch, and
+  every copy made from it. A scan that is deleted or has no stored branch counts as another
+  branch. A copy someone dismissed again on this branch is carried;
 - a dismissal in a scan that has no stored branch.
 
-This query changes nothing and lists them (`make db-shell` opens the database). `decided_on`
-is `unknown` when the branch of the decision is not stored:
+This query changes nothing and lists them (`make db-shell` opens the database). `decided_on` is
+the branch of the decision, `copied_from` the branch a copy was made from (empty when the row is
+no copy); `unknown` means that the branch is not stored. A row with the same branch in all three
+columns is a copy of a listed copy:
 
 ```sql
 -- Dismissals that are not carried to the next scan of their branch
-SELECT p.name AS project, s.id AS scan, s.created_at, COALESCE(s.branch, 'unknown') AS branch,
-       COALESCE(o.branch, 'unknown') AS decided_on, f.status, f.scanner, f.rule_id, f.file_path, f.line_number
+WITH RECURSIVE branches AS (
+  SELECT id::text AS id, regexp_replace(NULLIF(branch, ''), '^refs/heads/', '') AS branch FROM scans
+), copies AS (
+  SELECT f.id, f.scan_id::text AS scan_id, f.scanner, COALESCE(f.rule_id, '') AS rule_id,
+         COALESCE(f.file_path, '') AS file_path, COALESCE(f.line_number::text, '') AS line,
+         m.mark->>'fromScanId' AS from_scan, COALESCE(m.mark->>'viaScanId', m.mark->>'fromScanId') AS via_scan,
+         COALESCE(m.mark->>'fromLine', '') AS from_line
+  FROM findings f
+  CROSS JOIN LATERAL (SELECT f.metadata->'carriedForward' AS mark) m
+  WHERE f.dismissed_by IS NULL AND m.mark IS NOT NULL
+), not_carried AS (
+  SELECT c.* FROM copies c
+  JOIN branches s ON s.id = c.scan_id
+  LEFT JOIN branches o ON o.id = c.from_scan
+  LEFT JOIN branches v ON v.id = c.via_scan
+  WHERE (s.branch = o.branch AND s.branch = v.branch) IS NOT TRUE
+  UNION
+  SELECT c.* FROM copies c
+  JOIN not_carried x ON c.via_scan = x.scan_id AND c.scanner = x.scanner AND c.rule_id = x.rule_id
+    AND c.file_path = x.file_path AND c.from_line = x.line
+)
+SELECT p.name AS project, s.id AS scan, s.created_at, COALESCE(b.branch, 'unknown') AS branch,
+       COALESCE(CASE WHEN c.is_copy THEN o.branch ELSE b.branch END, 'unknown') AS decided_on,
+       CASE WHEN c.is_copy THEN COALESCE(v.branch, 'unknown') END AS copied_from,
+       f.status, f.scanner, f.rule_id, f.file_path, f.line_number
 FROM findings f
 JOIN scans s ON s.id = f.scan_id
+JOIN branches b ON b.id = s.id::text
 JOIN projects p ON p.id = s.project_id
 CROSS JOIN LATERAL (
-  SELECT f.dismissed_by IS NULL AND f.dismissed_reason LIKE '[Auto] Carried forward %'
-         AND f.metadata->'carriedForward'->>'status' = f.status AS is_copy
+  SELECT COALESCE(f.dismissed_by IS NULL AND f.dismissed_reason LIKE '[Auto] Carried forward %'
+         AND f.metadata->'carriedForward'->>'status' = f.status, false) AS is_copy
 ) c
-LEFT JOIN scans o
-  ON o.id::text = CASE WHEN c.is_copy THEN f.metadata->'carriedForward'->>'fromScanId' ELSE s.id::text END
+LEFT JOIN not_carried n ON n.id = f.id
+LEFT JOIN branches o ON o.id = n.from_scan
+LEFT JOIN branches v ON v.id = n.via_scan
 WHERE f.status IN ('ignored', 'false_positive', 'deferred')
-  AND (c.is_copy OR f.dismissed_by IS NOT NULL)
-  AND (s.branch IS NULL OR o.branch IS NULL
-       OR regexp_replace(o.branch, '^refs/heads/', '') <> regexp_replace(s.branch, '^refs/heads/', ''))
+  AND ((c.is_copy AND n.id IS NOT NULL) OR (f.dismissed_by IS NOT NULL AND b.branch IS NULL))
 ORDER BY p.name, s.created_at DESC, f.file_path, f.line_number;
 ```
 
@@ -640,6 +666,17 @@ Add to crontab:
 ```bash
 # Stop everything that uses the database
 docker compose stop backend scanner dashboard
+
+# On a new server the database server does not run yet
+docker compose up -d --wait postgres
+
+# Unpack the backup. The script in 8.1 compresses it; skip this for a manual backup (.dump).
+gunzip --keep /backups/codehardener/backup-YYYYMMDD-HHMMSS.dump.gz
+
+# Create the database role the backup grants rights to. A backup holds no roles, so a new
+# server does not have it. Where it exists, this changes nothing.
+docker compose exec -T postgres psql -U codehardener -d postgres -c \
+  'DO $$ BEGIN CREATE ROLE codehardener_app LOGIN; EXCEPTION WHEN duplicate_object THEN NULL; END $$'
 
 # Replace the database with an empty one. This deletes its present content.
 docker compose exec -T postgres dropdb -U codehardener --force codehardener

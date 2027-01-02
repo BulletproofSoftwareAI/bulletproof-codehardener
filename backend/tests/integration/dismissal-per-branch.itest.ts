@@ -108,9 +108,9 @@ describe.skipIf(!pgFresh)(
     });
 
     /** A row as the carry writes it: its reason, the scan of the decision, and nobody in dismissed_by. */
-    const insertCopy = async (projectId: string, scanId: string, fromScanId: string, by: string | null = null) => {
+    const insertCopy = async (projectId: string, scanId: string, fromScanId: string, by: string | null = null, viaScanId = fromScanId) => {
       await insertRow(projectId, scanId, 'ignored', {
-        carriedForward: { fromScanId, viaScanId: fromScanId, status: 'ignored', reason: 'reviewed', fromLine: 10, toLine: 10, matchedBy: 'same_line' },
+        carriedForward: { fromScanId, viaScanId, status: 'ignored', reason: 'reviewed', fromLine: 10, toLine: 10, matchedBy: 'same_line' },
       });
       await db.execute(sql`
         UPDATE findings SET dismissed_by = ${by}, dismissed_reason = ${`[Auto] Carried forward from scan ${fromScanId}`} WHERE scan_id = ${scanId}
@@ -133,6 +133,41 @@ describe.skipIf(!pgFresh)(
       const from = first === 'gone' ? randomUUID() : await newScan(project, null);
       await insertCopy(project, await newScan(project, 'main'), from);
       expect(await statusIn(project, await newScan(project, 'main'))).toBe('open');
+    });
+
+    /** Dismissed on main, copied to feature/x, reopened by a person on main, copied back to main from feature/x. */
+    const copiedBack = async () => {
+      const project = await newProject('main');
+      const first = await newScan(project, 'main');
+      await insertRow(project, first, 'ignored');
+      const feature = await newScan(project, 'feature/x');
+      await insertCopy(project, feature, first);
+      await db.execute(sql`
+        UPDATE findings SET status = 'open', dismissed_by = NULL, dismissed_reason = NULL, dismissed_at = NULL WHERE scan_id = ${first}
+      `);
+      const back = await newScan(project, 'main');
+      await insertCopy(project, back, first, null, feature);
+      return { project, first, feature, back };
+    };
+
+    it('UPGRADE: a copy that came back through another branch does not hide a finding reopened here', async () => {
+      const { project, first, back } = await copiedBack();
+      expect(await statusIn(project, await newScan(project, 'main'))).toBe('open');
+      // The older release went on: this copy names two scans of main, the copy it was made from does not.
+      const again = await newScan(project, 'main');
+      await insertCopy(project, again, first, null, back);
+      expect(await statusIn(project, await newScan(project, 'main'))).toBe('open');
+      // Also when a person has reopened the copy in between.
+      await db.execute(sql`UPDATE findings SET status = 'open', dismissed_reason = NULL WHERE scan_id = ${back}`);
+      expect(await statusIn(project, await newScan(project, 'main'))).toBe('open');
+    });
+
+    it('a copy that came back through another branch and was dismissed again here is carried on', async () => {
+      const { project, first, back } = await copiedBack();
+      await db.execute(sql`UPDATE findings SET dismissed_by = ${userId} WHERE scan_id = ${back}`);
+      expect(await statusIn(project, await newScan(project, 'main'))).toBe('ignored');
+      await insertCopy(project, await newScan(project, 'main'), first, null, back);
+      expect(await statusIn(project, await newScan(project, 'main'))).toBe('ignored');
     });
 
     it('a copy of a decision on the same branch is carried on', async () => {
@@ -167,10 +202,16 @@ describe.skipIf(!pgFresh)(
       await insertCopy(project, copies[0], main);
       await insertCopy(project, copies[1], feature);
       await insertCopy(project, copies[2], old);
+      const chain = await copiedBack();
+      const again = await newScan(chain.project, 'main');
+      await insertCopy(chain.project, again, chain.first, null, chain.back);
       const all = (await db.execute(sql.raw(query as string))).rows as Array<Record<string, unknown>>;
-      const ours = new Set([main, feature, old, ...copies]);
-      expect(all.filter((r) => ours.has(r.scan as string)).map((r) => [r.scan, r.decided_on]).sort()).toEqual(
-        [[old, 'unknown'], [copies[1], 'feature/x'], [copies[2], 'unknown']].sort(),
+      const ours = new Set([main, feature, old, ...copies, chain.first, chain.feature, chain.back, again]);
+      expect(all.filter((r) => ours.has(r.scan as string)).map((r) => [r.scan, r.decided_on, r.copied_from]).sort()).toEqual(
+        [
+          [old, 'unknown', null], [copies[1], 'feature/x', 'feature/x'], [copies[2], 'unknown', 'unknown'],
+          [chain.feature, 'main', 'main'], [chain.back, 'main', 'feature/x'], [again, 'main', 'main'],
+        ].sort(),
       );
     });
 

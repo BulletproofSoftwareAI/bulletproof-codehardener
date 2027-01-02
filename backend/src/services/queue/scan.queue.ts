@@ -358,7 +358,7 @@ export function isAiTriageReason(reason: string | null | undefined): boolean {
 }
 
 /**
- * The branch of scan `s`; a push event stores the full ref (`refs/heads/main`). NULL for a
+ * The branch of scan `s`; up to 0.4.0 a push stored the full ref (`refs/heads/main`). NULL for a
  * scan that did not store one. Those are MCP scans up to 0.4.0, which cloned `main` or, for
  * a diff scan, the base branch they were given. Which one is not known, and it need not be
  * the project's default branch, so NULL equals no branch: nothing is carried from or to such
@@ -446,8 +446,10 @@ const scanBranch = sql`regexp_replace(NULLIF(s.branch, ''), '^refs/heads/', '')`
  * {@link scanBranch} says which scans share a branch.
  * Up to 0.4.0 a dismissal was copied to every branch. Such a copy names the scan of
  * the decision (`carriedForward.fromScanId`, the first one however often it was
- * copied). When that scan is not one of this branch, or is gone, the copy is left
- * out. When a person has dismissed the copy again (`dismissed_by`), it is a decision
+ * copied) and the scan it was copied from (`viaScanId`). When either is not a scan of
+ * this branch, or is gone, the copy is left out, and so is every copy made from it
+ * (the `foreign_copies` CTE): a decision that came back through another branch must not
+ * hide a finding someone has reopened here. When a person has dismissed the copy again (`dismissed_by`), it is a decision
  * of this branch, and {@link toPriorDismissal} makes its scan the origin.
  *
  * ── Auto-dedup dismissals are deliberately NOT carried forward ──────────────
@@ -478,7 +480,7 @@ export async function batchGetPriorDismissedStatuses(
   // text on both sides so the anti-join is a plain equality (hashable), and a
   // null rule, file or line compares equal to itself.
   const result = await db.execute(sql`
-    WITH branch_scans AS (
+    WITH RECURSIVE branch_scans AS (
       SELECT s.id, s.created_at
       FROM scans s
       WHERE s.project_id = ${projectId}
@@ -496,6 +498,30 @@ export async function batchGetPriorDismissedStatuses(
       JOIN branch_scans b ON b.id = l.scan_id
       WHERE l.project_id = ${projectId}
         AND l.metadata->'carriedForward'->>'viaScanId' IS NOT NULL
+    ),
+    copies AS (
+      SELECT c.id, c.scan_id::text AS scan_id, c.scanner,
+        COALESCE(c.rule_id, '') AS rule_id,
+        COALESCE(c.file_path, '') AS file_path,
+        COALESCE(c.line_number::text, '') AS line,
+        c.metadata->'carriedForward'->>'fromScanId' AS from_scan_id,
+        COALESCE(c.metadata->'carriedForward'->>'viaScanId', c.metadata->'carriedForward'->>'fromScanId') AS via_scan_id,
+        COALESCE(c.metadata->'carriedForward'->>'fromLine', '') AS from_line
+      FROM findings c
+      JOIN branch_scans b ON b.id = c.scan_id
+      WHERE c.project_id = ${projectId}
+        AND c.dismissed_by IS NULL
+        AND c.metadata->'carriedForward' IS NOT NULL
+    ),
+    foreign_copies AS (
+      SELECT c.* FROM copies c
+      WHERE NOT EXISTS (SELECT 1 FROM branch_scans o WHERE o.id::text = c.from_scan_id)
+         OR NOT EXISTS (SELECT 1 FROM branch_scans o WHERE o.id::text = c.via_scan_id)
+      UNION
+      SELECT c.* FROM copies c
+      JOIN foreign_copies x
+        ON c.via_scan_id = x.scan_id AND c.scanner = x.scanner AND c.rule_id = x.rule_id
+          AND c.file_path = x.file_path AND c.from_line = x.line
     )
     SELECT DISTINCT ON (f.scanner, f.rule_id, f.file_path, f.line_number)
       f.scanner, f.rule_id, f.file_path, f.line_number, f.code_snippet,
@@ -547,14 +573,13 @@ export async function batchGetPriorDismissedStatuses(
         AND f.dismissed_at IS NULL
         AND f.metadata->'carriedForward' IS NULL
       )
-      -- A copy of a decision made on another branch, or in a scan that is gone.
+      -- A copy of a decision that was made on, or came through, another branch or a
+      -- scan that is gone.
       AND NOT (
         f.dismissed_by IS NULL
         AND COALESCE(f.dismissed_reason, '') LIKE ${CARRIED_FORWARD_REASON_PREFIX + '%'}
         AND COALESCE(f.metadata->'carriedForward'->>'status', '') = f.status
-        AND NOT EXISTS (
-          SELECT 1 FROM branch_scans o WHERE o.id::text = f.metadata->'carriedForward'->>'fromScanId'
-        )
+        AND f.id IN (SELECT id FROM foreign_copies)
       )
       AND NOT EXISTS (
         SELECT 1 FROM superseded x
