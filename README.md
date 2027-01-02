@@ -982,8 +982,9 @@ BackstopJS actually compared, jscpd's source count, ffuf's request and error cou
 sqlmap's connection messages). ffuf first asks the server for a few made-up paths. Results with
 both the status and the size of that answer are counted as left out (the scan result lists up
 to 20 of them), so a server that gives every path one answer is not reported as thousands of hidden
-endpoints, and a 401 or 403 page is still reported. If those answers differ in size, or are HTTP 429 or 5xx, the run is reported
-as incomplete. Not noticed: a server that starts to answer 429, 502 or 503 later in the run, because
+endpoints, and a 401 or 403 page is still reported. The run is reported as incomplete if those answers
+differ in size, are HTTP 429 or 5xx, or all have a status ffuf does not report (such as 400 or 308;
+404 and 410 are the normal case). Not noticed: a server that starts to answer 429, 502 or 503 later in the run, because
 ffuf's report does not show those answers.
 spectral runs with the built-in OpenAPI ruleset (`spectral:oas`, recommended), which the scanner supplies;
 repository rulesets are not loaded. The scanners write no config into the scanned tree:
@@ -1168,9 +1169,10 @@ Opt in only after reading the extended image's section of
   project's own suppression rules, the duplicate count and the per-scanner rows, but no
   plain-language translation, enrichment, framework notes, cross-scanner deduplication,
   AI triage or attestation.
-- **`n8n-templates/pr-open-scan.json` is an example and does not scan pull requests.** It does not
-  check out or scan the pull request's code and stores no findings: it calls the backend, which has no
-  scanner programs and no copy of the code.
+- **The n8n workflows do not scan code.** The three templates in `n8n-templates/` (pull request, push,
+  new branch) are examples: they do not check out or scan the code and store no findings. They call the
+  backend, which has no scanner programs and no copy of the code. `n8n-workflows/scan-orchestrator.json`
+  calls the same route, so it cannot scan either; the shipped Compose files do not use it for scans.
 
 ## Development
 

@@ -32,7 +32,7 @@ vi.mock('child_process', async () => {
       const words = control ? fs.readFileSync(after('-w'), 'utf8').trim().split('\n') : WORDS;
       const errors = control ? state.controlErrors : 0;
       const ranges = (args.includes('-mc') ? after('-mc') : DEFAULT_MC).split(',').map((r) => r.split('-').map(Number));
-      const reports = (status: number) => ranges.some(([from, to = from]) => status >= from && status <= to);
+      const reports = (status: number) => after('-mc') === 'all' || ranges.some(([from, to = from]) => status >= from && status <= to);
       let hits = words.map((word, i) => ({ word, i, a: state.server(word) })).filter((h) => h.a.status !== 404 && reports(h.a.status));
       if (args.includes('-ac')) {
         const probes = ['adminQkZrTnWp', '.htaccessQkZrTnWp', 'QkZrTnWpLsVb', 'XcVbNmAs'].map((p) => state.server(p)).filter((a) => a.status !== 404);
@@ -103,7 +103,14 @@ describe('ffuf: a server that answers every path', () => {
     expect(catchAllEntry(r)).toBeUndefined();
   });
 
-  it.each([429, 500, 503])('HTTP %i for every path: the run is not reported as complete, and says the status', async (status) => {
+  it.each([404, 410])('HTTP %i for every path but one: a complete run with the one page', async (status) => {
+    serve((p) => (p === 'admin' ? { status: 200, length: 104 } : { status, length: 20 + p.length }));
+    const r = await runFfuf(job);
+    expect(paths(r)).toEqual(['/admin 200']);
+    expect(r.skipped).toBeFalsy();
+  });
+
+  it.each([308, 400, 429, 500, 503])('HTTP %i for every path: the run is not reported as complete, and says the status', async (status) => {
     serve(() => ({ status, length: 20 }));
     const r = await runFfuf(job);
     expect(r.skipReason).toBe('analysis_incomplete');

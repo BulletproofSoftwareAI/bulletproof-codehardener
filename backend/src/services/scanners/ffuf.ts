@@ -74,11 +74,9 @@ const CONTROL_PATH_BYTES = [4, 6, 8, 12, 16];
 /** How many of them must get one and the same status before the server counts as answering any path with it. */
 const MIN_CONTROL_ANSWERS = 2;
 
-/**
- * The statuses the made-up paths' run reports: ffuf's default list, plus 429 and every 5xx. Without
- * it ffuf does not report a 429, 502 or 503, and a server refusing requests looks like one with no pages.
- */
-const CONTROL_STATUSES = '200-299,301,302,307,401,403,405,429,500-599';
+/** The statuses the wordlist run reports (ffuf's default list). The made-up paths' run reports all but 404. */
+const REPORTED_STATUSES = '200-299,301,302,307,401,403,405,500';
+const isReported = (status: number): boolean => (status >= 200 && status <= 299) || [301, 302, 307, 401, 403, 405, 500].includes(status);
 
 /** How a server answers a path that does not exist. */
 export interface CatchAllAnswer { status: number; length: number }
@@ -114,7 +112,7 @@ async function requestControlPaths(baseUrl: string, reportDir: string): Promise<
     writeFileSync(list, `${words.join('\n')}\n`);
     const run = await execArgvTolerant('ffuf',
       'ffuf',
-      ['-u', `${baseUrl}/FUZZ`, '-w', list, '-o', out, '-of', 'json', '-mc', CONTROL_STATUSES, '-fc', '404', '-t', '10', '-timeout', '10'],
+      ['-u', `${baseUrl}/FUZZ`, '-w', list, '-o', out, '-of', 'json', '-mc', 'all', '-fc', '404', '-t', '10', '-timeout', '10'],
       { maxBuffer: 50 * 1024 * 1024, timeout: 60000 },
     );
     const evidence = ffufRunEvidence(run.stderr);
@@ -200,16 +198,20 @@ async function runFfufIn(jobData: ScanJobData, reportDir: string): Promise<Scann
     // probes start with names such as `admin` and `.htaccess`, so on a server
     // that protects those prefixes every real 401 path was filtered out.
     const controls = await requestControlPaths(baseUrl, reportDir);
-    const catchAll = controls ? catchAllAnswers(controls) : null;
-    // 429 or 5xx: the server refuses or fails, so its answers say nothing about its paths. Only these
-    // first requests show it: a 429, 502 or 503 later in the run is not in ffuf's report.
-    const refused = [...new Set((controls ?? []).map((c) => c.status).filter((s) => s === 429 || s >= 500))];
+    const catchAll = controls ? catchAllAnswers(controls.filter((c) => isReported(c.status))) : null;
+    // 429 or 5xx: the server refuses or fails, so its answers say nothing about its paths. The same when
+    // every made-up path gets a status the wordlist run does not report (400, 308): an empty report would
+    // look like a clean one. 410 says, as 404 does, that there is no such path. Only these first requests
+    // show it: a 429, 502 or 503 later in the run is not in ffuf's report.
+    const statuses = (controls ?? []).map((c) => c.status);
+    const allUnreported = statuses.length === CONTROL_PATH_BYTES.length && statuses.every((s) => !isReported(s) && s !== 410);
+    const refused = [...new Set(statuses.filter((s) => allUnreported || s === 429 || s >= 500))];
     const isCatchAll = (result: FfufResult): boolean =>
       !!catchAll?.answers.some((c) => result.status === c.status && result.length === c.length);
 
     const run = await execArgvTolerant('ffuf',
       'ffuf',
-      ['-u', `${baseUrl}/FUZZ`, '-w', wordlist, '-o', `${reportDir}/out.json`, '-of', 'json', '-fc', '404', '-t', '10', '-timeout', '10'],
+      ['-u', `${baseUrl}/FUZZ`, '-w', wordlist, '-o', `${reportDir}/out.json`, '-of', 'json', '-mc', REPORTED_STATUSES, '-fc', '404', '-t', '10', '-timeout', '10'],
       { maxBuffer: 50 * 1024 * 1024, timeout: 120000 },
     );
 
@@ -349,7 +351,7 @@ async function runFfufIn(jobData: ScanJobData, reportDir: string): Promise<Scann
       : !catchAll
         ? 'ffuf got no answer to every made-up path it requested first, so catch-all responses were not left out and the results cannot be read as a complete, filtered run.'
         : refused.length > 0
-          ? `The server answered made-up paths with HTTP ${refused.join(', ')}: it refuses requests or fails, so the results do not show which paths exist.`
+          ? `The server answered made-up paths with HTTP ${refused.join(', ')}, not with 404, so the results do not show which paths exist.`
         : catchAll.unmatched.length > 0
           ? `The server answers made-up paths with HTTP ${catchAll.unmatched.join(', ')} and a different page each time, so catch-all responses could not be told from real paths and were not left out.`
           : null;

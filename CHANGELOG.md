@@ -11,14 +11,16 @@ every other manifest matches it (enforced by `backend/src/version-consistency.te
 - **ffuf no longer hides protected pages.** Its auto-calibration removed every 401 page on a server that
   protects all paths starting with `admin` or `.ht`, and did not count them. ffuf now first asks for a few
   made-up paths; only results with the same status and the same size as those answers are left out, and they are
-  counted. If those answers differ in size, or are HTTP 429 or 5xx, the scan is reported as incomplete.
+  counted. If those answers differ in size, are HTTP 429 or 5xx, or all have a status ffuf does not report
+  (such as 400 or 308), the scan is reported as incomplete.
 - **conftest: no matching file is a skip.** It was reported as a clean run.
 - **Socket: no more wait on a prompt.** The scan runs without questions, and a run stopped at its time
   limit says so. It was reported as "Command failed".
 - **The scan worker waits up to two minutes for the database** in place of exiting at once, so a new
   install does not restart it.
-- **The n8n pull-request template is labelled an example.** It does not check out or scan the pull
-  request's code and stores no findings. Its event filter now matches, and it makes one call per scanner
+- **The three n8n templates (pull request, push, new branch) are labelled examples.** They do not check
+  out or scan the code and store no findings. The documentation says that the scan orchestrator workflow
+  cannot scan either. The pull-request template's event filter now matches, and it makes one call per scanner
   of the `pr` profile (before: one call for `all`, which is refused).
 - **Every AI stage records the model that answered,** also with an API key. The vulnerability scan,
   triage and patch stages recorded none.

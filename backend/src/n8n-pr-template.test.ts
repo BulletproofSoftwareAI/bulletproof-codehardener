@@ -40,8 +40,11 @@ describe('n8n pull-request template', () => {
     expect(passes).toEqual(['opened', 'reopened', 'synchronize']);
   });
 
-  it('says on its canvas that it does not scan the pull request', () => {
-    expect(nodeOf('stickyNote').parameters.content).toContain("does **not** check out or scan the pull request's code, and it stores no findings");
+  it.each(['pr-open-scan', 'git-push-scan', 'branch-create-scan'])('%s says in its name and on its canvas that it is an example that scans nothing', (file) => {
+    const t = JSON.parse(readFileSync(path.resolve(__dirname, `../../n8n-templates/${file}.json`), 'utf8')) as { name: string; nodes: Node[] };
+    expect(t.name).toMatch(/^Example: .*\(does not scan the /);
+    expect(t.nodes.find((n) => n.type === 'n8n-nodes-base.stickyNote')?.parameters.content)
+      .toMatch(/does \*\*not\*\* check out or scan the .* code, and it stores no findings/);
   });
 
   it('every connection names a node that exists', () => {

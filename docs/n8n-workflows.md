@@ -6,7 +6,9 @@ Code Hardener ships with 4 pre-built n8n workflow templates. The init container 
 
 ### 1. Scan Orchestrator (`scan-orchestrator.json`)
 
-Orchestrates the complete scan pipeline when the scan worker has `N8N_ENABLED` set. In the shipped `docker-compose.yml` the scan worker (`scanner` service) does not receive `N8N_ENABLED`, so scans run in the local pipeline and this workflow is not called.
+**This workflow cannot scan code.** It asks the backend to run each scanner (`/internal/scanners/execute`), and the backend has no scanner programs and no copy of the code. Leave `N8N_ENABLED` unset on the scan worker.
+
+The scan worker calls it when it has `N8N_ENABLED` set. In the shipped `docker-compose.yml` the scan worker (`scanner` service) does not receive `N8N_ENABLED`, so scans run in the local pipeline and this workflow is not called.
 
 **Trigger**: Webhook `POST /webhook/scan-orchestrator`
 
@@ -78,6 +80,10 @@ Creates GitHub issues from critical/high severity findings.
 3. Format issue body with finding details
 4. Create GitHub issue via API (if GitHub integration configured)
 5. Return created issue URLs
+
+## Templates (`n8n-templates/`)
+
+`pr-open-scan.json`, `git-push-scan.json` and `branch-create-scan.json` are examples of how a Git event becomes a call to the backend. They do not check out or scan the code, for the same reason as the scan orchestrator, and they store no findings. To scan a branch, start a scan in Code Hardener.
 
 ## Customization
 
