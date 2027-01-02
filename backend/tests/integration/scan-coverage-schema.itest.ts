@@ -246,8 +246,7 @@ describe.skipIf(!pgFresh)(
         // (conditionally creating the sibling `defectdojo`/`n8n` databases) that
         // node-postgres's simple query protocol cannot parse — psql-only syntax,
         // not SQL. They are irrelevant to the `scans` schema this test checks, so
-        // the lines are dropped rather than replayed; `scripts/init-all.sh` runs
-        // the real file through psql, where `\gexec` works as intended.
+        // the lines are dropped, as `scripts/migrate.sh` does.
         const initSql = readFileSync(INIT_SQL_PATH, 'utf8')
           .split('\n')
           .filter((line) => !line.includes('\\gexec'))

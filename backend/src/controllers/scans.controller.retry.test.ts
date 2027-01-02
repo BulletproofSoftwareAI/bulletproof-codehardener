@@ -48,7 +48,8 @@ function mockRes() {
 }
 
 /** Drives retryScan against an original row with the given commit_sha. */
-async function retry(commitSha: string | null, opts: { stillPending?: boolean; profile?: string | null } = {}) {
+async function retry(commitSha: string | null, opts: { stillPending?: boolean; profile?: string | null; branch?: string | null } = {}) {
+  const branch = opts.branch === undefined ? 'release' : opts.branch;
   const profile = opts.profile === undefined ? 'standard' : opts.profile;
   const inserted: unknown[][] = [];
   const queries: string[] = [];
@@ -62,7 +63,7 @@ async function retry(commitSha: string | null, opts: { stillPending?: boolean; p
     if (text.includes("SET status = 'queued'")) {
       return { rows: opts.stillPending === false ? [] : [{ id: RETRY }] };
     }
-    return { rows: [{ id: ORIGINAL, project_id: PROJECT, status: 'failed', profile, branch: 'main', commit_sha: commitSha }] };
+    return { rows: [{ id: ORIGINAL, project_id: PROJECT, status: 'failed', profile, branch, commit_sha: commitSha }] };
   });
   const res = mockRes();
   await retryScan({ params: { id: ORIGINAL }, user: { id: OWNER } } as any, res);
@@ -101,6 +102,11 @@ describe('retryScan', () => {
     const { job, inserted } = await retry(null, { profile: null });
     expect(job.profile).toBe('standard');
     expect(inserted[0]).toContain('standard');
+  });
+
+  it.each([['release', 'release'], [null, 'main']])('a retry of a scan with branch %s stores %s, the branch it clones', async (branch, stored) => {
+    const { inserted } = await retry(null, { branch });
+    expect(inserted[0][2]).toBe(stored);
   });
 
   it('moves the new scan to queued only from pending', async () => {

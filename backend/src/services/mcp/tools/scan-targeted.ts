@@ -2,6 +2,7 @@ import { db } from '../../../db/client.js';
 import { sql } from 'drizzle-orm';
 import { addScanJob } from '../../queue/scan.queue.js';
 import { buildScanContext } from '../../scan-context.js';
+import { storedBranchName } from '../../scanners/scan-target.js';
 import { createLogger } from '../../../utils/logger.js';
 // REQ-SB-SEC-034. `handleScanFile` falls back to creating a 'Targeted Scan'
 // project when the user has none, which makes it a creation entry point.
@@ -187,10 +188,11 @@ export async function handleScanFile(
 
   const scanners = requestedScanners || getScannersForFile(filePath);
 
-  // Create scan record
+  // Create scan record. It stores the branch the job clones: a dismissal counts per branch.
+  const branch = 'main';
   const scanResult = await db.execute(sql`
-    INSERT INTO scans (project_id, status, trigger_type, profile)
-    VALUES (${projectId}, 'pending', 'mcp', 'file')
+    INSERT INTO scans (project_id, status, trigger_type, profile, branch)
+    VALUES (${projectId}, 'pending', 'mcp', 'file', ${branch})
     RETURNING id
   `);
   const scanId = (scanResult.rows[0] as Record<string, unknown>).id as string;
@@ -206,7 +208,7 @@ export async function handleScanFile(
     projectId,
     userId,
     profile: 'quick',
-    branch: 'main',
+    branch,
     scanners,
     options: {
       depth: 'shallow',
@@ -303,10 +305,10 @@ export async function handleScanDiff(
     scanners = ['opengrep', 'eslint-security', 'bandit', 'gitleaks'];
   }
 
-  // Create scan record
+  // Create scan record, with the branch the job clones
   const scanResult = await db.execute(sql`
-    INSERT INTO scans (project_id, status, trigger_type, profile)
-    VALUES (${projectId}, 'pending', 'mcp', 'diff')
+    INSERT INTO scans (project_id, status, trigger_type, profile, branch)
+    VALUES (${projectId}, 'pending', 'mcp', 'diff', ${storedBranchName(baseBranch)})
     RETURNING id
   `);
   const scanId = (scanResult.rows[0] as Record<string, unknown>).id as string;

@@ -8,8 +8,7 @@
 -- POST /api/v1/api-keys/:id/regenerate therefore all failed with HTTP 500
 -- ("column \"updated_at\" of relation \"api_keys\" does not exist").
 --
--- Idempotent: init.sql now declares the column for fresh installs, and
--- scripts/init-all.sh applies every migration on every start, so each statement
+-- Idempotent: init.sql now declares the column for fresh installs, and each statement
 -- is a no-op when the column and trigger already exist. Existing rows get
 -- updated_at = created_at (the best value available), not the migration time.
 

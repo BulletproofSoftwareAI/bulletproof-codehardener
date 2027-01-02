@@ -27,13 +27,14 @@ Required settings (`docker compose` does not start until each has a value):
 docker compose up -d
 ```
 
-This starts 7 services:
+This starts 8 services:
 - postgres, redis — Data layer
 - backend — API + MCP SSE
 - scanner — Worker with security tools
 - dashboard — Web UI on http://localhost:3001
 - n8n — Workflow automation
-- init — Runs once to apply migrations and try the n8n workflow import
+- migrate — Runs once at every start and applies new database changes; backend and scanner wait for it
+- init — Runs once to try the n8n workflow import
 
 DefectDojo is not among them: it is a profile (`docker compose --profile defectdojo up -d`).
 
@@ -195,9 +196,12 @@ Total minimum: ~4 cores, 4GB RAM.
 
 ## Troubleshooting
 
+### Backend and scanner do not start: `migrate` failed
+`docker compose logs migrate` names the migration and the error. Nothing of that migration was kept. Correct the cause and run `docker compose up -d` again; it continues with the same file.
+
 ### Init container fails
 Check logs: `docker compose logs init`
-Compose starts `init` only once Postgres is healthy, and `init` does not retry (`restart: "no"`). After fixing the cause shown in the log, run `docker compose restart init`.
+Compose starts `init` only once `migrate` has succeeded, and `init` does not retry (`restart: "no"`). After fixing the cause shown in the log, run `docker compose restart init`.
 
 ### n8n workflows not imported
 `make workflows-import` sends n8n's basic-auth user and password, which current n8n answers with 401. Import each file with your n8n API key instead:

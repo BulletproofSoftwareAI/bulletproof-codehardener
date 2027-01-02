@@ -49,13 +49,12 @@ set `DASHBOARD_API_URL` in `.env` to the address the browser can reach (and `BIN
 `CORS_ORIGIN` to match), and run `docker compose up -d`. An address that is not usable stops the dashboard with the
 reason in its log. If the dashboard image cannot be pulled, Compose builds it from
 `dashboard/` (about 2 minutes). If you would rather not run it, start every other service by name
-(`docker compose up -d postgres redis backend scanner n8n init`) and use the CLI (`cli/`), the REST API
+(`docker compose up -d postgres redis migrate backend scanner n8n init`) and use the CLI (`cli/`), the REST API
 (`http://localhost:4000/api/v1`) or the MCP server instead.
 
-**What a fresh install logs.** `docker compose logs init` lists 7 migrations as
-`FAILED` (003, 007, 010, 013, 015, 017, 018; from the second start also 010b). That is expected: `postgres/init.sql`
-already contains them (`scripts/init-all.sh` explains each). The n8n workflow import in
-the same log also fails on the n8n version the compose file pulls today (2.47.7 answers
+**What a fresh install logs.** `docker compose logs migrate` ends with
+`migrate: database is up to date`. The n8n workflow import in `docker compose logs init`
+fails on the n8n version the compose file pulls today (2.47.7 answers
 401 to the user and password the import sends), so no workflow is imported. To import
 one yourself, send it to n8n's API with your key and without the two fields that API
 refuses: `jq 'del(.active,.tags)' n8n-workflows/<file>.json | curl -s -X POST
@@ -1154,25 +1153,31 @@ Opt in only after reading the extended image's section of
   - The bundled PostgreSQL and Redis are one instance each, without replication or
     backups. Use `externalDatabase.*` / `externalRedis.*` for anything that must survive
     the loss of a node.
-  - The schema Job only initialises an empty database. Upgrading a database created by an
-    earlier release still means applying `postgres/migrations/` yourself.
+  - The schema Job runs after the new pods are created, so during an upgrade they can
+    answer with errors until it has finished. Its database upgrade was tested against
+    PostgreSQL, but not in a cluster.
   - The dashboard's server-side `/api` proxy reaches the backend through a Service named
     `backend` (`dashboard.backendAlias`), because the proxy target is fixed when the
     dashboard image is built. Measured on k3s: the proxy answered 500 without it and 200
     with it. The browser's own API calls go to `dashboard.apiUrl`, which the pod reads when it
     starts; through the Ingress this is untested.
 - **cargo-audit has no arm64 build**, so it errors on arm64 images.
-- **A dismissal applies to the whole project, not to one branch.** A finding dismissed in
-  a scan of one branch is carried to the next scan of any branch of the same project
-  (measured: a dismissal made on a `feature/x` scan was carried into the next `main` scan).
-- **A scan completed through n8n is stored with less than a queue scan.** It gets the
-  project's own suppression rules, the duplicate count and the per-scanner rows, but no
-  plain-language translation, enrichment, framework notes, cross-scanner deduplication,
-  AI triage or attestation.
-- **The n8n workflows do not scan code.** The three templates in `n8n-templates/` (pull request, push,
-  new branch) are examples: they do not check out or scan the code and store no findings. They call the
-  backend, which has no scanner programs and no copy of the code. `n8n-workflows/scan-orchestrator.json`
-  calls the same route, so it cannot scan either; the shipped Compose files do not use it for scans.
+- **A dismissal is not carried along by a merge.** It applies to the branch it was made on.
+  After a merge, or on a new branch, the finding is open until it is dismissed there too.
+  A dismissal in a scan that did not store its branch (MCP scans up to 0.4.0) is not carried
+  at all: [Administration Guide, 6.5](docs/ADMIN-GUIDE.md#65-dismissals-and-branches).
+- **The schema step shows the database password in its own process list** when it gets
+  `DATABASE_URL`, as the Helm Job does: `psql` takes a URL only as an argument. Root on the
+  node can read it while the step runs. The Compose service uses the `DB_*` variables, which
+  do not show there.
+- **Results that your own n8n workflow posts to `/internal/findings/import` are stored with less than a
+  queue scan.** They get the project's own suppression rules, the duplicate count and the per-scanner
+  rows, but no plain-language translation, enrichment, framework notes, cross-scanner deduplication,
+  AI triage or attestation. The shipped scan workflows do not use that route: they start a queue scan.
+- **The n8n test case runner cannot run scanners.** `n8n-workflows/test-case-runner.json` asks the
+  backend to run them, which has no scanner programs and no copy of the code.
+- **The n8n scan workflows have not been run in n8n.** Their code, expressions and connections are tested
+  against the backend's routes; the n8n nodes themselves are not.
 
 ## Development
 
@@ -1236,14 +1241,25 @@ git pull                                  # or check out the release tag
 docker compose pull backend scanner dashboard   # published images for the CH_VERSION in docker-compose.yml / .env
 # only with DASHBOARD_DEV_MODE=true or your own dashboard build arguments, instead of pulling it:
 #   docker compose build dashboard
-# apply any new SQL migrations listed in CHANGELOG.md, in numeric order:
-docker compose exec -T postgres psql -U codehardener -d codehardener < postgres/migrations/NNN_name.sql
-docker compose up -d
+docker compose up -d                            # also applies new database changes
 ```
 
-The one-shot `init` service replays every file in `postgres/migrations/` on each start.
-Migrations are not yet tracked, so on an existing database the already-applied ones log
-errors there; applying only the new ones by hand, as above, is the supported path.
+Database changes need no hand work. At every start the one-shot `migrate` service
+(`scripts/migrate.sh`) runs the files in `postgres/migrations/` that this database does not
+have yet and records each in the table `applied_migrations`. On a database from before this
+table existed it first records the changes it finds already there; those do not run again.
+
+Each file runs in one transaction. If one fails, nothing of that file is kept, no later one
+runs, and `backend` and `scanner` are not started. `docker compose logs migrate` names the
+file, the error and what to do; then run `docker compose up -d` again. Make a backup before an
+upgrade ([commands](docs/ADMIN-GUIDE.md#81-database-backup), [restore](docs/ADMIN-GUIDE.md#82-database-recovery)):
+there is no automatic way back to an older schema.
+
+On Helm, `helm upgrade` runs the same script in the schema Job.
+
+With an external database whose user is neither superuser nor allowed to bypass row level
+security, `010b_row_level_security.sql` is skipped and the log says so: the application
+does not set the user id those policies need, and such a user would see no data.
 
 ## Documentation
 

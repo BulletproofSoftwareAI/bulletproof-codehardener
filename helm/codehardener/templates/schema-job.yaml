@@ -6,13 +6,17 @@ database with no tables, and every API call that touched it failed (measured on
 k3s: POST /api/v1/auth/register returned 500).
 
 This Job runs after every install and upgrade, for the bundled database and for an
-external one alike. It applies files/init.sql ONLY when the database has no tables
-in the `public` schema, in one transaction, so a database is either left exactly as
-it was or fully initialised. It never alters an existing schema: upgrading a
-database created by an earlier release means applying postgres/migrations/ yourself.
+external one alike. It runs files/migrate.sh: an empty database gets files/init.sql,
+an existing one gets the migrations it does not have yet. Each change is recorded in
+the table applied_migrations and runs once; a failed one is rolled back whole, the
+Job fails, and its log names the file (kubectl logs job/<release>-codehardener-schema).
 
-files/init.sql is a copy of postgres/init.sql (Helm can only read files inside the
-chart); backend/src/helm-schema-copy.test.ts fails when the two differ.
+The Job runs after the new pods have been created, so they can meet the old schema
+for a moment. It cannot run earlier: on a first install the database is created by
+this same release.
+
+Everything in files/ is a copy from postgres/ and scripts/ (Helm can only read files
+inside the chart); backend/src/helm-schema-copy.test.ts fails when a copy differs.
 */}}
 {{- if .Values.schema.enabled }}
 {{- $name := printf "%s-schema" (include "codehardener.fullname" .) }}
@@ -25,6 +29,22 @@ metadata:
 data:
   init.sql: |-
     {{- .Files.Get "files/init.sql" | nindent 4 }}
+  migrate.sh: |-
+    {{- .Files.Get "files/migrate.sh" | nindent 4 }}
+  migrations-adopt.sql: |-
+    {{- .Files.Get "files/migrations-adopt.sql" | nindent 4 }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-migrations
+  labels:
+    {{- include "codehardener.labels" . | nindent 4 }}
+data:
+  {{- range $path, $_ := .Files.Glob "files/migrations/*.sql" }}
+  {{ base $path }}: |-
+    {{- $.Files.Get $path | nindent 4 }}
+  {{- end }}
 ---
 apiVersion: batch/v1
 kind: Job
@@ -68,29 +88,11 @@ spec:
             {{- include "codehardener.datastoreEnv" . | nindent 12 }}
             - name: HOME
               value: /tmp
-          command:
-            - sh
-            - -ec
-            - |
-              i=0
-              until pg_isready -q -d "$DATABASE_URL"; do
-                i=$((i + 1))
-                if [ "$i" -ge 90 ]; then echo "schema: database not reachable after 180 s"; exit 1; fi
-                sleep 2
-              done
-              tables=$(psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -At -c "select count(*) from information_schema.tables where table_schema = 'public'")
-              if [ "$tables" = "0" ]; then
-                # init.sql opens with two `CREATE DATABASE ...\gexec` lines for the
-                # DefectDojo and n8n databases of the docker-compose stack. This chart
-                # uses neither, CREATE DATABASE cannot run in a transaction, and an
-                # external database user often may not create databases: skip them.
-                grep -v '\\gexec[[:space:]]*$' /schema/init.sql > /tmp/schema.sql
-                psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q --single-transaction -f /tmp/schema.sql
-                after=$(psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -At -c "select count(*) from information_schema.tables where table_schema = 'public'")
-                echo "schema: applied init.sql to an empty database ($after tables)"
-              else
-                echo "schema: database already has $tables tables, left untouched"
-              fi
+            - name: SCHEMA_DIR
+              value: /schema
+            - name: MIGRATIONS_DIR
+              value: /migrations
+          command: ["sh", "/schema/migrate.sh"]
           resources:
             requests:
               cpu: 50m
@@ -102,12 +104,18 @@ spec:
             - name: schema
               mountPath: /schema
               readOnly: true
+            - name: migrations
+              mountPath: /migrations
+              readOnly: true
             - name: tmp
               mountPath: /tmp
       volumes:
         - name: schema
           configMap:
             name: {{ $name }}
+        - name: migrations
+          configMap:
+            name: {{ $name }}-migrations
         - name: tmp
           emptyDir: {}
 {{- end }}

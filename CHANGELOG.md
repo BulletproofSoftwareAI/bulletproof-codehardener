@@ -6,20 +6,67 @@ every other manifest matches it (enforced by `backend/src/version-consistency.te
 
 ## Unreleased
 
-**Before you upgrade:** `docker compose up -d` now downloads the dashboard image. If you set
-`DASHBOARD_DEV_MODE=true` or your own dashboard build arguments, run `docker compose build dashboard` first, or
-those settings are lost. If you built the dashboard with an address that starts with `//`, write the full address
-(`https://…`): the dashboard no longer starts with the short form.
+**When you upgrade:** nothing to run by hand for the database. Three things behave differently:
+
+- If a database change fails, `backend` and `scanner` do not start. `docker compose logs migrate` names the
+  file, the error and what to do. Make a backup before you upgrade, and know how to restore it
+  ([Administration Guide, 8.1 and 8.2](docs/ADMIN-GUIDE.md#81-database-backup)).
+- A dismissal now counts only for the branch it was made on. At the next scan of a branch these findings are
+  open again, and the quality score of that scan can be lower: findings you dismissed only on another branch,
+  including the copies older releases made from there or through it, and findings you dismissed in a scan
+  started over MCP, because those scans did not store their branch. Dismiss them there again. No stored
+  finding is changed. A read-only query lists them: [Administration Guide, 6.5](docs/ADMIN-GUIDE.md#65-dismissals-and-branches).
+- `docker compose up -d` now downloads the dashboard image. If you set `DASHBOARD_DEV_MODE=true` or your own
+  dashboard build arguments, run `docker compose build dashboard` first, or those settings are lost. If you built
+  the dashboard with an address that starts with `//`, write the full address (`https://…`): the dashboard no
+  longer starts with the short form.
+
+**If you imported an n8n scan workflow:** delete the old scan orchestrator and the old templates in n8n and import
+the new files. Create the credentials their canvas notes name, and activate them. The orchestrator's webhook now
+needs a header, and it answers when the scan is finished. Installs that do not use n8n need to do nothing.
 
 ### Added
 
+- **Database changes are applied and recorded by themselves,** at every start and upgrade. A new one-shot
+  Compose service `migrate` and the Helm schema Job run `scripts/migrate.sh`. It runs each file in
+  `postgres/migrations/` once, in one transaction, and records it in the new table `applied_migrations`. On an
+  existing database it first records the changes that are already there. Before, `init` ran every file at every
+  start and ignored the errors, and the Helm Job did not change an existing database. If you start services by
+  name, `migrate` starts with `backend` and `scanner`.
+- On an external database whose user is bound by row level security, `010b_row_level_security.sql` is skipped
+  with a message: that user would see no data.
+- **`POST /internal/scans` and `GET /internal/scans/:id`** start a scan and read its state with the internal API key.
 - **The dashboard image is published** as `codehardener-dashboard`, like the backend and scanner images.
 - **`DASHBOARD_API_URL`** (Helm: `dashboard.apiUrl`) sets the API address that the browser uses.
 
 ### Changed
 
+- **A dismissal applies to one branch.** It was carried to the next scan of every branch of the project. It is
+  now carried only to later scans of the same branch. A copy made from another branch, or that came
+  back through one, is not carried on, unless someone dismissed the finding again on this branch. A merge does not carry a dismissal.
+- **Scans started over MCP store the branch they clone** (`main`, or the base branch of a diff scan), and so does
+  the retry of a scan without a branch. What they scan is unchanged.
+- **`make db-migrate` runs the new script.** It ran `init.sql` again.
+- **The n8n scan workflows check who calls them.** The templates refuse a request without a valid GitHub
+  signature or that is not JSON, and the orchestrator one without your header. Keys are n8n credentials, no longer environment
+  variables with a default. All four are imported switched off.
 - **The dashboard reads the API address when it starts,** not when its image is built. An address that is not
   usable stops the start, with the reason in the log. An image built with `NEXT_PUBLIC_API_URL` keeps its address.
+
+### Fixed
+
+- **The n8n scan workflows start real scans.** The three templates (pull request, push, new branch) and the scan
+  orchestrator put a scan on the queue, so the scanner service checks out the code and the findings get the same
+  triage, enrichment, score and attestation as any other scan. They asked the backend to scan, which has no
+  scanner programs. They have been tested against the backend's routes, not in n8n.
+- **Every branch name git accepts can be scanned, up to 1024 characters,** such as `fix/#123`, `user@feature` or `c++`.
+  They were refused. Two limits remain: a GitHub push is accepted up to 255 characters including `refs/heads/`, and
+  a scan of a name longer than 100 characters cannot be retried, so start a new one.
+- **A scan started by a GitHub push checks out the pushed branch.** It asked git for `refs/heads/<name>`, which
+  `git clone` refuses, so the scan failed.
+- **A scan cancelled while it waits is not run.** The worker ran it anyway. One that is cancelled while it runs
+  and then fails stays cancelled and is not tried again.
+- **The documentation no longer calls n8n the scan orchestrator.** n8n starts scans; the scanner service runs them.
 
 ## 0.4.0 — 2027-01-01: ffuf keeps protected pages, KEDA scaling removed from the Helm chart
 

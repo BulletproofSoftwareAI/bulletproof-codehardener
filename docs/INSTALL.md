@@ -37,7 +37,7 @@ set `DASHBOARD_API_URL` in `.env` to the address the browser can reach (and `BIN
 `CORS_ORIGIN` to match), and run `docker compose up -d`. An address that is not usable stops the dashboard with the
 reason in its log. If the dashboard image cannot be pulled, Compose builds it from
 `dashboard/` (about 2 minutes). If you would rather not run it, start every other service by name
-(`docker compose up -d postgres redis backend scanner n8n init`) and use the CLI (`cli/`), the REST API
+(`docker compose up -d postgres redis migrate backend scanner n8n init`) and use the CLI (`cli/`), the REST API
 (`http://localhost:4000/api/v1`) or the MCP server instead.
 
 ### Published images

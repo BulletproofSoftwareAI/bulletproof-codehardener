@@ -2328,7 +2328,7 @@ These routes exist but are not documented in detail here. Paths are under `/api/
 - `/gdpr`: data export, erasure and processing records
 - `/suppressions`: finding suppressions
 - `/registry-credentials`: container registry credentials
-- `/internal` (no `/api/v1` prefix): n8n workflow hooks, internal authentication only
+- `/internal` (no `/api/v1` prefix): n8n workflow hooks, internal authentication only. `POST /internal/scans` starts a scan and `GET /internal/scans/:id` reads its state; see [n8n-workflows.md](n8n-workflows.md)
 
 ---
 

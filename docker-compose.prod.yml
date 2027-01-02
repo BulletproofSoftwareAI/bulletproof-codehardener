@@ -76,6 +76,8 @@ services:
     volumes:
       - signing_keys:/data/keys
     depends_on:
+      migrate:
+        condition: service_completed_successfully
       redis:
         condition: service_healthy
     healthcheck:
@@ -154,6 +156,8 @@ services:
       # "What leaves the scanner container (nuclei)").
       # - ./nuclei-templates:/nuclei-templates:ro
     depends_on:
+      migrate:
+        condition: service_completed_successfully
       redis:
         condition: service_healthy
     deploy:
@@ -195,11 +199,13 @@ services:
       - codehardener
 
   # ============================================================
-  # Init - One-shot schema + migration runner
+  # Migrate - brings the database to this release's schema, at every start.
+  # Records each change and runs only new ones (scripts/migrate.sh). backend,
+  # scanner and init start only after it succeeded: `docker compose logs migrate`.
   # ============================================================
-  init:
+  migrate:
     image: postgres:16-alpine
-    entrypoint: ["/bin/sh", "/app/scripts/init-all.sh"]
+    entrypoint: ["/bin/sh", "/app/scripts/migrate.sh"]
     environment:
       DB_HOST: ${EXTERNAL_POSTGRES_HOST:?Set EXTERNAL_POSTGRES_HOST in .env}
       DB_PORT: ${EXTERNAL_POSTGRES_PORT:-5432}
@@ -207,8 +213,23 @@ services:
       DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
       DB_NAME: codehardener
     volumes:
-      - ./postgres/migrations:/app/migrations:ro
+      - ./postgres:/app/postgres:ro
       - ./scripts:/app/scripts:ro
+    restart: "no"
+    networks:
+      - codehardener
+
+  # ============================================================
+  # Init - One-shot setup (workflow import, DefectDojo)
+  # ============================================================
+  init:
+    image: postgres:16-alpine
+    entrypoint: ["/bin/sh", "/app/scripts/init-all.sh"]
+    volumes:
+      - ./scripts:/app/scripts:ro
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
     restart: "no"
     networks:
       - codehardener

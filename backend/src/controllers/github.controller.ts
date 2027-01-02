@@ -20,6 +20,7 @@ import { sendSuccess, sendCreated, sendError, sendValidationError } from '../uti
 import { logger } from '../utils/logger.js';
 import { addScanJob } from '../services/queue/scan.queue.js';
 import { buildScanContext } from '../services/scan-context.js';
+import { storedBranchName } from '../services/scanners/scan-target.js';
 import { db } from '../db/client.js';
 import { sql } from 'drizzle-orm';
 
@@ -611,7 +612,7 @@ export async function triggerScan(req: Request, res: Response): Promise<void> {
     // Create scan and queue job
     const scanResult = await db.execute(sql`
       INSERT INTO scans (project_id, status, trigger_type, branch, commit_sha, profile)
-      VALUES (${repository.projectId}, 'pending', 'github_manual', ${cloneResult.branch}, ${cloneResult.commit}, ${parsed.data.profile || 'standard'})
+      VALUES (${repository.projectId}, 'pending', 'github_manual', ${storedBranchName(cloneResult.branch)}, ${cloneResult.commit}, ${parsed.data.profile || 'standard'})
       RETURNING id
     `);
     const scanId = (scanResult.rows[0] as unknown as ScanIdRow).id;
@@ -744,9 +745,11 @@ export async function receiveWebhook(req: Request, res: Response): Promise<void>
         const repo = await repoService.getConnectedRepository(event.repositoryId, '');
 
         if (repo?.projectId) {
+          // A push names the full ref, which `git clone --branch` does not take.
+          const branch = (event.ref || 'main').replace(/^refs\/heads\//, '');
           const scanResult = await db.execute(sql`
             INSERT INTO scans (project_id, status, trigger_type, branch, commit_sha, profile)
-            VALUES (${repo.projectId}, 'pending', 'github_webhook', ${event.ref || 'main'}, ${event.afterSha || null}, 'standard')
+            VALUES (${repo.projectId}, 'pending', 'github_webhook', ${storedBranchName(branch)}, ${event.afterSha || null}, 'standard')
             RETURNING id
           `);
           const scanId = (scanResult.rows[0] as unknown as ScanIdRow).id;
@@ -759,7 +762,7 @@ export async function receiveWebhook(req: Request, res: Response): Promise<void>
             projectId: repo.projectId!,
             userId: repo.userId || 'webhook',
             profile: 'standard',
-            branch: event.ref || 'main',
+            branch,
             commitSha: event.afterSha,
             scanners: [],
             ...webhookScanContext,

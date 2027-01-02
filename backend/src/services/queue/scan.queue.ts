@@ -358,6 +358,15 @@ export function isAiTriageReason(reason: string | null | undefined): boolean {
 }
 
 /**
+ * The branch of scan `s`; up to 0.4.0 a push stored the full ref (`refs/heads/main`). NULL for a
+ * scan that did not store one. Those are MCP scans up to 0.4.0, which cloned `main` or, for
+ * a diff scan, the base branch they were given. Which one is not known, and it need not be
+ * the project's default branch, so NULL equals no branch: nothing is carried from or to such
+ * a scan, and its findings open again rather than hide one on another branch.
+ */
+const scanBranch = sql`regexp_replace(NULLIF(s.branch, ''), '^refs/heads/', '')`;
+
+/**
  * Batch-fetch all previously dismissed findings for a project in a single query.
  * Returns a Map keyed by fingerprint (scanner:ruleId:filePath) -> the latest
  * decision at each line of that file (see {@link PriorDismissal}); one entry per
@@ -430,6 +439,19 @@ export function isAiTriageReason(reason: string | null | undefined): boolean {
  * insert time from `metadata.defaultExclusion`). It is re-decided every scan;
  * inheriting it would keep a finding dismissed after the rule was removed.
  *
+ * ── Only from scans of the same branch ──────────────────────────────────────
+ * A dismissal is a decision about the code of one branch. Only rows of scans of
+ * the current scan's branch are looked up, and only those can supersede one. On
+ * another branch the finding stays open until someone dismisses it there.
+ * {@link scanBranch} says which scans share a branch.
+ * Up to 0.4.0 a dismissal was copied to every branch. Such a copy names the scan of
+ * the decision (`carriedForward.fromScanId`, the first one however often it was
+ * copied) and the scan it was copied from (`viaScanId`). When either is not a scan of
+ * this branch, or is gone, the copy is left out, and so is every copy made from it
+ * (the `foreign_copies` CTE): a decision that came back through another branch must not
+ * hide a finding someone has reopened here. When a person has dismissed the copy again (`dismissed_by`), it is a decision
+ * of this branch, and {@link toPriorDismissal} makes its scan the origin.
+ *
  * ── Auto-dedup dismissals are deliberately NOT carried forward ──────────────
  * Cross-scanner dedup (cross-scanner-dedup.ts) demotes the losing copy of a
  * duplicated SCA finding to `false_positive`. Without the exclusion below, that
@@ -458,7 +480,14 @@ export async function batchGetPriorDismissedStatuses(
   // text on both sides so the anti-join is a plain equality (hashable), and a
   // null rule, file or line compares equal to itself.
   const result = await db.execute(sql`
-    WITH superseded AS (
+    WITH RECURSIVE branch_scans AS (
+      SELECT s.id, s.created_at
+      FROM scans s
+      WHERE s.project_id = ${projectId}
+        AND s.id != ${currentScanId}
+        AND ${scanBranch} = (SELECT ${scanBranch} FROM scans s WHERE s.id = ${currentScanId})
+    ),
+    superseded AS (
       SELECT DISTINCT
         l.metadata->'carriedForward'->>'viaScanId' AS via_scan_id,
         l.scanner,
@@ -466,9 +495,33 @@ export async function batchGetPriorDismissedStatuses(
         COALESCE(l.file_path, '') AS file_path,
         COALESCE(l.metadata->'carriedForward'->>'fromLine', '') AS from_line
       FROM findings l
+      JOIN branch_scans b ON b.id = l.scan_id
       WHERE l.project_id = ${projectId}
-        AND l.scan_id != ${currentScanId}
         AND l.metadata->'carriedForward'->>'viaScanId' IS NOT NULL
+    ),
+    copies AS (
+      SELECT c.id, c.scan_id::text AS scan_id, c.scanner,
+        COALESCE(c.rule_id, '') AS rule_id,
+        COALESCE(c.file_path, '') AS file_path,
+        COALESCE(c.line_number::text, '') AS line,
+        c.metadata->'carriedForward'->>'fromScanId' AS from_scan_id,
+        COALESCE(c.metadata->'carriedForward'->>'viaScanId', c.metadata->'carriedForward'->>'fromScanId') AS via_scan_id,
+        COALESCE(c.metadata->'carriedForward'->>'fromLine', '') AS from_line
+      FROM findings c
+      JOIN branch_scans b ON b.id = c.scan_id
+      WHERE c.project_id = ${projectId}
+        AND c.dismissed_by IS NULL
+        AND c.metadata->'carriedForward' IS NOT NULL
+    ),
+    foreign_copies AS (
+      SELECT c.* FROM copies c
+      WHERE NOT EXISTS (SELECT 1 FROM branch_scans o WHERE o.id::text = c.from_scan_id)
+         OR NOT EXISTS (SELECT 1 FROM branch_scans o WHERE o.id::text = c.via_scan_id)
+      UNION
+      SELECT c.* FROM copies c
+      JOIN foreign_copies x
+        ON c.via_scan_id = x.scan_id AND c.scanner = x.scanner AND c.rule_id = x.rule_id
+          AND c.file_path = x.file_path AND c.from_line = x.line
     )
     SELECT DISTINCT ON (f.scanner, f.rule_id, f.file_path, f.line_number)
       f.scanner, f.rule_id, f.file_path, f.line_number, f.code_snippet,
@@ -477,9 +530,8 @@ export async function batchGetPriorDismissedStatuses(
       f.metadata->'carriedForward' AS carried_forward,
       (f.dismissed_by IS NOT NULL) AS dismissed_by_set
     FROM findings f
-    LEFT JOIN scans s ON s.id = f.scan_id
+    JOIN branch_scans s ON s.id = f.scan_id
     WHERE f.project_id = ${projectId}
-      AND f.scan_id != ${currentScanId}
       AND f.status IN ('ignored', 'false_positive', 'fixed', 'deferred')
       AND (
         f.dismissed_reason IS NULL
@@ -521,6 +573,14 @@ export async function batchGetPriorDismissedStatuses(
         AND f.dismissed_at IS NULL
         AND f.metadata->'carriedForward' IS NULL
       )
+      -- A copy of a decision that was made on, or came through, another branch or a
+      -- scan that is gone.
+      AND NOT (
+        f.dismissed_by IS NULL
+        AND COALESCE(f.dismissed_reason, '') LIKE ${CARRIED_FORWARD_REASON_PREFIX + '%'}
+        AND COALESCE(f.metadata->'carriedForward'->>'status', '') = f.status
+        AND f.id IN (SELECT id FROM foreign_copies)
+      )
       AND NOT EXISTS (
         SELECT 1 FROM superseded x
         WHERE x.via_scan_id = f.scan_id::text
@@ -554,6 +614,7 @@ const isoOrNull = (v: unknown): string | null => {
  * A row that was itself carried forward, and still holds the status it was carried
  * with, points at the scan the decision was made in; any other row (a person's
  * decision, a rule's, or a carried row someone has since changed) is its own origin.
+ * So is a carried row a person dismissed again, which keeps the original reason.
  */
 function toPriorDismissal(row: Record<string, unknown>): PriorDismissal {
   const status = String(row.status);
@@ -577,8 +638,8 @@ function toPriorDismissal(row: Record<string, unknown>): PriorDismissal {
     return {
       status,
       reason: original,
-      scanId: mark.fromScanId,
-      scanDate: isoOrNull(mark.fromScanDate),
+      scanId: byUser ? where.rowScanId : mark.fromScanId,
+      scanDate: isoOrNull(byUser ? row.scan_created_at : mark.fromScanDate),
       ...where,
       ...confirmed(original, mark.confirmedByUser === true),
     };
@@ -1348,12 +1409,16 @@ export function createScanWorker() {
         // catch below wrote `failed`, an error_message and completed_at for the
         // earlier attempt; clear both so a retry that succeeds does not end
         // `completed` while still carrying the earlier attempt's error.
-        await db.execute(sql`
+        const begun = await db.execute(sql`
           UPDATE scans
           SET status = 'running', started_at = NOW(), updated_at = NOW(),
               error_message = NULL, completed_at = NULL
-          WHERE id = ${scanId}
+          WHERE id = ${scanId} AND status <> 'cancelled'
         `);
+        if (begun.rowCount === 0) {
+          logger.info({ scanId }, 'Scan was cancelled before it started');
+          return { cancelled: true };
+        }
 
         // Try n8n delegation first
         const delegated = await triggerN8nScanWorkflow(job.data);
@@ -2141,14 +2206,19 @@ export function createScanWorker() {
         // Persist WHY. A `failed` row with a null error_message tells an operator
         // nothing, and the stale-checkout defect this guards against is exactly the
         // kind that is invisible without a reason string.
-        await db.execute(sql`
+        const failed = await db.execute(sql`
           UPDATE scans
           SET status = 'failed',
               error_message = ${describeScanFailure(error)},
               completed_at = NOW(),
               updated_at = NOW()
-          WHERE id = ${scanId}
+          WHERE id = ${scanId} AND status <> 'cancelled'
         `);
+
+        // Cancelled while it ran: it stays cancelled, and another attempt would run it again.
+        if (failed.rowCount === 0) {
+          throw new UnrecoverableError(`Scan was cancelled; it then failed: ${describeScanFailure(error)}`);
+        }
 
         // Malformed input (a bad branch name, sha or repo URL) will fail identically
         // on every attempt. Retrying it three times with exponential backoff produces

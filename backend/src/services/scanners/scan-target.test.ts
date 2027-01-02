@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { describe, it, expect, vi } from 'vitest';
 import {
   prepareRepoCheckout,
@@ -92,7 +93,9 @@ const base = { targetDir: TARGET, repoUrl: REPO, branch: 'main' };
 
 describe('A. input validation', () => {
   it('accepts the branch names real projects use', () => {
-    for (const b of ['main', 'develop', 'fix/scanner-blindness-20260729', 'release/v1.2.3', 'v2_x', '0abc']) {
+    for (const b of ['main', 'develop', 'fix/scanner-blindness-20260729', 'release/v1.2.3', 'v2_x', '0abc', 'fix/#123', 'user@feature', 'c++', 'größe', 'a{b}', '@',
+      // Git takes these. No shell ever sees the name: createGitRunner passes it as one argument.
+      'has;semicolon', 'has$(sub)', 'has`tick`']) {
       expect(isValidBranchName(b), b).toBe(true);
     }
   });
@@ -111,9 +114,6 @@ describe('A. input validation', () => {
       'trailing.',
       'thing.lock',
       'has space',
-      'has;semicolon',
-      'has$(sub)',
-      'has`tick`',
       'has\nnewline',
       'has:colon',
       'has~tilde',
@@ -122,10 +122,21 @@ describe('A. input validation', () => {
       'has*star',
       'has[bracket',
       'has@{reflog}',
-      'a'.repeat(300),
+      'HEAD',
+      'a'.repeat(1025),
     ];
     for (const b of bad) expect(isValidBranchName(b), JSON.stringify(b)).toBe(false);
   });
+
+  it('decides as git itself does', () => {
+    const characters = Array.from({ length: 127 }, (_, i) => String.fromCharCode(i + 1));
+    const names = ['a..b', 'a//b', '/a', 'a/', '.a', 'a/.b', 'a.', 'a.lock', 'a.lock/b', 'a.lockb', '@', '@a', 'HEAD', 'HEAD/a', '-a', 'a@{b', 'a{b', 'é',
+      ...characters.map((c) => `a${c}b`)];
+    for (const name of names) {
+      const git = spawnSync('git', ['check-ref-format', '--branch', name]).status === 0;
+      expect(isValidBranchName(name), JSON.stringify(name)).toBe(git);
+    }
+  }, 60000);
 
   it('accepts only hex object names of plausible length', () => {
     expect(isValidCommitSha('abc1234')).toBe(true);
@@ -335,7 +346,7 @@ describe('F. invalid input is rejected before any process is spawned', () => {
   it.each([
     [{ branch: '--upload-pack=touch /tmp/pwned' }, 'invalid_branch'],
     [{ branch: '-x' }, 'invalid_branch'],
-    [{ branch: 'a;b' }, 'invalid_branch'],
+    [{ branch: 'a:b' }, 'invalid_branch'],
     [{ commitSha: '--detach' }, 'invalid_commit'],
     [{ commitSha: 'nothex!' }, 'invalid_commit'],
     [{ repoUrl: 'ext::sh -c "id"' }, 'invalid_repo_url'],

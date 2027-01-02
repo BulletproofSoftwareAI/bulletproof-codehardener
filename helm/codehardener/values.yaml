@@ -237,10 +237,10 @@ redis:
 # ============================================================================
 # Database schema
 # ============================================================================
-# A Job that runs after every install and upgrade and applies the schema
-# (files/init.sql, a copy of postgres/init.sql) when, and only when, the database
-# has no tables. It works against the bundled database and an external one. It
-# never changes an existing schema. Set enabled=false to manage the schema yourself.
+# A Job that runs after every install and upgrade. It creates the schema in an empty
+# database and applies the migrations an existing one does not have yet, each once.
+# It works against the bundled database and an external one. Set enabled=false to
+# manage the schema yourself (scripts/migrate.sh is the script the Job runs).
 schema:
   enabled: true
   image:

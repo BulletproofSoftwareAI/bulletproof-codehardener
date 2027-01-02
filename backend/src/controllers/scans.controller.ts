@@ -15,7 +15,7 @@ import { leftOutRowsOf, leftOutOfRow } from '../services/reports/left-out-rows.j
 import { getScannerAuditMeta } from '../services/scanners/scanner-registry.js';
 import { refreshScanFindingsCount } from './findings.controller.js';
 import { splitOpenCounts, ACTIONABLE_SEVERITIES } from '../services/assurance/open-findings.js';
-import { isValidBranchName, isValidCommitSha } from '../services/scanners/scan-target.js';
+import { isValidBranchName, isValidCommitSha, storedBranchName } from '../services/scanners/scan-target.js';
 import { REQUESTABLE_PROFILES } from '../services/scanners/pipeline.js';
 
 const logger = createLogger('scans-controller');
@@ -551,6 +551,7 @@ export async function createScan(req: Request, res: Response) {
   }
 
   const projectData = project.rows[0] as any;
+  const scanBranch = branch || projectData.default_branch;
 
   // Create scan record
   const result = await db.execute(sql`
@@ -559,7 +560,7 @@ export async function createScan(req: Request, res: Response) {
       ${projectId},
       'pending',
       ${profile},
-      ${branch || projectData.default_branch},
+      ${scanBranch && storedBranchName(scanBranch)},
       ${commitSha || null},
       'api'
     )
@@ -582,7 +583,7 @@ export async function createScan(req: Request, res: Response) {
       projectId,
       userId: req.user!.id,
       profile,
-      branch: branch || projectData.default_branch,
+      branch: scanBranch,
       commitSha,
       repositoryUrl: projectData.repo_url,
       scanners: scanners || [],
@@ -653,14 +654,14 @@ export async function retryScan(req: Request, res: Response) {
   // Rows written before the profile was stored have none; those fall back to standard.
   const retryProfile: string = originalScan.profile || 'standard';
 
-  // Create new scan with same parameters
+  // Create new scan with same parameters. Without a branch the worker clones main.
   const result = await db.execute(sql`
     INSERT INTO scans (project_id, status, profile, branch, commit_sha, trigger_type)
     VALUES (
       ${originalScan.project_id},
       'pending',
       ${retryProfile},
-      ${originalScan.branch},
+      ${originalScan.branch || 'main'},
       ${originalScan.commit_sha},
       'retry'
     )

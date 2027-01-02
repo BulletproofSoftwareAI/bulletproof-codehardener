@@ -1149,3 +1149,43 @@ INSERT INTO schema_migrations (version, name) VALUES
     ('026', 'scan_coverage'),
     ('027', 'consent_three_state')
 ON CONFLICT (version) DO NOTHING;
+
+-- ============================================================================
+-- Migrations this file already contains (read by scripts/migrate.sh)
+-- ============================================================================
+-- One row per file of postgres/migrations/ that must NOT run on a database created
+-- by this file. 010b, 019 and 024 are not contained: migrate.sh runs them. When you
+-- add a migration's changes to this file, add its name here in the same commit.
+CREATE TABLE applied_migrations (
+    filename TEXT PRIMARY KEY,
+    applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    adopted BOOLEAN NOT NULL DEFAULT FALSE
+);
+COMMENT ON TABLE applied_migrations IS 'Files of postgres/migrations/ this database has; a file listed here never runs again (scripts/migrate.sh). adopted: found already present, not run by migrate.sh.';
+
+INSERT INTO applied_migrations (filename, adopted) VALUES
+    ('002_webhook_dispatcher.sql', TRUE),
+    ('003_test_generator.sql', TRUE),
+    ('004_github_integration.sql', TRUE),
+    ('005_defectdojo_integration.sql', TRUE),
+    ('006_findings_dismissed_comment.sql', TRUE),
+    ('007_combined.sql', TRUE),
+    ('008_oauth_audit_log.sql', TRUE),
+    ('009_widen_finding_columns.sql', TRUE),
+    ('010_dual_scoring.sql', TRUE),
+    ('011_ai_code_quality.sql', TRUE),
+    ('012_finding_enrichment.sql', TRUE),
+    ('013_findings_updated_at.sql', TRUE),
+    ('014_deduplicate_findings.sql', TRUE),
+    ('015_quality_terminology.sql', TRUE),
+    ('016_project_scan_context.sql', TRUE),
+    ('017_fix_fk_constraints.sql', TRUE),
+    ('018_database_hardening.sql', TRUE),
+    ('023_llm_assurance_scanners.sql', TRUE),
+    ('025_llm_disclosure_correction.sql', TRUE),
+    ('026_scan_coverage.sql', TRUE),
+    ('027_consent_three_state.sql', TRUE),
+    ('028_api_keys_updated_at.sql', TRUE),
+    ('029_registry_credentials_name_optional.sql', TRUE),
+    ('030_scan_status_and_dataflow_values.sql', TRUE),
+    ('031_project_test_run_settings.sql', TRUE);

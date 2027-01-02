@@ -15,8 +15,7 @@
  *      or list syntax, an empty string, 59 s and 1801 s.
  *   3. init.sql ALONE declares the columns and both constraints (a Helm install applies only it).
  *   4. UPGRADE: a database from before 031, with a project in it, takes 031, keeps the row with
- *      NULL settings, and 031 applies a second time without error (init-all.sh replays every
- *      migration on every start).
+ *      NULL settings, and 031 applies a second time without error.
  */
 
 import { describe, it, expect, beforeAll, afterAll, inject } from 'vitest';
@@ -143,7 +142,7 @@ describe.skipIf(!pgFresh)(
 
         const migration = readFileSync(MIGRATION_031_PATH, 'utf8');
         await db.client.query(migration);
-        await db.client.query(migration); // every restart replays it
+        await db.client.query(migration); // a second run changes nothing
 
         const kept = await db.client.query(`SELECT name, python_test_extras, pytest_timeout_seconds FROM projects WHERE id = $1`, [pid]);
         expect(kept.rows[0]).toEqual({ name: 'm031', python_test_extras: null, pytest_timeout_seconds: null });

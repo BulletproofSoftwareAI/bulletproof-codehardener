@@ -18,8 +18,7 @@
  *      not depend on 030 having run).
  *   4. UPGRADE: a database carrying the 0.2.0 definitions, with a legacy
  *      `dataflow_match = 'direct'` row in it, takes 030, keeps the row, accepts
- *      the new values, and 030 applies a second time without error (init-all.sh
- *      replays every migration on every start).
+ *      the new values, and 030 applies a second time without error.
  */
 
 import { describe, it, expect, beforeAll, afterAll, inject } from 'vitest';
@@ -186,7 +185,7 @@ describe.skipIf(!pgFresh)(
 
         const migration = readFileSync(MIGRATION_030_PATH, 'utf8');
         await db.client.query(migration);
-        await db.client.query(migration); // every restart replays it
+        await db.client.query(migration); // a second run changes nothing
 
         expect(await refusedBy(db.client.query(`UPDATE scans SET status = 'queued' WHERE id = $1`, [scanId]))).toBe('');
         expect(await refusedBy(insertFinding(db.client, pid, scanId, 'confirmed'))).toBe('');
