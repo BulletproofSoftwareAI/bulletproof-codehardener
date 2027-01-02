@@ -15,7 +15,7 @@ The platform integrates 69 unique security tools (71 SCANNER_MAP entries includi
 | `backend` | Express API server + MCP SSE endpoint | 4000 | 4000 |
 | `scanner` | BullMQ worker -- executes the scan pipeline (69 analyzers registered; Grype, Checkov, Newman, BackstopJS, Pa11y, Dockle, Poutine, LicenseFinder and cdxgen are installed only in the scanner-extended image, Playwright in neither) | - | - |
 | `dashboard` | Next.js 16 web UI (App Router) | 3000 | 3001 |
-| `n8n` | Workflow automation (scan orchestration, webhooks) | 5678 | 5678 |
+| `n8n` | Workflow automation, optional (starts scans on Git events, post-scan steps); scans nothing itself | 5678 | 5678 |
 | `defectdojo` | Vulnerability management UI (optional, profile-gated) | 8080 | 8083 |
 | `init` | One-shot container: runs migrations, imports n8n workflows | - | - |
 | `repo-runner` | Runs repository code steps the scanner sends it (optional, profile `repo-code`) | - | - |
@@ -134,7 +134,7 @@ llm-triage and LLM verification change finding status and severity, so they run 
 
 ### n8n Delegation
 
-When `N8N_ENABLED=true`, the worker first attempts to delegate the scan to n8n via webhook. If n8n is unavailable, it falls back to the local pipeline. In the shipped compose files `N8N_ENABLED` is passed only to the `backend` service; the scan worker (the `scanner` service, `backend/src/worker.ts`) does not receive it, so scans run in the local pipeline. `N8N_ENABLED` is parsed with `z.coerce.boolean()` (`backend/src/config/env.ts`), so any non-empty value, including `false`, reads as on. n8n communicates back via `/internal/*` routes authenticated with `X-Internal-API-Key`.
+When `N8N_ENABLED=true`, the worker first attempts to delegate the scan to n8n via webhook. If n8n is unavailable, it falls back to the local pipeline. In the shipped compose files `N8N_ENABLED` is passed only to the `backend` service; the scan worker (the `scanner` service, `backend/src/worker.ts`) does not receive it, so scans run in the local pipeline. `N8N_ENABLED` is parsed with `z.coerce.boolean()` (`backend/src/config/env.ts`), so any non-empty value, including `false`, reads as on. The shipped scan orchestrator refuses a delegated scan, so the worker then runs it in its local pipeline. n8n calls the backend via `/internal/*` routes authenticated with `X-Internal-API-Key`; its scan workflows start queue scans with `POST /internal/scans`, which the scanner service runs like any other.
 
 ### LLM Assurance Layer (defending-code-reference-harness integration)
 

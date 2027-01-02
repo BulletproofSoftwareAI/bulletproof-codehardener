@@ -1,92 +1,268 @@
 {
-  "name": "Example: Pull Request Open → Code Hardener scanner calls (does not scan the PR)",
+  "name": "Code Hardener - Scan a pull request",
   "nodes": [
     {
       "parameters": {
-        "content": "## Example only\nThis workflow does **not** check out or scan the pull request's code, and it stores no findings. It shows the event filter and one call per scanner.\n\nThe backend it calls has no scanner programs and no copy of the code, and the webhook answers with the first scanner's result only. To scan a branch, start a scan in Code Hardener.",
-        "height": 260,
-        "width": 620
+        "content": "## Scan a pull request\nStarts a scan with the `pr` profile when a pull request is opened, reopened or updated. The scanner service checks out the code, runs the profile and stores the findings, as for a scan started in Code Hardener. GitHub gets the scan's id at once; the result is in Code Hardener.\n\n**Before you activate it**\n1. Create a project in Code Hardener with this repository's address.\n2. Header Auth credential **Code Hardener internal API**: name `X-Internal-API-Key`, value = `INTERNAL_API_KEY` from `.env`. Select it in **Start Scan**.\n3. Crypto credential **Code Hardener GitHub webhook**: HMAC secret = the secret you enter in GitHub. Select it in **Sign Body**.\n4. In GitHub add a webhook: this workflow's production URL, content type `application/json`, the same secret, event **Pull requests**.\n\nA request without a valid signature is refused. A pull request from a fork is not scanned.\nIf n8n does not reach the backend as `http://backend:4000`, change the address in **Start Scan**.",
+        "height": 400,
+        "width": 760
       },
-      "id": "note-example-only",
-      "name": "Example only",
+      "id": "note",
+      "name": "Read me first",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [240, -100]
+      "position": [
+        220,
+        -420
+      ]
     },
     {
       "parameters": {
         "httpMethod": "POST",
         "path": "pr-open-scan",
         "responseMode": "lastNode",
-        "options": {}
+        "options": {
+          "rawBody": true
+        }
       },
-      "id": "trigger-pr",
-      "name": "Webhook (pull_request)",
+      "id": "trigger",
+      "name": "GitHub Webhook",
       "type": "n8n-nodes-base.webhook",
-      "typeVersion": 1.1,
-      "position": [240, 300],
+      "typeVersion": 2,
+      "position": [
+        220,
+        300
+      ],
       "webhookId": "pr-open-scan"
     },
     {
       "parameters": {
+        "action": "hmac",
+        "binaryData": true,
+        "binaryPropertyName": "data",
+        "type": "SHA256",
+        "dataPropertyName": "signature",
+        "encoding": "hex"
+      },
+      "id": "sign-body",
+      "name": "Sign Body",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 2,
+      "position": [
+        440,
+        300
+      ],
+      "credentials": {
+        "crypto": {
+          "id": "codehardener-github-webhook",
+          "name": "Code Hardener GitHub webhook"
+        }
+      }
+    },
+    {
+      "parameters": {
         "conditions": {
-          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict" },
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
           "conditions": [
             {
-              "id": "is-opened-or-synced",
-              "leftValue": "={{$json.body?.action || $json.action}}",
-              "rightValue": "^(opened|reopened|synchronize)$",
-              "operator": { "type": "string", "operation": "regex" }
+              "id": "check-signature-rule",
+              "leftValue": "={{ 'sha256=' + $json.signature }}",
+              "rightValue": "={{ $json.headers['x-hub-signature-256'] || '' }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
             }
           ],
           "combinator": "and"
         },
         "options": {}
       },
-      "id": "filter-action",
-      "name": "Only opened/reopened/sync",
+      "id": "check-signature",
+      "name": "Signature Valid?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
-      "position": [460, 300]
+      "position": [
+        660,
+        300
+      ]
     },
     {
       "parameters": {
-        "jsCode": "const input = $input.first().json;\nconst body = input.body || input;\nconst pr = body.pull_request || {};\nconst projectId = body.repository?.full_name || pr.base?.repo?.full_name || 'unknown';\nconst branch = pr.head?.ref || 'unknown';\nconst userId = pr.user?.login || body.sender?.login || 'system';\nconst scanId = `pr-${projectId.replace(/[^a-z0-9]/gi,'_')}-${pr.number || 0}-${Date.now()}`;\n\n// The execute route runs one scanner per call: one item per scanner of the 'pr' profile.\nconst scanners = ['gitleaks', 'trivy', 'opengrep', 'eslint-security', 'bandit', 'ruff', 'oxlint'];\n\nreturn scanners.map((scanner) => ({\n  json: { scanId, projectId, userId, scanner, branch, profile: 'pr', pr_number: pr.number, trigger: 'git.pr_open' },\n}));"
+        "errorMessage": "The request has no valid GitHub signature"
       },
-      "id": "normalize-pr",
-      "name": "Normalize PR payload",
+      "id": "refuse",
+      "name": "Refuse",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        880,
+        460
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const { headers, body } = $input.first().json;\nconst skip = (reason) => [{ json: { scan: false, reason } }];\nconst event = headers['x-github-event'];\nif (event !== 'pull_request') return skip(`event ${event} is not a pull request`);\nif (!['opened', 'reopened', 'synchronize'].includes(body.action)) return skip(`action ${body.action} brings no new code`);\n\nconst { head, base } = body.pull_request;\n// The project's repository does not hold a fork's branch, so there is nothing to check out.\nif (head.repo?.full_name !== base.repo.full_name) return skip('the pull request comes from a fork');\n\nreturn [{\n  json: {\n    scan: true,\n    request: { repository: base.repo.clone_url, branch: head.ref, commitSha: head.sha, profile: 'pr' },\n  },\n}];"
+      },
+      "id": "read-event",
+      "name": "Read Event",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [680, 200]
+      "position": [
+        880,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "scan-wanted-rule",
+              "leftValue": "={{ $json.scan }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "scan-wanted",
+      "name": "Scan Wanted?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        200
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "no-scan",
+      "name": "Nothing To Scan",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1320,
+        340
+      ]
     },
     {
       "parameters": {
         "method": "POST",
-        "url": "http://codehardener-backend-1:4000/internal/scanners/execute",
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            { "name": "x-internal-api-key", "value": "={{$env.CODEHARDENER_INTERNAL_API_KEY || 'dev-internal-key-change-in-production'}}" },
-            { "name": "Content-Type", "value": "application/json" }
-          ]
-        },
+        "url": "http://backend:4000/internal/scans",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify($json) }}",
-        "options": { "timeout": 120000 }
+        "jsonBody": "={{ JSON.stringify($json.request) }}",
+        "options": {
+          "timeout": 30000
+        }
       },
-      "id": "call-pr-scan",
-      "name": "Execute PR scanners",
+      "id": "start-scan",
+      "name": "Start Scan",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [900, 200]
+      "position": [
+        1320,
+        100
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "codehardener-internal-api",
+          "name": "Code Hardener internal API"
+        }
+      }
     }
   ],
   "connections": {
-    "Webhook (pull_request)": { "main": [[{ "node": "Only opened/reopened/sync", "type": "main", "index": 0 }]] },
-    "Only opened/reopened/sync": { "main": [[{ "node": "Normalize PR payload", "type": "main", "index": 0 }], []] },
-    "Normalize PR payload": { "main": [[{ "node": "Execute PR scanners", "type": "main", "index": 0 }]] }
+    "GitHub Webhook": {
+      "main": [
+        [
+          {
+            "node": "Sign Body",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign Body": {
+      "main": [
+        [
+          {
+            "node": "Signature Valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Signature Valid?": {
+      "main": [
+        [
+          {
+            "node": "Read Event",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Refuse",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Event": {
+      "main": [
+        [
+          {
+            "node": "Scan Wanted?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Scan Wanted?": {
+      "main": [
+        [
+          {
+            "node": "Start Scan",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Nothing To Scan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
   },
-  "settings": { "executionOrder": "v1" },
+  "settings": {
+    "executionOrder": "v1"
+  },
   "active": false
 }

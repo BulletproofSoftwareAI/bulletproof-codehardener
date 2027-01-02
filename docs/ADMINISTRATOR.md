@@ -130,7 +130,7 @@ and templates in `n8n-templates/`. `make workflows-import` sends n8n's basic-aut
 password, which current n8n answers with 401; import each file with your API key instead:
 `jq 'del(.active,.tags)' n8n-workflows/<file>.json | curl -s -X POST http://localhost:5678/api/v1/workflows -H "X-N8N-API-KEY: <key>" -H "Content-Type: application/json" -d @-`.
 The backend calls n8n webhooks with `X-N8N-API-KEY: N8N_API_KEY`; n8n calls back to the
-backend's `/internal` endpoints (e.g. `/internal/findings/import`) with
+backend's `/internal` endpoints (e.g. `/internal/scans`, which starts a scan) with
 `X-Internal-API-Key: INTERNAL_API_KEY`. See [n8n-workflows.md](n8n-workflows.md).
 
 ## Backups and data

@@ -1,71 +1,268 @@
 {
-  "name": "Example: Git Push → Code Hardener scanner call (does not scan the push)",
+  "name": "Code Hardener - Scan a push",
   "nodes": [
     {
       "parameters": {
-        "content": "## Example only\nThis workflow does **not** check out or scan the pushed code, and it stores no findings. It shows how a push event becomes one scanner call.\n\nThe backend it calls has no scanner programs and no copy of the code. To scan a branch, start a scan in Code Hardener.",
-        "height": 260,
-        "width": 620
+        "content": "## Scan a push\nStarts a scan of the pushed commit with the `standard` profile. The scanner service checks out the code, runs the profile and stores the findings, as for a scan started in Code Hardener. GitHub gets the scan's id at once; the result is in Code Hardener.\n\n**Before you activate it**\n1. Create a project in Code Hardener with this repository's address.\n2. Header Auth credential **Code Hardener internal API**: name `X-Internal-API-Key`, value = `INTERNAL_API_KEY` from `.env`. Select it in **Start Scan**.\n3. Crypto credential **Code Hardener GitHub webhook**: HMAC secret = the secret you enter in GitHub. Select it in **Sign Body**.\n4. In GitHub add a webhook: this workflow's production URL, content type `application/json`, the same secret, event **Pushes**.\n\nA request without a valid signature is refused. Tags and deleted branches are not scanned.\nIf n8n does not reach the backend as `http://backend:4000`, change the address in **Start Scan**.",
+        "height": 400,
+        "width": 760
       },
-      "id": "note-example-only",
-      "name": "Example only",
+      "id": "note",
+      "name": "Read me first",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [240, -100]
+      "position": [
+        220,
+        -420
+      ]
     },
     {
       "parameters": {
         "httpMethod": "POST",
         "path": "git-push-scan",
         "responseMode": "lastNode",
-        "options": {}
+        "options": {
+          "rawBody": true
+        }
       },
-      "id": "trigger-git-push",
-      "name": "Webhook (git push)",
+      "id": "trigger",
+      "name": "GitHub Webhook",
       "type": "n8n-nodes-base.webhook",
-      "typeVersion": 1.1,
-      "position": [240, 300],
+      "typeVersion": 2,
+      "position": [
+        220,
+        300
+      ],
       "webhookId": "git-push-scan"
     },
     {
       "parameters": {
-        "jsCode": "// Normalize incoming GitHub-style push payload into a scan request\nconst body = $json.body || $json;\nconst projectId = body.project_id || body.repository?.full_name || body.repository?.name || 'unknown';\nconst branch = (body.ref || 'refs/heads/main').replace('refs/heads/', '');\nconst commitSha = body.head_commit?.id || body.after || 'HEAD';\nconst userId = body.pusher?.email || body.sender?.login || 'system';\n\nreturn {\n  scanId: `push-${projectId.replace(/[^a-z0-9]/gi,'_')}-${commitSha.slice(0,8)}-${Date.now()}`,\n  projectId,\n  userId,\n  scanner: body.scanner || 'semgrep',\n  branch,\n  profile: body.profile || 'standard',\n  commit_sha: commitSha,\n  trigger: 'git.push'\n};"
+        "action": "hmac",
+        "binaryData": true,
+        "binaryPropertyName": "data",
+        "type": "SHA256",
+        "dataPropertyName": "signature",
+        "encoding": "hex"
       },
-      "id": "normalize-push",
-      "name": "Normalize push payload",
+      "id": "sign-body",
+      "name": "Sign Body",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 2,
+      "position": [
+        440,
+        300
+      ],
+      "credentials": {
+        "crypto": {
+          "id": "codehardener-github-webhook",
+          "name": "Code Hardener GitHub webhook"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "check-signature-rule",
+              "leftValue": "={{ 'sha256=' + $json.signature }}",
+              "rightValue": "={{ $json.headers['x-hub-signature-256'] || '' }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "check-signature",
+      "name": "Signature Valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        660,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "errorMessage": "The request has no valid GitHub signature"
+      },
+      "id": "refuse",
+      "name": "Refuse",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        880,
+        460
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const { headers, body } = $input.first().json;\nconst skip = (reason) => [{ json: { scan: false, reason } }];\nconst event = headers['x-github-event'];\nif (event !== 'push') return skip(`event ${event} is not a push`);\nif (!body.ref.startsWith('refs/heads/')) return skip(`${body.ref} is not a branch`);\nif (body.deleted) return skip('the branch was deleted');\n\nreturn [{\n  json: {\n    scan: true,\n    request: {\n      repository: body.repository.clone_url,\n      branch: body.ref.slice('refs/heads/'.length),\n      commitSha: body.after,\n      profile: 'standard',\n    },\n  },\n}];"
+      },
+      "id": "read-event",
+      "name": "Read Event",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [460, 300]
+      "position": [
+        880,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "scan-wanted-rule",
+              "leftValue": "={{ $json.scan }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "scan-wanted",
+      "name": "Scan Wanted?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        200
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "no-scan",
+      "name": "Nothing To Scan",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1320,
+        340
+      ]
     },
     {
       "parameters": {
         "method": "POST",
-        "url": "http://codehardener-backend-1:4000/internal/scanners/execute",
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            { "name": "x-internal-api-key", "value": "={{$env.CODEHARDENER_INTERNAL_API_KEY || 'dev-internal-key-change-in-production'}}" },
-            { "name": "Content-Type", "value": "application/json" }
-          ]
-        },
+        "url": "http://backend:4000/internal/scans",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify($json) }}",
+        "jsonBody": "={{ JSON.stringify($json.request) }}",
         "options": {
-          "timeout": 60000
+          "timeout": 30000
         }
       },
-      "id": "call-scanner",
-      "name": "Execute scanner",
+      "id": "start-scan",
+      "name": "Start Scan",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [680, 300]
+      "position": [
+        1320,
+        100
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "codehardener-internal-api",
+          "name": "Code Hardener internal API"
+        }
+      }
     }
   ],
   "connections": {
-    "Webhook (git push)": { "main": [[{ "node": "Normalize push payload", "type": "main", "index": 0 }]] },
-    "Normalize push payload": { "main": [[{ "node": "Execute scanner", "type": "main", "index": 0 }]] }
+    "GitHub Webhook": {
+      "main": [
+        [
+          {
+            "node": "Sign Body",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign Body": {
+      "main": [
+        [
+          {
+            "node": "Signature Valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Signature Valid?": {
+      "main": [
+        [
+          {
+            "node": "Read Event",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Refuse",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Event": {
+      "main": [
+        [
+          {
+            "node": "Scan Wanted?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Scan Wanted?": {
+      "main": [
+        [
+          {
+            "node": "Start Scan",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Nothing To Scan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
   },
-  "settings": { "executionOrder": "v1" },
+  "settings": {
+    "executionOrder": "v1"
+  },
   "active": false
 }

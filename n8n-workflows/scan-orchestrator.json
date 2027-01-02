@@ -3,8 +3,24 @@
   "nodes": [
     {
       "parameters": {
+        "content": "## Scan Orchestrator\nStarts a scan, waits until it is finished and answers with its status, score and findings count. The scanner service checks out the code, scans it and stores the findings; this workflow scans nothing itself.\n\n**Before you activate it**\n1. Header Auth credential **Code Hardener internal API**: name `X-Internal-API-Key`, value = `INTERNAL_API_KEY` from `.env`. Select it in **Start Scan** and **Read Scan**.\n2. Header Auth credential **Code Hardener orchestrator webhook**: a header name and a value of your own. Select it in **Webhook Trigger**. Callers must send this header.\n\nThe answer comes when the scan is finished, which can take long. After 2 hours it answers with `finished: false`; the scan goes on. `status` can be `failed`: read it.\nIf n8n does not reach the backend as `http://backend:4000`, change the address in both HTTP nodes.",
+        "height": 340,
+        "width": 760
+      },
+      "id": "note",
+      "name": "Read me first",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        220,
+        -360
+      ]
+    },
+    {
+      "parameters": {
         "httpMethod": "POST",
         "path": "scan-orchestrator",
+        "authentication": "headerAuth",
         "responseMode": "lastNode",
         "options": {}
       },
@@ -12,106 +28,210 @@
       "name": "Webhook Trigger",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
-      "position": [220, 300],
-      "webhookId": "aih-scan-orchestrator"
+      "position": [
+        220,
+        300
+      ],
+      "webhookId": "aih-scan-orchestrator",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "codehardener-orchestrator",
+          "name": "Code Hardener orchestrator webhook"
+        }
+      }
     },
     {
       "parameters": {
-        "url": "={{ $env.BACKEND_URL || 'http://backend:4000' }}/internal/projects/{{ $json.projectId }}/config",
+        "method": "POST",
+        "url": "http://backend:4000/internal/scans",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "X-Internal-API-Key",
-              "value": "={{ $env.INTERNAL_API_KEY }}"
-            }
-          ]
-        },
-        "options": {}
-      },
-      "id": "get-project-config",
-      "name": "Get Project Config",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [440, 300]
-    },
-    {
-      "parameters": {
-        "jsCode": "// Resolve scanners based on profile\nconst input = $input.first().json;\nconst profile = input.body?.profile || 'standard';\n\nconst profiles = {\n  quick: ['gitleaks', 'trivy'],\n  standard: ['trivy', 'gitleaks', 'opengrep', 'checkov', 'grype', 'syft', 'detect-secrets'],\n  comprehensive: ['opengrep', 'bandit', 'gosec', 'eslint-security', 'pmd', 'nuclei', 'trivy', 'grype', 'gitleaks', 'detect-secrets', 'checkov', 'syft', 'cosign', 'opa', 'conftest']\n};\n\nconst requestedScanners = input.body?.scanners;\nconst scanners = requestedScanners?.length > 0 ? requestedScanners : (profiles[profile] || profiles.standard);\n\n// Split into batches of 5 for parallel execution\nconst batchSize = 5;\nconst batches = [];\nfor (let i = 0; i < scanners.length; i += batchSize) {\n  batches.push(scanners.slice(i, i + batchSize));\n}\n\nreturn batches.map((batch, idx) => ({\n  json: {\n    batchIndex: idx,\n    scanners: batch,\n    scanId: input.body?.scanId,\n    projectId: input.body?.projectId,\n    userId: input.body?.userId,\n    profile,\n    branch: input.body?.branch || 'main'\n  }\n}));"
-      },
-      "id": "resolve-scanners",
-      "name": "Resolve Scanners",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [660, 300]
-    },
-    {
-      "parameters": {
-        "jsCode": "// Execute each scanner in the batch via backend API\nconst batch = $input.first().json;\nconst results = [];\n\nfor (const scanner of batch.scanners) {\n  try {\n    const response = await this.helpers.httpRequest({\n      method: 'POST',\n      url: `${process.env.BACKEND_URL || 'http://backend:4000'}/internal/scanners/execute`,\n      headers: { 'X-Internal-API-Key': process.env.INTERNAL_API_KEY, 'Content-Type': 'application/json' },\n      body: {\n        scanId: batch.scanId,\n        projectId: batch.projectId,\n        userId: batch.userId,\n        scanner,\n        branch: batch.branch,\n        profile: batch.profile\n      },\n      timeout: 300000\n    });\n    results.push(response);\n  } catch (error) {\n    results.push({ scanner, success: false, error: error.message, findings: [], duration: 0 });\n  }\n}\n\nreturn [{ json: { batchIndex: batch.batchIndex, results, scanId: batch.scanId, projectId: batch.projectId } }];"
-      },
-      "id": "execute-scanners",
-      "name": "Execute Scanner Batch",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [880, 300]
-    },
-    {
-      "parameters": {
-        "jsCode": "// Aggregate all batch results\nconst allResults = [];\nfor (const item of $input.all()) {\n  if (item.json.results) {\n    allResults.push(...item.json.results);\n  }\n}\n\nconst scanId = $input.first().json.scanId;\nconst projectId = $input.first().json.projectId;\n\n// Calculate totals\nlet totalFindings = { critical: 0, high: 0, medium: 0, low: 0, info: 0, total: 0 };\nlet totalDuration = 0;\n\nfor (const result of allResults) {\n  totalDuration += result.duration || 0;\n  for (const f of result.findings || []) {\n    totalFindings[f.severity] = (totalFindings[f.severity] || 0) + 1;\n    totalFindings.total++;\n  }\n}\n\nreturn [{\n  json: {\n    scanId,\n    projectId,\n    results: allResults,\n    totalFindings,\n    totalDuration,\n    scannersRun: allResults.length,\n    successful: allResults.filter(r => r.success).length\n  }\n}];"
-      },
-      "id": "aggregate-results",
-      "name": "Aggregate Results",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [1100, 300]
-    },
-    {
-      "parameters": {
-        "url": "={{ $env.BACKEND_URL || 'http://backend:4000' }}/internal/findings/import",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ scanId: $json.scanId, projectId: $json.projectId, results: $json.results, duration: $json.totalDuration }) }}",
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "X-Internal-API-Key",
-              "value": "={{ $env.INTERNAL_API_KEY }}"
-            }
-          ]
-        },
-        "options": {}
+        "jsonBody": "={{ JSON.stringify(Object.fromEntries(['projectId', 'repository', 'branch', 'commitSha', 'profile', 'scanners', 'scanId'].filter((k) => $json.body[k] !== undefined).map((k) => [k, $json.body[k]]))) }}",
+        "options": {
+          "timeout": 30000
+        }
       },
-      "id": "import-findings",
-      "name": "Import Findings to Backend",
+      "id": "start-scan",
+      "name": "Start Scan",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [1320, 300]
+      "position": [
+        440,
+        300
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "codehardener-internal-api",
+          "name": "Code Hardener internal API"
+        }
+      }
     },
     {
       "parameters": {
-        "jsCode": "const input = $input.first().json;\nreturn [{ json: { executionId: $execution.id, scanId: input.scanId, status: 'completed', imported: input.imported } }];"
+        "resume": "timeInterval",
+        "amount": 15,
+        "unit": "seconds"
+      },
+      "id": "wait",
+      "name": "Wait",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        660,
+        300
+      ],
+      "webhookId": "aih-scan-orchestrator-wait"
+    },
+    {
+      "parameters": {
+        "url": "=http://backend:4000/internal/scans/{{ $('Start Scan').first().json.scanId }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "read-scan",
+      "name": "Read Scan",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 5,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "codehardener-internal-api",
+          "name": "Code Hardener internal API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "finished-rule",
+              "leftValue": "={{ $json.finished || $runIndex >= 479 }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "finished",
+      "name": "Finished?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { executionId: $execution.id, ...$input.first().json } }];"
       },
       "id": "respond",
       "name": "Response",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [1540, 300]
+      "position": [
+        1320,
+        200
+      ]
     }
   ],
   "connections": {
-    "Webhook Trigger": { "main": [[{ "node": "Get Project Config", "type": "main", "index": 0 }]] },
-    "Get Project Config": { "main": [[{ "node": "Resolve Scanners", "type": "main", "index": 0 }]] },
-    "Resolve Scanners": { "main": [[{ "node": "Execute Scanner Batch", "type": "main", "index": 0 }]] },
-    "Execute Scanner Batch": { "main": [[{ "node": "Aggregate Results", "type": "main", "index": 0 }]] },
-    "Aggregate Results": { "main": [[{ "node": "Import Findings to Backend", "type": "main", "index": 0 }]] },
-    "Import Findings to Backend": { "main": [[{ "node": "Response", "type": "main", "index": 0 }]] }
+    "Webhook Trigger": {
+      "main": [
+        [
+          {
+            "node": "Start Scan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Start Scan": {
+      "main": [
+        [
+          {
+            "node": "Wait",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait": {
+      "main": [
+        [
+          {
+            "node": "Read Scan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Scan": {
+      "main": [
+        [
+          {
+            "node": "Finished?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Finished?": {
+      "main": [
+        [
+          {
+            "node": "Response",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
   },
   "settings": {
     "executionOrder": "v1"
   },
-  "tags": [{ "name": "codehardener" }, { "name": "scan" }],
-  "active": true
+  "tags": [
+    {
+      "name": "codehardener"
+    },
+    {
+      "name": "scan"
+    }
+  ],
+  "active": false
 }

@@ -4,6 +4,30 @@ All notable changes to Code Hardener are recorded here. Versions follow
 [semver](https://semver.org/). `backend/package.json` is the single version source;
 every other manifest matches it (enforced by `backend/src/version-consistency.test.ts`).
 
+## Unreleased
+
+**If you imported an n8n scan workflow:** delete the old scan orchestrator and the old templates in n8n and import
+the new files. Create the credentials their canvas notes name, and activate them. The orchestrator's webhook now
+needs a header, and it answers when the scan is finished. Installs that do not use n8n need to do nothing.
+
+### Fixed
+
+- **The n8n scan workflows start real scans.** The three templates (pull request, push, new branch) and the scan
+  orchestrator put a scan on the queue, so the scanner service checks out the code and the findings get the same
+  triage, enrichment, score and attestation as any other scan. They asked the backend to scan, which has no
+  scanner programs. They have been tested against the backend's routes, not in n8n.
+- **The documentation no longer calls n8n the scan orchestrator.** n8n starts scans; the scanner service runs them.
+
+### Changed
+
+- **The n8n scan workflows check who calls them.** The templates refuse a request without a valid GitHub
+  signature, and the orchestrator one without your header. Keys are n8n credentials, no longer environment
+  variables with a default. All four are imported switched off.
+
+### Added
+
+- **`POST /internal/scans` and `GET /internal/scans/:id`** start a scan and read its state with the internal API key.
+
 ## 0.4.0 — 2027-01-01: ffuf keeps protected pages, KEDA scaling removed from the Helm chart
 
 **Before you upgrade a Helm install:** the chart no longer has `scanner.keda`. If you turned it on, set the number of
