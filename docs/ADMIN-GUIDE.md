@@ -346,8 +346,8 @@ docker compose up -d --no-deps --build dashboard
 
 #### Using Docker Swarm
 
-Not supported by the shipped compose files: `dashboard` has only `build:` (no `image:`), which swarm ignores, and
-the services use `depends_on` conditions, which `docker stack deploy` does not support. Use Docker Compose (above).
+Not supported by the shipped compose files: in `docker-compose.prod.yml` the backend, scanner and dashboard have only
+`build:` (no `image:`), which swarm ignores, and in both files services use `depends_on` conditions, which `docker stack deploy` does not support. Use Docker Compose (above).
 
 ### 5.3 Reverse Proxy Configuration (nginx)
 

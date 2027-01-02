@@ -8,7 +8,8 @@ every other manifest matches it (enforced by `backend/src/version-consistency.te
 
 **Before you upgrade:** `docker compose up -d` now downloads the dashboard image. If you set
 `DASHBOARD_DEV_MODE=true` or your own dashboard build arguments, run `docker compose build dashboard` first, or
-those settings are lost.
+those settings are lost. If you built the dashboard with an address that starts with `//`, write the full address
+(`https://…`): the dashboard no longer starts with the short form.
 
 ### Added
 

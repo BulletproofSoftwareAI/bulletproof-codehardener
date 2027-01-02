@@ -29,10 +29,12 @@ export function parseApiUrl(value: string): string {
   if (/[?#]/.test(text)) throw unusable('it contains a query or a fragment');
 
   const isPath = text.startsWith('/');
-  if (text.startsWith('//')) throw unusable('it starts with two slashes');
   if (!isPath && !/^https?:\/\//i.test(text)) {
     throw unusable('it does not start with http:// or https://');
   }
+
+  const twoSlashes = 'it starts with two slashes, which names another host';
+  if (text.startsWith('//')) throw unusable(twoSlashes);
 
   let url: URL;
   try {
@@ -42,7 +44,13 @@ export function parseApiUrl(value: string): string {
   }
   if (url.username || url.password) throw unusable('it contains a user name or a password');
 
-  return (isPath ? url.pathname : url.href).replace(/\/+$/, '');
+  if (!isPath) return url.href.replace(/\/+$/, '');
+
+  // Checked again on the result: "/.//host" becomes "//host" when dot segments are resolved.
+  if (url.pathname.startsWith('//')) throw unusable(twoSlashes);
+  const path = url.pathname.replace(/\/+$/, '');
+  if (!path) throw unusable('it is only a slash, without the path of the API');
+  return path;
 }
 
 /** Server side: the build-time address, else the one in the environment, else the default. */
